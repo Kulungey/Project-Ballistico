@@ -4,6 +4,7 @@ import gameManagerGd from '../../godot/scripts/GameManager.gd?raw';
 import mainGd from '../../godot/scripts/Main.gd?raw';
 import clubsJson from '../data/clubs.json?raw';
 import eventsJson from '../data/events.json?raw';
+import itemsJson from '../data/items.json?raw';
 
 export interface GodotProjectFile {
   path: string;
@@ -16,25 +17,31 @@ export const GODOT_PROJECT_FILES: GodotProjectFile[] = [
   {
     path: 'project.godot',
     filename: 'project.godot',
-    description: 'Godot 4.x config (1280×720 desktop, nearest-neighbor pixel filter, GameManager autoload).',
+    description: 'Godot 4.x config (1280x720 desktop, nearest-neighbor pixel filter, GameManager autoload).',
     content: projectGodot,
   },
   {
     path: 'data/clubs.json',
     filename: 'clubs.json',
-    description: '10 parody English Premier League clubs with attack, defense, reputation, and colors.',
+    description: '10 broadcast-legal parody league clubs with stadiums, managers, and ratings.',
     content: clubsJson,
   },
   {
     path: 'data/events.json',
     filename: 'events.json',
-    description: 'In-pitch (pre-match, match, post-match) and off-pitch (home, party, explore) events.',
+    description: '72 deadpan in-pitch, off-pitch, slice-of-life, and tunnel homage events.',
     content: eventsJson,
+  },
+  {
+    path: 'data/items.json',
+    filename: 'items.json',
+    description: '8 High Street shop gear items and instant-use consumables.',
+    content: itemsJson,
   },
   {
     path: 'scripts/GameManager.gd',
     filename: 'GameManager.gd',
-    description: 'Autoload singleton: JSON loader, d20 dice math, league sim, and user://save.json.',
+    description: 'Autoload singleton: JSON loader, cash/economy, d20 dice math, league sim, and user://save.json.',
     content: gameManagerGd,
   },
   {
@@ -52,12 +59,13 @@ export const GODOT_PROJECT_FILES: GodotProjectFile[] = [
 ];
 
 export const GODOT_FOLDER_TREE = `project_ballistico/
-├── project.godot
-├── data/
-│   ├── clubs.json
-│   └── events.json
-├── scenes/
-│   └── Main.tscn
-└── scripts/
-    ├── GameManager.gd
-    └── Main.gd`;
+|-- project.godot
+|-- data/
+|   |-- clubs.json
+|   |-- events.json
+|   \`-- items.json
+|-- scenes/
+|   \`-- Main.tscn
+\`-- scripts/
+    |-- GameManager.gd
+    \`-- Main.gd`;

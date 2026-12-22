@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { getClubById } from '../game/engine';
 import type { Fixture, GameOptions, SaveData } from '../game/types';
 
@@ -24,30 +23,26 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
 
   return (
     <div className="min-h-screen w-full pitch-backdrop px-4 sm:px-6 py-6 flex flex-col items-center justify-center">
-      <main className="zine-card w-full max-w-[1040px] text-[#111111] overflow-hidden">
-        <div className="px-6 py-4 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-4">
+      <main className="zine-modal w-full max-w-[1040px] text-[#111111] overflow-hidden animate-reveal-up">
+        <div className="px-6 py-3.5 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight">
               SEASON {save.player.season} FIXTURES
             </h1>
-            <p className="text-xs font-mono text-[#E5E5E0]">
-              {club.name} ·{' '}
-              {save.euroCompetition
-                ? `${save.euroCompetition} (${save.euroCompetition === 'UCL' ? 'Wed' : 'Thu · No-Sat EPL + ≥2d buffer'})`
-                : 'Domestic EPL only'}
+            <p className="text-[11px] font-mono text-[#E6E4DC]">
+              {club.name} / {save.euroCompetition ? `${save.euroCompetition} midweek nights` : 'Domestic EPL only'}
             </p>
           </div>
           <button
             type="button"
             onClick={onBack}
-            className="border-2 border-[#F4F3EE] px-4 py-2 text-sm font-semibold text-[#F4F3EE] hover:bg-[#2B2B2B] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="border border-[#F4F3EE] px-4 py-1.5 font-mono text-xs font-bold text-[#F4F3EE] hover:bg-[#2b2b2b]"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back
+            [ESC] BACK
           </button>
         </div>
 
-        <div className="px-6 pt-4 pb-3 border-b-2 border-[#111111] bg-[#F4F3EE] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-2.5 border-b border-[#111111] bg-[#E6E4DC] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             {(['ALL', 'EPL', 'EUROPE'] as const).map((tab) => (
               <button
@@ -56,32 +51,32 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
                 onClick={() => setFilter(tab)}
                 className={
                   filter === tab
-                    ? 'zine-btn-ink px-3.5 py-1.5 text-xs font-mono font-bold'
-                    : 'zine-btn px-3.5 py-1.5 text-xs font-mono font-semibold'
+                    ? 'zine-btn-ink px-3 py-1 font-mono text-[11px] font-bold'
+                    : 'zine-btn px-3 py-1 font-mono text-[11px] font-semibold'
                 }
               >
-                {tab === 'ALL' ? `ALL (${save.fixtures.length})` : tab === 'EPL' ? 'EPL' : 'EUROPE'}
+                {tab === 'ALL' ? `ALL (${save.fixtures.length})` : tab}
               </button>
             ))}
           </div>
-
-          <p className="text-xs font-mono text-[#666666]">
-            Wed UCL · Thu UEL (≥2d rest buffer) · Sat/Sun/Mon EPL
+          <p className="text-[10px] font-mono text-[#9A9890]">
+            DERBY = +1 DC &amp; 2x Trust swing / WINDY &amp; HEAVY = +1 Passing DC
           </p>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto px-4 sm:px-6 py-3 bg-white">
+        <div className="max-h-[60vh] overflow-y-auto px-4 sm:px-6 py-3 bg-[#F4F3EE]">
           {filtered.length === 0 ? (
-            <p className="py-12 text-center text-sm font-mono text-[#666666]">
-              No European fixtures scheduled for {club.name}.
+            <p className="py-12 text-center text-xs font-mono text-[#9A9890]">
+              {club.name} has a quiet domestic calendar — no midweek European ties this season.
             </p>
           ) : (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b-2 border-[#111111] text-xs font-mono text-[#666666]">
+                <tr className="border-b border-[#111111] text-[10px] font-mono text-[#9A9890]">
                   <th className="py-2 pr-3 font-bold">DATE</th>
                   <th className="py-2 px-2 font-bold">COMP</th>
                   <th className="py-2 px-3 font-bold">FIXTURE</th>
+                  <th className="py-2 px-2 font-bold">WX</th>
                   <th className="py-2 px-2 font-bold text-right">KO</th>
                   <th className="py-2 pl-3 font-bold text-right">RESULT</th>
                 </tr>
@@ -97,42 +92,48 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
                   return (
                     <tr
                       key={fix.id}
-                      className={isToday || isNext ? 'bg-[#E5E5E0] font-semibold' : ''}
+                      className={`hover:bg-[#111111] hover:text-[#F4F3EE] transition-colors ${
+                        isToday || isNext ? 'bg-[#E6E4DC] font-semibold' : ''
+                      }`}
                     >
-                      <td className="py-2.5 pr-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                      <td className="py-2 pr-3 font-mono text-xs tabular-nums whitespace-nowrap">
                         {fix.dateLabel}
                       </td>
-                      <td className="py-2.5 px-2 font-mono text-xs font-bold">
+                      <td className="py-2 px-2 font-mono text-xs font-bold">
                         {fix.competition}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <div className="font-semibold text-[#111111]">
-                          {home.name} vs {away.name}
+                      <td className="py-2 px-3">
+                        <div className="font-semibold flex flex-wrap items-center gap-2">
+                          <span>{home.name} vs {away.name}</span>
+                          {fix.isDerby && (
+                            <span className="bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 font-mono text-[9px] font-bold">
+                              DERBY
+                            </span>
+                          )}
                         </div>
                         {options.showScheduleRules && (
-                          <div className="text-[11px] font-mono text-[#666666]">
+                          <div className="text-[10px] font-mono opacity-75">
                             {fix.restRuleTag ? `[${fix.restRuleTag}] ` : ''}
                             {fix.scheduleNote}
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono text-xs tabular-nums text-[#666666]">
+                      <td className="py-2 px-2 font-mono text-[10px]">{fix.weather ?? 'DRY'}</td>
+                      <td className="py-2 px-2 text-right font-mono text-xs tabular-nums opacity-75">
                         {fix.kickoff}
                       </td>
-                      <td className="py-2.5 pl-3 text-right font-mono text-xs tabular-nums whitespace-nowrap">
+                      <td className="py-2 pl-3 text-right font-mono text-xs tabular-nums whitespace-nowrap">
                         {fix.played ? (
                           <span className="font-bold">
                             {fix.homeGoals}-{fix.awayGoals}
                             {fix.playerPlayed && fix.playerRating !== undefined && (
-                              <span className="ml-2 text-[#666666]">
-                                ({fix.playerRating.toFixed(1)})
-                              </span>
+                              <span className="ml-1.5 opacity-70">({fix.playerRating.toFixed(1)})</span>
                             )}
                           </span>
                         ) : isToday ? (
                           <span className="font-bold underline">TODAY</span>
                         ) : (
-                          <span className="text-[#666666]">—</span>
+                          <span className="opacity-50">—</span>
                         )}
                       </td>
                     </tr>

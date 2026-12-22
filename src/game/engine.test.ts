@@ -4,41 +4,72 @@ import test from 'node:test';
 import {
   ALL_CLUBS,
   ALL_EVENTS,
+  ALL_ITEMS,
+  GOAL_BONUS_AMOUNT,
+  NEWS_FEED_SIZE,
+  NEWS_HISTORY_DAYS,
+  NEWS_POOL,
+  OVERDRAFT_FLOOR,
+  RECOVERY_LOG_LINE,
   RETIREMENT_AGE,
+  SAVE_STORAGE_KEY,
+  SCHOLAR_BASE_WAGE,
+  SCHOLAR_BUS_KIT,
+  SCHOLAR_DIGS_RENT,
+  TRAINING_SKIP_FINE,
   addTraitToPlayer,
   advanceWeekAndCheckSeason,
   applyDeltasToPlayer,
   applyOffPitchPopupResult,
   applyTransferOffer,
+  buildNewsTokens,
+  buildScholarPayslip,
   createNewCareer,
+  cycleDailyNews,
   evaluateTraitUnlock,
+  formatCompactName,
+  generateDailyNews,
+  generateDailyNewsFeed,
+  generateRandomPlayerName,
   getAttributeModifier,
   getClubById,
+  getEffectiveDC,
   getFormBonus,
+  getLastName,
   getMoodModifier,
   getMoodTagForEvent,
   getRollProbabilities,
   getSelectionInfo,
+  getSquadTier,
   getTotalModifier,
   getTraitBonus,
+  loadCareerFromStorage,
+  normalizeInjuryState,
+  performEveningStayIn,
+  performGroceries,
+  performMorningTraining,
   performQuickTrain,
   performRestDay,
+  performSkipMorningTraining,
   pickEvent,
   pickEventBySubtypes,
+  pickEventForLocation,
+  purchaseOrEquipItem,
   recordCompletedFixture,
   resolveDiceRoll,
+  resolveNewsTokens,
   sortLeagueTable,
 } from './engine';
-import { generateSeasonFixtures, getEuropeanCompetition } from './fixtures';
+import { generateSeasonFixtures, getDerbyInfo, getEuropeanCompetition, getWeatherPassingDC } from './fixtures';
 
 test('clubs.json contains 10 parody clubs with required fields', () => {
   assert.equal(ALL_CLUBS.length, 10);
   const names = ALL_CLUBS.map((c) => c.name);
-  assert.ok(names.includes('Manchest Unite'));
-  assert.ok(names.includes('Manchest Shity'));
-  assert.ok(names.includes('Livepool'));
-  assert.ok(names.includes('Arsnal'));
-  assert.ok(names.includes('Chelsee'));
+  assert.ok(names.includes('Redchester Utd'));
+  assert.ok(names.includes('Skychester City'));
+  assert.ok(names.includes('Mersey Red'));
+  assert.ok(names.includes('Northam'));
+  assert.ok(names.includes('Westbridge'));
 });
 
 test('events.json covers all in-pitch, off-pitch, and goofy subtypes', () => {
@@ -272,8 +303,8 @@ test('every EPL fixture stays at least 2 days away from any European fixture and
   }
 });
 
-test('match events contain no hardcoded minute claims and events.json matches Godot copy', () => {
-  assert.equal(ALL_EVENTS.length, 34);
+test('match events contain no hardcoded minute claims and JSON data matches Godot copies', () => {
+  assert.equal(ALL_EVENTS.length, 72);
   const threeChoiceEvents = ALL_EVENTS.filter((e) => e.choices.length === 3);
   assert.ok(threeChoiceEvents.length >= 5, `Expected at least 5 three-choice events, got ${threeChoiceEvents.length}`);
 
@@ -286,9 +317,11 @@ test('match events contain no hardcoded minute claims and events.json matches Go
     }
   }
 
-  const webJson = fs.readFileSync('src/data/events.json', 'utf8');
-  const godotJson = fs.readFileSync('godot/data/events.json', 'utf8');
-  assert.equal(godotJson, webJson, 'godot/data/events.json must stay in sync with src/data/events.json');
+  for (const file of ['clubs.json', 'events.json', 'items.json']) {
+    const webJson = fs.readFileSync(`src/data/${file}`, 'utf8');
+    const godotJson = fs.readFileSync(`godot/data/${file}`, 'utf8');
+    assert.equal(godotJson, webJson, `godot/data/${file} must stay in sync with src/data/${file}`);
+  }
 
   const godotGm = fs.readFileSync('godot/scripts/GameManager.gd', 'utf8');
   assert.ok(godotGm.includes('event_stat_deltas'), 'GameManager.gd must accept event_stat_deltas in finish_fixture');
@@ -299,6 +332,9 @@ test('match events contain no hardcoded minute claims and events.json matches Go
   assert.ok(godotGm.includes('injury_days'), 'GameManager.gd must track injury_days');
   assert.ok(godotGm.includes('yellow_cards'), 'GameManager.gd must track yellow_cards');
   assert.ok(godotGm.includes('suspended_matches'), 'GameManager.gd must track suspended_matches');
+  assert.ok(godotGm.includes('normalize_injury_state'), 'GameManager.gd must normalize injury state');
+  assert.ok(godotGm.includes('random_player_name'), 'GameManager.gd must include random_player_name');
+  assert.ok(godotGm.includes('ITEMS_PATH'), 'GameManager.gd must load items.json');
 });
 
 test('getRollProbabilities returns exact integers summing to 100% across modifiers', () => {
@@ -425,5 +461,345 @@ test('buddy and rival last names never collide with player last name', () => {
   }
 });
 
+test('morning training boosts cohesion/trust while skip fines -30 unless buddy cover-up waives once at 70+', () => {
+  const career = createNewCareer('BeatTester', 'MID', 'arsnal', () => 0.6);
+  const startTrust = career.player.approval;
+  const startCohesion = career.player.teamCohesion;
+  const attended = performMorningTraining(career, () => 0.6);
+  assert.equal(attended.save.player.morningDone, true);
+  assert.ok(attended.save.player.approval > startTrust);
+  assert.ok(attended.save.player.teamCohesion > startCohesion);
 
+  // Skip without high buddy affinity -> -£30 fine
+  const lowAffinityCareer = {
+    ...career,
+    player: {
+      ...career.player,
+      cash: 50,
+      buddy: { ...career.player.buddy!, affinityScore: 40 },
+    },
+  };
+  const skipped = performSkipMorningTraining(lowAffinityCareer);
+  assert.equal(skipped.fined, TRAINING_SKIP_FINE);
+  assert.equal(skipped.coverUpUsed, false);
+  assert.equal(skipped.save.player.cash, 50 - TRAINING_SKIP_FINE);
+  assert.ok(skipped.save.player.approval < startTrust);
+  assert.ok(skipped.save.player.teamCohesion < startCohesion);
+
+  // Skip with buddy affinity >= 70 -> waived once, second skip fines normally
+  const highAffinityCareer = {
+    ...career,
+    player: {
+      ...career.player,
+      cash: 50,
+      buddy: { ...career.player.buddy!, affinityScore: 75 },
+    },
+  };
+  const waived = performSkipMorningTraining(highAffinityCareer);
+  assert.equal(waived.fined, 0);
+  assert.equal(waived.coverUpUsed, true);
+  assert.equal(waived.save.player.cash, 50);
+
+  const secondSkip = performSkipMorningTraining({
+    ...waived.save,
+    player: { ...waived.save.player, morningDone: false },
+  });
+  assert.equal(secondSkip.fined, TRAINING_SKIP_FINE);
+  assert.equal(secondSkip.coverUpUsed, false);
+});
+
+test('scholar payslip deductions, -50 overdraft floor, and shop/equipped item modifiers work', () => {
+  const career = createNewCareer('ShopTester', 'ST', 'chelsee', () => 0.5);
+  const fringePlayer = { ...career.player, approval: 30, teamCohesion: 30, stats: { ...career.player.stats, form: 40 } };
+  const slip = buildScholarPayslip(fringePlayer, GOAL_BONUS_AMOUNT * 2, 0);
+  assert.equal(slip.gross, SCHOLAR_BASE_WAGE);
+  assert.equal(slip.digs, SCHOLAR_DIGS_RENT);
+  assert.equal(slip.busKit, SCHOLAR_BUS_KIT);
+  assert.equal(slip.goalBonus, GOAL_BONUS_AMOUNT * 2);
+  assert.equal(slip.net, SCHOLAR_BASE_WAGE - SCHOLAR_DIGS_RENT - SCHOLAR_BUS_KIT + GOAL_BONUS_AMOUNT * 2);
+
+  const rotSlip = buildScholarPayslip(career.player, 0, 30);
+  assert.equal(rotSlip.gross, 220);
+  assert.equal(rotSlip.net, 220 - SCHOLAR_DIGS_RENT - SCHOLAR_BUS_KIT - 30);
+
+  // Overdraft floor stops spending beyond -£50
+  assert.equal(ALL_ITEMS.length, 8);
+  const broke = { ...career, player: { ...career.player, cash: OVERDRAFT_FLOOR + 5 } };
+  const blocked = purchaseOrEquipItem(broke, 'vintage_boots');
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.save.player.cash, OVERDRAFT_FLOOR + 5);
+
+  // Purchase & equip Vintage Leather Boots -> +1 passing
+  const rich = { ...career, player: { ...career.player, cash: 400 } };
+  const basePass = getTotalModifier(rich.player, 'passing').totalMod;
+  const bought = purchaseOrEquipItem(rich, 'vintage_boots');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.save.player.equippedItemId, 'vintage_boots');
+  assert.equal(getTotalModifier(bought.save.player, 'passing').totalMod, basePass + 1);
+  assert.ok(
+    getTotalModifier(bought.save.player, 'passing').bonusLineItems.some((b) =>
+      b.label.toLowerCase().includes('vintage'),
+    ),
+  );
+
+  // Eurobeat Cassette -> +1 pace only on away matches
+  const basePace = getTotalModifier(bought.save.player, 'pace', { isAway: false }).totalMod;
+  const euro = purchaseOrEquipItem(bought.save, 'eurobeat_cassette');
+  assert.equal(euro.ok, true);
+  assert.equal(getTotalModifier(euro.save.player, 'pace', { isAway: false }).totalMod, basePace);
+  assert.equal(getTotalModifier(euro.save.player, 'pace', { isAway: true }).totalMod, basePace + 1);
+
+  // Lucky Striped Boxers -> +1 morale
+  const baseMorale = getTotalModifier(euro.save.player, 'morale').totalMod;
+  const boxers = purchaseOrEquipItem(euro.save, 'lucky_boxers');
+  assert.equal(boxers.ok, true);
+  assert.equal(getTotalModifier(boxers.save.player, 'morale').totalMod, baseMorale + 1);
+});
+
+test('derby detection, 2x trust swing, weather passing DC, and squad tiers work', () => {
+  assert.equal(getDerbyInfo('manchest_unite', 'manchest_shity').isDerby, true);
+  assert.equal(getDerbyInfo('manchest_unite', 'brighon').isDerby, false);
+
+  assert.equal(getWeatherPassingDC('DRIZZLE'), 0);
+  assert.equal(getWeatherPassingDC('WINDY'), 1);
+  assert.equal(getWeatherPassingDC('HEAVY'), 1);
+  assert.equal(getWeatherPassingDC('DRY'), 0);
+
+  const career = createNewCareer('DerbyTester', 'MID', 'manchest_unite', () => 0.5);
+  const derbyChoice = { ...ALL_EVENTS[0].choices[0], stat: 'passing' as const, dc: 12 };
+  assert.equal(getEffectiveDC(derbyChoice, { isDerby: true, weather: 'HEAVY' }), 14);
+
+  // Derby 2x trust swing
+  const derbyFix = {
+    ...career.fixtures[0],
+    homeClubId: 'manchest_unite',
+    awayClubId: 'manchest_shity',
+    isDerby: true,
+    derbyLabel: 'City Derby',
+  };
+  const baseTrust = career.player.approval;
+  const derbyRes = recordCompletedFixture(career, derbyFix, 2, 1, true, 1, 0, 7.8, 5, null, () => 0.5);
+  assert.equal(derbyRes.save.player.approval, baseTrust + 10);
+
+  // Squad tier derivation
+  assert.equal(getSquadTier({ ...career.player, approval: 30, teamCohesion: 30, stats: { ...career.player.stats, form: 40 } }), 'FRINGE');
+  assert.equal(getSquadTier({ ...career.player, approval: 55, teamCohesion: 55, stats: { ...career.player.stats, form: 55 } }), 'ROTATION');
+  assert.equal(getSquadTier({ ...career.player, approval: 80, teamCohesion: 80, stats: { ...career.player.stats, form: 75 } }), 'FIRST XI');
+});
+
+test('pickEventForLocation filters by location and triggers quiet slice-of-life rule', () => {
+  const quiet = pickEventForLocation('canal_records', [], () => 0.05);
+  assert.equal(quiet.quiet, true);
+
+  const nonQuiet = pickEventForLocation('karaoke_arcade', [], () => 0.9);
+  assert.equal(nonQuiet.location, 'karaoke_arcade');
+  assert.ok(!nonQuiet.quiet);
+});
+
+test('injuryDays decrements day-by-day, clears injured flag at 0, and logs recovery line', () => {
+  const career = createNewCareer('Recovery Test', 'MID', 'arsnal', () => 0.5);
+  const injuredPlayer = applyDeltasToPlayer(
+    {
+      ...career.player,
+      moodTags: [{ id: 'injured', label: 'Injured', effectText: 'Out', rollBonus: -1, daysLeft: 2 }],
+    },
+    { injuryDays: 2 },
+  );
+  assert.equal(injuredPlayer.injuryDays, 2);
+  assert.equal(injuredPlayer.injured, true);
+
+  // Day 1 advance via groceries: 2 -> 1
+  const d1 = performGroceries({ ...career, player: injuredPlayer });
+  assert.equal(d1.save.player.injuryDays, 1);
+  assert.equal(d1.save.player.injured, true);
+
+  // Day 2 advance via stay in: 1 -> 0, clears injured flag & mood tag, logs recovery line
+  const d2 = performEveningStayIn(d1.save, false);
+  assert.equal(d2.save.player.injuryDays, 0);
+  assert.equal(d2.save.player.injured, false);
+  assert.equal(d2.save.player.moodTags.some((t) => t.id === 'injured'), false);
+  assert.ok(d2.save.log.some((entry) => entry.summary === RECOVERY_LOG_LINE));
+
+  // performRestDay also decrements safely with zero negatives
+  const restHealed = performRestDay({
+    ...career,
+    player: { ...career.player, injuryDays: 1, injured: true },
+  });
+  assert.equal(restHealed.player.injuryDays, 0);
+  assert.equal(restHealed.player.injured, false);
+  assert.ok(restHealed.log.some((entry) => entry.summary === RECOVERY_LOG_LINE));
+});
+
+test('Suspicious Physio Tape clears injury cleanly at 1 or 2 days with zero negative days', () => {
+  const career = createNewCareer('Tape Tester', 'ST', 'chelsee', () => 0.5);
+
+  for (const startDays of [1, 2]) {
+    const start = {
+      ...career,
+      player: {
+        ...career.player,
+        cash: 200,
+        injuryDays: startDays,
+        injured: true,
+        moodTags: [{ id: 'injured', label: 'Injured', effectText: 'Out', rollBonus: -1, daysLeft: startDays }],
+      },
+    };
+    const res = purchaseOrEquipItem(start, 'suspicious_physio_tape');
+    assert.equal(res.ok, true);
+    assert.equal(res.save.player.injuryDays, 0);
+    assert.equal(res.save.player.injured, false);
+    assert.equal(res.save.player.moodTags.some((t) => t.id === 'injured'), false);
+    assert.ok(res.message.includes(RECOVERY_LOG_LINE));
+  }
+});
+
+test('loading a stuck legacy save (injured: true, injuryDays: 0 or NaN) auto-heals cleanly', () => {
+  const mockStore = new Map<string, string>();
+  const origStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => mockStore.get(k) ?? null,
+    setItem: (k: string, v: string) => void mockStore.set(k, v),
+    removeItem: (k: string) => void mockStore.delete(k),
+    clear: () => mockStore.clear(),
+  };
+
+  try {
+    const base = createNewCareer('Legacy Save', 'DEF', 'arsnal', () => 0.5);
+    const stuck = {
+      ...base,
+      player: {
+        ...base.player,
+        injured: true,
+        injuryDays: 0,
+        moodTags: [{ id: 'injured', label: 'INJURED', effectText: 'Stuck', rollBonus: -1, daysLeft: 9 }],
+      },
+    };
+    mockStore.set(SAVE_STORAGE_KEY, JSON.stringify(stuck));
+    const loaded = loadCareerFromStorage();
+    assert.ok(loaded);
+    assert.equal(loaded!.player.injuryDays, 0);
+    assert.equal(loaded!.player.injured, false);
+    assert.equal(loaded!.player.moodTags.some((t) => t.id === 'injured'), false);
+
+    // Defensive check on NaN / negative values
+    const nanCheck = normalizeInjuryState({ ...base.player, injuryDays: Number.NaN, injured: true });
+    assert.equal(nanCheck.player.injuryDays, 0);
+    assert.equal(nanCheck.player.injured, false);
+    assert.equal(nanCheck.cleared, true);
+  } finally {
+    if (origStorage === undefined) {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    } else {
+      (globalThis as { localStorage?: Storage }).localStorage = origStorage;
+    }
+  }
+});
+
+test('randomized career generation produces varied names with zero Player/Buddy/Rival surname collisions', () => {
+  const seenNames = new Set<string>();
+  let seed = 1337;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (let i = 0; i < 40; i++) {
+    const career = createNewCareer('', 'ST', 'chelsee', rng);
+    seenNames.add(career.player.name);
+    const pLast = getLastName(career.player.name);
+    const bLast = getLastName(career.player.buddy!.name);
+    const rLast = getLastName(career.player.rival!.name);
+    assert.notEqual(pLast, '');
+    assert.notEqual(pLast, bLast, `Player/Buddy surname collision on ${pLast}`);
+    assert.notEqual(pLast, rLast, `Player/Rival surname collision on ${pLast}`);
+    assert.notEqual(bLast, rLast, `Buddy/Rival surname collision on ${bLast}`);
+    assert.notEqual(career.player.name, 'Jamie Vance');
+  }
+
+  assert.ok(seenNames.size >= 10, `Expected varied random names, got ${seenNames.size}`);
+  assert.equal(formatCompactName('Thomas Bennett'), 'T. Bennett');
+  assert.equal(generateRandomPlayerName(() => 0.1, ['Bennett']).toLowerCase().endsWith('bennett'), false);
+});
+
+test('living news wire has 40+ unique headlines and resolves all tokens with zero leftover braces', () => {
+  assert.ok(NEWS_POOL.length >= 40, `Expected 40+ news items, got ${NEWS_POOL.length}`);
+  const ids = new Set(NEWS_POOL.map((n) => n.id));
+  assert.equal(ids.size, NEWS_POOL.length, 'News pool IDs must be unique');
+
+  const categories = new Set(NEWS_POOL.map((n) => n.category));
+  for (const cat of ['TABLE', 'EUROPE', 'RECORD', 'LOCAL', 'ODDITY'] as const) {
+    assert.ok(categories.has(cat), `Missing news category: ${cat}`);
+  }
+
+  const career = createNewCareer('Thomas Bennett', 'MID', 'arsnal', () => 0.42);
+  // Seed a distinct leader, second, and bottom club in league table
+  const mutatedLeague = career.league.map((row, idx) => {
+    if (idx === 0) return { ...row, points: 30, gf: 20, ga: 5 };
+    if (idx === 1) return { ...row, points: 24, gf: 15, ga: 7 };
+    if (idx === career.league.length - 1) return { ...row, points: 2, gf: 3, ga: 22 };
+    return { ...row, points: 12, gf: 10, ga: 10 };
+  });
+  const liveSave = { ...career, league: mutatedLeague };
+  const tokens = buildNewsTokens(liveSave, ALL_CLUBS);
+
+  assert.equal(tokens.LEADER, ALL_CLUBS[0].name);
+  assert.equal(tokens.SECOND_CLUB, ALL_CLUBS[1].name);
+  assert.equal(tokens.BOTTOM_CLUB, ALL_CLUBS[ALL_CLUBS.length - 1].name);
+  assert.equal(tokens.PLAYER_SHORT, 'T. Bennett');
+  assert.ok(tokens.NEXT_OPP.length > 0);
+  assert.ok(tokens.RIVAL_NAME.length > 0);
+  assert.ok(tokens.RIVAL_CLUB.length > 0);
+
+  for (const item of NEWS_POOL) {
+    const resolved = resolveNewsTokens(item.template, tokens);
+    assert.ok(resolved.length > 10, `Resolved headline too short for ${item.id}`);
+    assert.equal(resolved.includes('{'), false, `Leftover '{' in ${item.id}: ${resolved}`);
+    assert.equal(resolved.includes('}'), false, `Leftover '}' in ${item.id}: ${resolved}`);
+  }
+});
+
+test('living news wire non-repeat buffer blocks repeats across 14 days and cycles 3-headline feeds cleanly', () => {
+  let state = createNewCareer('News Tester', 'ST', 'chelsee', () => 0.25);
+  assert.ok(state.dailyNews);
+  assert.equal(state.dailyNewsFeed?.length, NEWS_FEED_SIZE);
+  assert.equal(state.recentNews?.length, NEWS_FEED_SIZE);
+
+  // Cycling headline feed on the same day must return 3 fresh IDs with zero overlap
+  const beforeIds = new Set(state.dailyNewsFeed!.map((item) => item.id));
+  const cycled = cycleDailyNews(state, () => 0.1);
+  assert.equal(cycled.dailyNewsFeed?.length, NEWS_FEED_SIZE);
+  for (const item of cycled.dailyNewsFeed!) {
+    assert.equal(beforeIds.has(item.id), false, `Cycled feed repeated ${item.id}`);
+  }
+
+  // Test 14-day single-headline progression with forced deterministic rng
+  let dayState: typeof state = { ...state, recentNews: [], dailyNewsFeed: [], dailyNews: null };
+  const seenByDay = new Map<number, string>();
+  for (let d = 0; d < NEWS_HISTORY_DAYS; d++) {
+    dayState = { ...dayState, player: { ...dayState.player, dayIndex: d } };
+    const { entry, recentNews } = generateDailyNews(dayState, ALL_CLUBS, { rng: () => 0 });
+    for (const [prevDay, prevId] of seenByDay.entries()) {
+      if (d - prevDay < NEWS_HISTORY_DAYS) {
+        assert.notEqual(
+          entry.id,
+          prevId,
+          `Headline ${entry.id} repeated on day ${d} (previously day ${prevDay})`,
+        );
+      }
+    }
+    seenByDay.set(d, entry.id);
+    dayState = { ...dayState, dailyNews: entry, recentNews };
+  }
+
+  // 3-item feed also maintains distinct categories and no duplicate IDs inside a batch
+  const batch = generateDailyNewsFeed(
+    { ...state, recentNews: [] },
+    ALL_CLUBS,
+    NEWS_FEED_SIZE,
+    { rng: () => 0.3 },
+  );
+  assert.equal(batch.entries.length, NEWS_FEED_SIZE);
+  assert.equal(new Set(batch.entries.map((e) => e.id)).size, NEWS_FEED_SIZE);
+  assert.equal(new Set(batch.entries.map((e) => e.category)).size, NEWS_FEED_SIZE);
+});
 

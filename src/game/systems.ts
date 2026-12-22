@@ -1,14 +1,17 @@
 import type {
   Club,
   Competition,
+  ContractVerdictResult,
   GameEvent,
   OutcomeTier,
+  PayslipRecord,
   PlayerState,
   PlayerTrait,
   Relationship,
   RollContext,
   SaveData,
   SeasonAwardSummary,
+  SquadTier,
   StatKey,
   TransferOffer,
   TrophyRecord,
@@ -16,11 +19,20 @@ import type {
 
 export const MAX_PLAYER_TRAITS = 5;
 
+export const SCHOLAR_BASE_WAGE = 160;
+export const SCHOLAR_DIGS_RENT = 95;
+export const SCHOLAR_BUS_KIT = 25;
+export const GOAL_BONUS_AMOUNT = 20;
+export const OVERDRAFT_FLOOR = -50;
+export const TRAINING_SKIP_FINE = 30;
+export const GROCERIES_COST = 15;
+export const NIGHT_TRAINER_COST = 25;
+
 export const TRAIT_CATALOG: Record<string, PlayerTrait> = {
   cold_blooded: {
     id: 'cold_blooded',
     label: 'Cold-Blooded',
-    effectText: '+2 Shooting in 75’+',
+    effectText: '+2 Shooting late on',
   },
   gutter_hook_runner: {
     id: 'gutter_hook_runner',
@@ -35,13 +47,13 @@ export const TRAIT_CATALOG: Record<string, PlayerTrait> = {
   glass_hamstring: {
     id: 'glass_hamstring',
     label: 'Glass Hamstring',
-    effectText: '-1 Rest recovery, +1 Drama',
+    effectText: '-1 Rest recovery',
     negative: true,
   },
   karaoke_captain: {
     id: 'karaoke_captain',
     label: 'Karaoke Captain',
-    effectText: '+2 Morale/App on team events',
+    effectText: '+2 Morale/Trust on team events',
   },
   bottle_job: {
     id: 'bottle_job',
@@ -61,30 +73,122 @@ export const TRAIT_CATALOG: Record<string, PlayerTrait> = {
   },
 };
 
+export const RECOVERY_LOG_LINE = 'Hamstring feels quiet again. Boots are by the door.';
+
+function isInjuredMoodTag(tag: { id?: string; label?: string }): boolean {
+  const id = (tag.id ?? '').toLowerCase();
+  const label = (tag.label ?? '').toLowerCase();
+  return id === 'injured' || label.includes('injured');
+}
+
+function safeInjuryDays(raw: unknown): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.floor(num);
+}
+
+/**
+ * Single source of truth for injuryDays + injured flag synchronization.
+ * Handles negative/NaN/undefined legacy values and strips any INJURED mood tag on recovery.
+ */
+export function normalizeInjuryState(
+  player: PlayerState,
+  daysDelta = 0,
+): { player: PlayerState; cleared: boolean } {
+  const baseDays = safeInjuryDays(player.injuryDays);
+  const wasInjured = baseDays > 0 || Boolean(player.injured);
+  const delta = Number.isFinite(daysDelta) ? Math.trunc(daysDelta) : 0;
+  const nextDays = Math.max(0, baseDays + delta);
+  const isNowInjured = nextDays > 0;
+  const nextMoodTags = isNowInjured
+    ? (player.moodTags ?? [])
+    : (player.moodTags ?? []).filter((t) => !isInjuredMoodTag(t));
+  const cleared = wasInjured && !isNowInjured;
+
+  return {
+    player: {
+      ...player,
+      injuryDays: nextDays,
+      injured: isNowInjured,
+      moodTags: nextMoodTags,
+    },
+    cleared,
+  };
+}
+
+export const PLAYER_FIRST_NAMES: string[] = [
+  'Thomas', 'Callum', 'Owen', 'Tariq', 'Declan', 'Liam', 'Mateo', 'Haruto',
+  'Kieran', 'Rory', 'Lewis', 'Darius', 'Joel', 'Finn', 'Tomas', 'Nikhil',
+  'Charlie', 'Archie', 'Emil', 'George', 'Sander', 'Luca', 'Ellis', 'Noah',
+  'Daniel', 'Mason', 'Toby', 'Samir', 'Jonas', 'Ben', 'Alfie', 'Hugo',
+];
+
+export const PLAYER_LAST_NAMES: string[] = [
+  'Bennett', 'Barton', 'Osei', 'Callaghan', 'Mercer', 'Harrow', 'Lindholm', 'Kowalski',
+  'Bellamy', 'Takahashi', 'Solberg', 'Nassar', 'Pritchard', 'Gavin', 'Donnelly', 'Shaw',
+  'Bates', 'Keegan', 'Vickers', 'Sutton', 'Fletcher', 'Alder', 'Cromwell', 'Davies',
+  'Ward', 'Bramwell', 'Hughes', 'Morrow', 'Kemp', 'Halstead', 'Navarro', 'Benson',
+];
+
 const BUDDY_POOL: Array<{ name: string; role: string; quirk: string }> = [
-  { name: 'Baz "Two-Left-Feet" Miller', role: 'Backup Keeper', quirk: 'Hoards spare socks & memes' },
-  { name: 'Kenji "Slap-Bass" Sato', role: 'Deep-Lying Mid', quirk: 'Casiopea vinyl before every away tie' },
-  { name: 'Danny "Darts" Gallagher', role: 'Right Back', quirk: 'Takes post-match darts way too seriously' },
-  { name: 'Julian "Leather Boots" Vance', role: 'Winger', quirk: 'Sighs "Is this it?" during wind drills' },
-  { name: 'Goro "Shirtless" Tanaka', role: 'Club Captain', quirk: 'Settles tactics rows via karaoke duels' },
+  { name: 'Baz Miller', role: 'Backup Keeper', quirk: 'Hoards spare socks and yellow tape.' },
+  { name: 'Kenji Sato', role: 'Deep-Lying Mid', quirk: 'Listens to Japanese fusion on away coaches.' },
+  { name: 'Danny Gallagher', role: 'Right Back', quirk: 'Takes post-match darts entirely seriously.' },
+  { name: 'Julian Mercer', role: 'Winger', quirk: 'Sighs through wind drills in leather boots.' },
+  { name: 'Goro Tanaka', role: 'Club Captain', quirk: 'Settles tactics rows via mournful karaoke.' },
 ];
 
 const RIVAL_POOL: Array<{ name: string; role: string; quirk: string }> = [
-  { name: 'Diego "Dio" Morales', role: 'Arrogant #9', quirk: 'Poses dramatically after simple tap-ins' },
-  { name: 'Kieran "Napkin VAR" Holt', role: 'Center-Back', quirk: 'Draws TV rectangles at every ref' },
-  { name: 'Takumi "Tofu Drift" Mori', role: 'Inverted Winger', quirk: 'Hits impossible touchline gutter overlaps' },
-  { name: 'Alfie "Row Z" Jenkins', role: 'Pantomime Striker', quirk: 'Celebrates winning throw-ins like finals' },
-  { name: 'Soren "Sun-Blamer" Lind', role: 'Box-to-Box #8', quirk: 'Blames grass length for every turnover' },
+  { name: 'Diego Morales', role: 'Composed #9', quirk: 'Shirt always tucked in; firm handshake.' },
+  { name: 'Kieran Holt', role: 'Center-Back', quirk: 'Measures grass height before kickoff.' },
+  { name: 'Takumi Mori', role: 'Inverted Winger', quirk: 'Glides cleanly down wet touchlines.' },
+  { name: 'Alfie Jenkins', role: 'Target Striker', quirk: 'Claps politely after every throw-in.' },
+  { name: 'Soren Lind', role: 'Box-to-Box #8', quirk: 'Zero sweat after seventy-five minutes.' },
 ];
 
 export function clampAffinity(val: number): number {
   return Math.max(-5, Math.min(5, val));
 }
 
-function getLastName(fullName: string): string {
+export function clampAffinityScore(val: number): number {
+  return Math.max(0, Math.min(100, val));
+}
+
+export function affinityToScore(affinity: number): number {
+  return clampAffinityScore(Math.round(((affinity + 5) / 10) * 100));
+}
+
+export function getBuddyAffinityScore(buddy: Relationship | null | undefined): number {
+  if (!buddy) return 0;
+  return buddy.affinityScore !== undefined ? buddy.affinityScore : affinityToScore(buddy.affinity);
+}
+
+export function getLastName(fullName: string): string {
   const cleaned = fullName.replace(/"[^"]*"/g, ' ').trim();
   const parts = cleaned.split(/\s+/).filter(Boolean);
   return (parts[parts.length - 1] ?? '').toLowerCase();
+}
+
+export function formatCompactName(fullName: string): string {
+  const cleaned = fullName.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return 'Trialist';
+  const parts = cleaned.split(' ');
+  if (parts.length === 1) return parts[0];
+  const initial = parts[0].charAt(0).toUpperCase();
+  const surname = parts[parts.length - 1];
+  return `${initial}. ${surname}`;
+}
+
+export function generateRandomPlayerName(
+  rng: () => number = Math.random,
+  excludeLastNames: string[] = [],
+): string {
+  const excluded = new Set(excludeLastNames.map((n) => n.trim().toLowerCase()).filter(Boolean));
+  const lastPool = PLAYER_LAST_NAMES.filter((ln) => !excluded.has(ln.toLowerCase()));
+  const validLasts = lastPool.length > 0 ? lastPool : PLAYER_LAST_NAMES;
+  const first = PLAYER_FIRST_NAMES[Math.floor(rng() * PLAYER_FIRST_NAMES.length) % PLAYER_FIRST_NAMES.length];
+  const last = validLasts[Math.floor(rng() * validLasts.length) % validLasts.length];
+  return `${first} ${last}`;
 }
 
 export function generateBuddyAndRival(
@@ -116,7 +220,10 @@ export function generateBuddyAndRival(
       role: bPick.role,
       clubId,
       affinity: 1,
+      affinityScore: 55,
       quirk: bPick.quirk,
+      squadStatus: 'BENCH',
+      form: 56,
     },
     rival: {
       id: 'rival_1',
@@ -125,8 +232,107 @@ export function generateBuddyAndRival(
       role: rPick.role,
       clubId: rivalClub.id,
       affinity: -2,
+      affinityScore: 30,
       quirk: rPick.quirk,
+      squadStatus: 'STARTING',
+      form: 66,
+      goals: 1,
+      assists: 0,
+      appearances: 1,
+      ratingSum: 7.2,
     },
+  };
+}
+
+export function getSquadTier(player: PlayerState): SquadTier {
+  const trust = player.approval ?? 48;
+  const cohesion = player.teamCohesion ?? 45;
+  const form = player.stats.form ?? 52;
+  const score = Math.round(trust * 0.48 + cohesion * 0.32 + form * 0.2);
+  if (score >= 66) return 'FIRST XI';
+  if (score >= 47) return 'ROTATION';
+  return 'FRINGE';
+}
+
+export function getWeeklyGrossWage(player: PlayerState): number {
+  const tier = getSquadTier(player);
+  if (tier === 'FIRST XI') return 320;
+  if (tier === 'ROTATION') return 220;
+  return SCHOLAR_BASE_WAGE;
+}
+
+export function buildScholarPayslip(
+  player: PlayerState,
+  goalBonus: number,
+  fines: number,
+): PayslipRecord {
+  const gross = getWeeklyGrossWage(player);
+  const net = gross - SCHOLAR_DIGS_RENT - SCHOLAR_BUS_KIT + goalBonus - fines;
+  const balanceAfter = Math.max(OVERDRAFT_FLOOR, (player.cash ?? 0) + net);
+  return {
+    week: player.week,
+    gross,
+    digs: SCHOLAR_DIGS_RENT,
+    busKit: SCHOLAR_BUS_KIT,
+    goalBonus,
+    fines,
+    net,
+    balanceAfter,
+  };
+}
+
+export function evaluateContractVerdict(save: SaveData): ContractVerdictResult {
+  const { player } = save;
+  const avgRating =
+    player.ratedApps > 0 ? +(player.ratingSum / player.ratedApps).toFixed(2) : 6.2;
+  const score =
+    player.approval * 0.42 +
+    (player.teamCohesion ?? 45) * 0.22 +
+    (avgRating - 5.5) * 14 +
+    (player.derbyPoints ?? 0) * 3 +
+    player.seasonGoals * 2.5;
+
+  const metrics = {
+    managerTrust: player.approval,
+    teamCohesion: player.teamCohesion ?? 45,
+    avgRating,
+    derbyPoints: player.derbyPoints ?? 0,
+    goals: player.seasonGoals ?? player.goals,
+    assists: player.seasonAssists ?? player.assists,
+  };
+
+  if (score >= 58 || (player.approval >= 68 && avgRating >= 6.8)) {
+    return {
+      verdict: 'PRO_CONTRACT',
+      title: 'PRO CONTRACT OFFERED',
+      stamp: 'PROMOTED',
+      wageOffer: 320,
+      summary: 'The gaffer slides a crisp white folder across the scarred desk. First-team squad number and a proper weekly wage.',
+      epilogue: 'Outside the reception glass, rain sits quietly on the windscreen. Your Buddy leans against the brick wall holding two paper cups of tea.',
+      metrics,
+    };
+  }
+
+  if (score >= 38 || player.approval >= 42) {
+    return {
+      verdict: 'LOAN_EXTENSION',
+      title: 'LOAN SPELL / EXTENSION',
+      stamp: 'EXTENDED',
+      wageOffer: 200,
+      summary: 'Another twelve months to harden your legs and quiet the doubters. Half a chance beats a bus ticket home.',
+      epilogue: 'You sign beside the pencil line, fold the carbon copy into your coat, and walk back past Pitch Three where the linesman is still stacking cones.',
+      metrics,
+    };
+  }
+
+  return {
+    verdict: 'RELEASED',
+    title: 'RELEASED',
+    stamp: 'NOT RENEWED',
+    wageOffer: 0,
+    summary: 'Three short sentences in a brown envelope and a firm handshake from the academy head. No anger, just the narrow math of youth football.',
+    epilogue: 'You take the top deck of the 44 back toward the canal with your boots knotted around your bag strap. Wet streetlamps tick quietly past the glass.',
+    metrics,
   };
 }
 
@@ -134,14 +340,16 @@ export function hasTrait(player: PlayerState, traitId: string): boolean {
   return (player.traits ?? []).some((t) => t.id === traitId);
 }
 
-export function addTraitToPlayer(player: PlayerState, traitId: string): { player: PlayerState; unlocked: PlayerTrait | null } {
+export function addTraitToPlayer(
+  player: PlayerState,
+  traitId: string,
+): { player: PlayerState; unlocked: PlayerTrait | null } {
   const def = TRAIT_CATALOG[traitId];
   if (!def) return { player, unlocked: null };
   const current = player.traits ?? [];
   if (current.some((t) => t.id === traitId)) return { player, unlocked: null };
 
-  // Keep negative traits replaceable when hitting the 5-slot cap, else reject silently
-  let nextTraits = [...current];
+  const nextTraits = [...current];
   if (nextTraits.length >= MAX_PLAYER_TRAITS) {
     const negIdx = nextTraits.findIndex((t) => t.negative);
     if (negIdx >= 0 && !def.negative) {
@@ -164,9 +372,6 @@ export function removeTraitFromPlayer(player: PlayerState, traitId: string): Pla
   };
 }
 
-/**
- * Context-aware bonus from earnable Traits & Quirks.
- */
 export function getActiveTraitModifier(
   player: PlayerState,
   statKey: StatKey,
@@ -185,7 +390,10 @@ export function getActiveTraitModifier(
   }
   if (
     hasTrait(player, 'menacing_aura') &&
-    (statKey === 'morale' || ctx?.eventId === 'match_defensive_duel' || ctx?.eventId === 'goofy_laundry_ambush')
+    (statKey === 'morale' ||
+      ctx?.eventId === 'match_defensive_duel' ||
+      ctx?.eventId === 'goofy_laundry_ambush' ||
+      ctx?.eventId === 'yakuza_laundry_bin_ambush')
   ) {
     bonus += 1;
   }
@@ -214,18 +422,11 @@ export function getActiveTraitModifier(
   return bonus;
 }
 
-/**
- * Grudge-match modifier when facing your Rival's club!
- */
 export function getRivalMatchBonus(player: PlayerState, ctx?: RollContext): number {
   if (!ctx?.isRivalMatch || !player.rival) return 0;
-  // Bitter rival (affinity <= -2) fuels high-voltage grit (+1), respected rival (+1)
   return player.rival.affinity <= -3 ? 2 : player.rival.affinity >= 3 ? 1 : 0;
 }
 
-/**
- * Decide if a roll/event unlocks a permanent trait or clears Bottle Job.
- */
 export function evaluateTraitUnlock(
   player: PlayerState,
   event: GameEvent,
@@ -233,7 +434,6 @@ export function evaluateTraitUnlock(
   rawRoll: number,
   minute?: number,
 ): { unlocked: PlayerTrait | null; clearedId: string | null } {
-  // Nat 20 clears Bottle Job immediately!
   if (rawRoll === 20 && hasTrait(player, 'bottle_job')) {
     return { unlocked: TRAIT_CATALOG.cold_blooded, clearedId: 'bottle_job' };
   }
@@ -245,10 +445,14 @@ export function evaluateTraitUnlock(
     if (event.id === 'match_counter_attack' || event.id === 'goofy_boxy_hatchback') {
       return { unlocked: hasTrait(player, 'gutter_hook_runner') ? null : TRAIT_CATALOG.gutter_hook_runner, clearedId: null };
     }
-    if (event.id === 'match_defensive_duel' || event.id === 'goofy_laundry_ambush') {
+    if (
+      event.id === 'match_defensive_duel' ||
+      event.id === 'goofy_laundry_ambush' ||
+      event.id === 'yakuza_laundry_bin_ambush'
+    ) {
       return { unlocked: hasTrait(player, 'menacing_aura') ? null : TRAIT_CATALOG.menacing_aura, clearedId: null };
     }
-    if (event.id === 'off_party_birthday') {
+    if (event.id === 'off_party_birthday' || event.id === 'yakuza_empty_bar_ballad') {
       return { unlocked: hasTrait(player, 'karaoke_captain') ? null : TRAIT_CATALOG.karaoke_captain, clearedId: null };
     }
     if (event.id === 'goofy_fusion_physio' || event.id === 'goofy_casiopea_bus') {
@@ -270,7 +474,7 @@ export function evaluateTraitUnlock(
     if (event.id === 'goofy_fusion_physio' || event.id === 'goofy_casiopea_bus') {
       return { unlocked: hasTrait(player, 'fusion_virtuoso') ? null : TRAIT_CATALOG.fusion_virtuoso, clearedId: null };
     }
-    if (event.id === 'off_party_birthday' || event.id === 'goofy_karaoke_encore') {
+    if (event.id === 'off_party_birthday' || event.id === 'goofy_karaoke_encore' || event.id === 'yakuza_empty_bar_ballad') {
       return { unlocked: hasTrait(player, 'karaoke_captain') ? null : TRAIT_CATALOG.karaoke_captain, clearedId: null };
     }
     if (event.id === 'goofy_indie_boots' || event.id === 'goofy_strokes_tunnel') {
@@ -279,7 +483,7 @@ export function evaluateTraitUnlock(
     if (event.id === 'goofy_boxy_hatchback') {
       return { unlocked: hasTrait(player, 'gutter_hook_runner') ? null : TRAIT_CATALOG.gutter_hook_runner, clearedId: null };
     }
-    if (event.id === 'goofy_laundry_ambush') {
+    if (event.id === 'goofy_laundry_ambush' || event.id === 'yakuza_laundry_bin_ambush') {
       return { unlocked: hasTrait(player, 'menacing_aura') ? null : TRAIT_CATALOG.menacing_aura, clearedId: null };
     }
   }
@@ -301,39 +505,42 @@ export function generateTabloidHeadline(params: {
   wasInjured: boolean;
   hasUnderwearTag: boolean;
   opponentName: string;
+  isDerby?: boolean;
   rng?: () => number;
 }): string {
-  const rng = params.rng ?? Math.random;
   const last = params.playerName.split(' ').pop()?.toUpperCase() || 'KID';
 
-  if (params.wasSuspended) return `RED MIST: ${last} WATCHES FROM ROW Z WITH A PINT`;
-  if (params.wasInjured) return `PHYSIO CALL: ${last} SIDELINED AFTER KNOCK SCARE`;
-  if (params.gotRed) return `SENT OFF: ${last} SEES RED IN ${params.competition} CHAOS`;
-  if (params.hasUnderwearTag) return `BENCHED? NO, ${last} STARS IN UNDERWEAR SAGA`;
-  if (params.playerGoals >= 2) return `STARBOY RUNS RIOT: ${last} BAGS BRACE VS ${params.opponentName.toUpperCase()}`;
-  if (params.playerGoals >= 1 && params.playerAssists >= 1) return `UNSTOPPABLE ${last} WRECKS ${params.opponentName.toUpperCase()}`;
-  if (params.playerGoals >= 1 && params.won) return `ICEMAN ${last} STUNS ${params.opponentName.toUpperCase()}`;
-  if (params.playerRating >= 8.0) return `BACK-PAGE HERO: ${last} BOSSES ${params.competition} NIGHT`;
-  if (params.gotYellow) return `BOOKED! ${last} WALKS DISCIPLINARY TIGHTROPE`;
-  if (!params.playerPlayed) return `FORGOTTEN PROSPECT: ${last} UNUSED IN ${params.competition}`;
-  if (params.playerRating <= 5.5) return `SUNDAY LEAGUE FINISH AS ${last} STRUGGLES`;
+  if (params.wasSuspended) return `${last} WATCHES FROM STANDS`;
+  if (params.wasInjured) return `${last} ICES IT OUT`;
+  if (params.gotRed) return `RED CARD FOR ${last}`;
+  if (params.isDerby && params.playerGoals >= 1 && params.won) return `${last} DECIDES THE DERBY`;
+  if (params.playerGoals >= 2) return `${last} BAGS A BRACE`;
+  if (params.playerGoals >= 1 && params.won) return `${last} SEALS THE POINTS`;
+  if (params.playerGoals >= 1) return `${last} ON THE SCORESHEET`;
+  if (params.playerAssists >= 1) return `${last} UNLOCKS THE LINE`;
+  if (params.playerRating >= 8.0) return `${last} RUNS THE SHOW`;
+  if (params.gotYellow) return `${last} TAKES A BOOKING`;
+  if (!params.playerPlayed) return `${last} LEFT ON BENCH`;
+  if (params.playerRating <= 5.5) return `TOUGH SHIFT FOR ${last}`;
+  if (params.hasUnderwearTag) return `${last} KEEPS HIS COOL`;
 
   const pool = [
-    `${last} KEEPS IT SIMPLE ON WET ${params.competition} NIGHT`,
-    `SOLID SHIFT: ${last} EARNS POLITE APPLAUSE`,
-    `NO DRAMA, JUST VIBES FOR ${last} VS ${params.opponentName.toUpperCase()}`,
+    `${last} KEEPS IT SIMPLE`,
+    `QUIET SHIFT FOR ${last}`,
+    `STEADY NIGHT FOR ${last}`,
   ];
+  const rng = params.rng ?? Math.random;
   return pool[Math.floor(rng() * pool.length) % pool.length];
 }
 
 export function generateLegacyHeadline(player: PlayerState): string {
-  if (player.titles >= 3) return 'DYNASTY ARCHITECT: FROM ROOKIE TO IMMORTAL';
-  if (player.titles >= 1 && player.goals >= 20) return 'BOY WONDER TO TITLE-WINNING ICON';
-  if (player.goals >= 15) return 'NET-RIPPING CULT STRIKER CALLS TIME';
-  if (player.trophies.length >= 2) return 'SILVERWARE & KARAOKE: A CULT HERO RETIRES';
-  if (hasTrait(player, 'glass_hamstring')) return 'PHYSIO ROOM LEGEND FINALLY HANGS UP ICE PACK';
-  if (player.appearances <= 3) return 'BLINK AND YOU MISSED IT: BRIEF PRO ODYSSEY';
-  return 'BOY WONDER TO BENCH LEGEND';
+  if (player.titles >= 3) return 'FROM SCHOLAR TO IMMORTAL';
+  if (player.titles >= 1 && player.goals >= 20) return 'TITLE-WINNING LOCAL ICON';
+  if (player.goals >= 15) return 'DEADPAN CULT STRIKER RETIRES';
+  if (player.trophies.length >= 2) return 'SILVERWARE AND KARAOKE LEGACY';
+  if (hasTrait(player, 'glass_hamstring')) return 'ICE PACK FINALLY RETIRED';
+  if (player.appearances <= 3) return 'BRIEF PRO ODYSSEY COMPLETE';
+  return 'HONEST SHIFT, FULL TIME';
 }
 
 export function evaluateSeasonAwards(
@@ -349,12 +556,11 @@ export function evaluateSeasonAwards(
     awards.push({
       season: s,
       id: `s${s}_title`,
-      title: 'Premier League Champion',
-      detail: `Lifted the trophy with ${clubName}`,
+      title: 'League Champion',
+      detail: `Finished top with ${clubName}`,
     });
   }
 
-  // Golden Boot benchmark scales realistically to our 18-matchweek season
   if (player.seasonGoals >= 6) {
     awards.push({
       season: s,
@@ -364,7 +570,6 @@ export function evaluateSeasonAwards(
     });
   }
 
-  // Best Young Player (age <= 22 and strong season contribution)
   if (player.age <= 22 && (player.seasonGoals + player.seasonAssists >= 5 || player.approval >= 75)) {
     awards.push({
       season: s,
@@ -374,23 +579,22 @@ export function evaluateSeasonAwards(
     });
   }
 
-  // Cult Hero Trophy (always reachable if you survive chaos with high morale/traits)
   if (awards.length === 0 && (player.moodTags.length > 0 || player.traits.length >= 2 || player.stats.morale >= 72)) {
     awards.push({
       season: s,
       id: `s${s}_cult`,
-      title: 'Cult Hero Trophy',
-      detail: 'Voted fan favourite for sheer vibes',
+      title: 'Terrace Favourite',
+      detail: 'Quietly backed by the home end',
     });
   }
 
   const row = league.find((r) => r.clubId === player.clubId);
   const headline =
     finalRank === 1
-      ? `${clubName.toUpperCase()} CHAMPIONS — ${player.name.toUpperCase()} PARADES TROPHY`
+      ? `${clubName.toUpperCase()} LIFT THE TITLE`
       : awards.some((a) => a.title === 'Golden Boot')
-        ? `GOLDEN BOOT! ${player.name.toUpperCase()} OUTSCORES ENTIRE LEAGUE`
-        : `${player.name.toUpperCase()} WRAPS S${s} AT #${finalRank} — SUMMER OFFERS INBOUND`;
+        ? `${player.name.toUpperCase()} TAKES GOLDEN BOOT`
+        : `SEASON ${s} ENDS AT #${finalRank}`;
 
   return {
     season: s,
@@ -425,17 +629,17 @@ export function generateTransferOffers(
       kind: 'stay',
       clubId: currentClub.id,
       title: `Stay at ${currentClub.name}`,
-      pitch: 'Keep your locker, chase club legend status, and bank a +10 Approval loyalty bump.',
+      pitch: 'Keep your locker and bank a +10 Manager Trust loyalty bump.',
       approvalDelta: 10,
       moraleDelta: 4,
-      tag: 'LOYALTY +10 APP',
+      tag: 'LOYALTY +10',
     },
     {
       id: `up_${stepUpClub.id}`,
       kind: 'step_up',
       clubId: stepUpClub.id,
       title: `Move to ${stepUpClub.name}`,
-      pitch: `Big-money step up (Rep ${stepUpClub.reputation}). Harder Starting XI threshold, brighter European lights.`,
+      pitch: `Step up (Rep ${stepUpClub.reputation}). Harder Starting XI threshold, European nights.`,
       approvalDelta: -6,
       moraleDelta: 6,
       tag: stepUpClub.reputation >= 90 ? 'UCL STEP UP' : 'BIGGER CLUB',
@@ -448,7 +652,7 @@ export function generateTransferOffers(
       kind: 'starter',
       clubId: midClub.id,
       title: `Sign for ${midClub.name}`,
-      pitch: `Mid-table rebuild (Rep ${midClub.reputation}). Guaranteed starter trust (+14 Approval) and less press heat.`,
+      pitch: `Fresh start (Rep ${midClub.reputation}). Guaranteed trust (+14) and calmer press.`,
       approvalDelta: 14,
       moraleDelta: 3,
       tag: 'GUARANTEED XI',

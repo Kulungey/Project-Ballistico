@@ -2,93 +2,123 @@
   "clubs": [
     {
       "id": "manchest_unite",
-      "name": "Manchest Unite",
-      "code": "MCU",
+      "name": "Redchester Utd",
+      "code": "RDU",
       "attack": 80,
       "defense": 76,
       "reputation": 92,
-      "placeholder_color": "#8E1B24"
+      "placeholder_color": "#8E1B24",
+      "stadium": "Old Canal Ground",
+      "manager": "M. Aldridge",
+      "topScorer": "R. Callaghan"
     },
     {
       "id": "manchest_shity",
-      "name": "Manchest Shity",
-      "code": "MCS",
+      "name": "Skychester City",
+      "code": "SKC",
       "attack": 90,
       "defense": 85,
       "reputation": 94,
-      "placeholder_color": "#3A79A8"
+      "placeholder_color": "#3A79A8",
+      "stadium": "Northgate Arena",
+      "manager": "J. Ferrer",
+      "topScorer": "H. Solberg"
     },
     {
       "id": "livepool",
-      "name": "Livepool",
-      "code": "LIV",
+      "name": "Mersey Red",
+      "code": "MRD",
       "attack": 88,
       "defense": 82,
       "reputation": 93,
-      "placeholder_color": "#A3222B"
+      "placeholder_color": "#A3222B",
+      "stadium": "Dock Road Park",
+      "manager": "T. Van Dyke",
+      "topScorer": "M. Nassar"
     },
     {
       "id": "arsnal",
-      "name": "Arsnal",
-      "code": "ARS",
+      "name": "Northam",
+      "code": "NTH",
       "attack": 86,
       "defense": 84,
       "reputation": 90,
-      "placeholder_color": "#B32B2E"
+      "placeholder_color": "#B32B2E",
+      "stadium": "Highbury Crescent",
+      "manager": "D. Navarro",
+      "topScorer": "B. Osei"
     },
     {
       "id": "chelsee",
-      "name": "Chelsee",
-      "code": "CHE",
+      "name": "Westbridge",
+      "code": "WBG",
       "attack": 81,
       "defense": 78,
       "reputation": 87,
-      "placeholder_color": "#1E468A"
+      "placeholder_color": "#1E468A",
+      "stadium": "Bridge End Stadium",
+      "manager": "L. Conti",
+      "topScorer": "C. Mercer"
     },
     {
       "id": "totnum",
-      "name": "Totnum Hotspud",
+      "name": "Totten",
       "code": "TOT",
       "attack": 82,
       "defense": 75,
       "reputation": 84,
-      "placeholder_color": "#28395C"
+      "placeholder_color": "#28395C",
+      "stadium": "White Lane Park",
+      "manager": "K. Halvorsen",
+      "topScorer": "J. Park"
     },
     {
       "id": "newcastl",
-      "name": "Newcastl Unitd",
-      "code": "NEW",
+      "name": "Tynebridge",
+      "code": "TYB",
       "attack": 79,
       "defense": 79,
       "reputation": 80,
-      "placeholder_color": "#2B2F33"
+      "placeholder_color": "#2B2F33",
+      "stadium": "Ironworks Terrace",
+      "manager": "G. Robson",
+      "topScorer": "E. Lindholm"
     },
     {
       "id": "astn_villa",
-      "name": "Astn Villa",
-      "code": "AVL",
+      "name": "Midland Villa",
+      "code": "MVL",
       "attack": 78,
       "defense": 76,
       "reputation": 78,
-      "placeholder_color": "#5C2137"
+      "placeholder_color": "#5C2137",
+      "stadium": "Villa Moor",
+      "manager": "S. Montoya",
+      "topScorer": "O. Bellamy"
     },
     {
       "id": "brighon",
-      "name": "Brighon & Hove",
-      "code": "BHA",
+      "name": "Southcoast Albion",
+      "code": "SCA",
       "attack": 76,
       "defense": 74,
       "reputation": 72,
-      "placeholder_color": "#1D5E96"
+      "placeholder_color": "#1D5E96",
+      "stadium": "Pier View Ground",
+      "manager": "P. De Vries",
+      "topScorer": "K. Takahashi"
     },
     {
       "id": "west_ham",
-      "name": "West Ham Unitd",
-      "code": "WHU",
+      "name": "Docklands",
+      "code": "DKL",
       "attack": 74,
       "defense": 73,
       "reputation": 74,
-      "placeholder_color": "#6B263B"
+      "placeholder_color": "#6B263B",
+      "stadium": "Thames Basin Park",
+      "manager": "D. Kowalski",
+      "topScorer": "J. Harrow"
     }
   ]
 }

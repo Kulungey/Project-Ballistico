@@ -8,11 +8,10 @@
 
 @layer base {
   :root {
-    --paper: #f4f3ee;
-    --paper-white: #ffffff;
-    --slot-grey: #e5e5e0;
+    --paper: #F4F3EE;
+    --card: #E6E4DC;
+    --grey: #9A9890;
     --ink: #111111;
-    --ink-muted: #666666;
   }
 
   html,
@@ -32,97 +31,139 @@
   button:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    outline: 2px dashed var(--ink);
+    outline: 1px dashed var(--ink);
     outline-offset: 2px;
   }
 }
 
-/* Flat off-white zine notebook backdrop — zero gradients, zero turf stripes */
 .pitch-backdrop {
-  background-color: #f4f3ee;
+  background-color: #F4F3EE;
 }
 
-/* Hand-inked zine card / modal surface */
+/* Flat newsprint panels: 1px solid #111111 borders */
 .zine-card {
-  background-color: #ffffff;
-  border: 2px solid #111111;
-  box-shadow: 3px 3px 0 #111111;
+  background-color: #F4F3EE;
+  border: 1px solid #111111;
 }
 
-.zine-surface {
-  background-color: #f4f3ee;
+.zine-modal {
+  background-color: #F4F3EE;
   border: 2px solid #111111;
   box-shadow: 3px 3px 0 #111111;
 }
 
 .zine-inset {
-  background-color: #f4f3ee;
-  border: 2px solid #111111;
+  background-color: #E6E4DC;
+  border: 1px solid #111111;
 }
 
-/* Tactile hard-offset buttons */
 .zine-btn {
-  border: 2px solid #111111;
-  background-color: #ffffff;
+  border: 1px solid #111111;
+  background-color: #F4F3EE;
   color: #111111;
-  box-shadow: 2px 2px 0 #111111;
-  transition: transform 80ms ease, box-shadow 80ms ease, background-color 80ms ease;
+  transition: background-color 110ms ease, color 110ms ease, transform 90ms ease;
 }
 
 .zine-btn:hover:not(:disabled) {
-  background-color: #e5e5e0;
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 #111111;
+  background-color: #E6E4DC;
 }
 
 .zine-btn:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 #111111;
+  transform: translate(1px, 1px);
 }
 
 .zine-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
 .zine-btn-ink {
-  border: 2px solid #111111;
+  border: 1px solid #111111;
   background-color: #111111;
-  color: #f4f3ee;
-  box-shadow: 2px 2px 0 #111111;
-  transition: transform 80ms ease, box-shadow 80ms ease, background-color 80ms ease;
+  color: #F4F3EE;
+  transition: opacity 110ms ease, transform 90ms ease;
 }
 
 .zine-btn-ink:hover:not(:disabled) {
-  background-color: #2b2b2b;
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 #111111;
+  opacity: 0.88;
 }
 
 .zine-btn-ink:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 #111111;
+  transform: translate(1px, 1px);
 }
 
 .zine-btn-ink:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
-  box-shadow: none;
+}
+
+/* Subtle hover nudge on MainMenu */
+.menu-item-nudge .menu-arrow {
+  display: inline-block;
+  transition: transform 140ms ease;
+}
+
+.menu-item-nudge:hover:not(:disabled) .menu-arrow {
+  transform: translateX(5px);
+}
+
+/* Quiet paper micro-animations */
+@keyframes stamp-settle {
+  0% { transform: scale(1.18) rotate(-2deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.animate-stamp-settle {
+  animation: stamp-settle 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes reveal-up {
+  0% { transform: translateY(6px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.animate-reveal-up {
+  animation: reveal-up 180ms ease-out both;
+}
+
+@keyframes live-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.animate-live-dot {
+  animation: live-dot-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes saved-flash {
+  0% { opacity: 0; transform: scale(0.92); }
+  20% { opacity: 1; transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.animate-saved-flash {
+  animation: saved-flash 180ms ease-in-out forwards;
 }
 
 @keyframes zine-shake {
   0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  20% { transform: translate(-2px, 1px) rotate(-2deg); }
-  40% { transform: translate(2px, -2px) rotate(2deg); }
+  20% { transform: translate(-2px, 1px) rotate(-1.5deg); }
+  40% { transform: translate(2px, -2px) rotate(1.5deg); }
   60% { transform: translate(-2px, -1px) rotate(-1deg); }
   80% { transform: translate(2px, 1px) rotate(1deg); }
 }
 
 @keyframes zine-stamp {
-  0% { transform: scale(1.6) rotate(-10deg); opacity: 0; }
-  65% { transform: scale(0.95) rotate(-4deg); opacity: 1; }
-  100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+  0% { transform: scale(1.45) rotate(-5deg); opacity: 0; }
+  65% { transform: scale(0.96) rotate(-2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-2deg); opacity: 1; }
+}
+
+@keyframes ball-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(17, 17, 17, 0.55); }
+  70% { box-shadow: 0 0 0 8px rgba(17, 17, 17, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(17, 17, 17, 0); }
 }
 
 .animate-zine-shake {
@@ -130,12 +171,16 @@
 }
 
 .animate-zine-stamp {
-  animation: zine-stamp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: zine-stamp 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-ball-pulse {
+  animation: ball-pulse-ring 1.4s ease-out infinite;
 }
 
 @keyframes zine-ball-travel {
-  0% { left: -34px; }
-  100% { left: calc(100% + 18px); }
+  0% { left: -28px; }
+  100% { left: calc(100% + 14px); }
 }
 
 @keyframes zine-ball-spin {
@@ -172,6 +217,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 

@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CareerHub } from './components/CareerHub';
+import { CityMapModal } from './components/CityMapModal';
+import { ColdOpenScreen } from './components/ColdOpenScreen';
 import { FixturesScreen } from './components/FixturesScreen';
 import { GodotFilesModal } from './components/GodotFilesModal';
 import { LeagueTableScreen } from './components/LeagueTableScreen';
@@ -15,24 +17,36 @@ import { OptionsModal } from './components/OptionsModal';
 import { PlayerCreation } from './components/PlayerCreation';
 import { RetirementScreen } from './components/RetirementScreen';
 import { TransferWindowModal } from './components/TransferWindowModal';
+import { VerdictScreen } from './components/VerdictScreen';
 import {
-  ALL_EVENTS,
+  RECOVERY_LOG_LINE,
   WEEKS_PER_SEASON,
+  applyDeltasToPlayer,
   applyOffPitchPopupResult,
   applyTransferOffer,
   createNewCareer,
+  cycleDailyNews,
   hasSavedCareer,
   loadCareerFromStorage,
   loadOptionsFromStorage,
-  performQuickTrain,
-  performRestDay,
+  normalizeInjuryState,
+  performEveningStayIn,
+  performGroceries,
+  performMorningTraining,
+  performNightTrainer,
+  performSkipMorningTraining,
   pickEventBySubtypes,
+  pickEventForLocation,
+  purchaseOrEquipItem,
   recordCompletedFixture,
+  refreshDailyNews,
   saveCareerToStorage,
   saveOptionsToStorage,
 } from './game/engine';
 import { formatCalendarDate, getFixtureOnDay, getNextUpcomingFixture } from './game/fixtures';
+import { playPaperTick, playPencilTap, playStampThud } from './game/sound';
 import type {
+  CityLocationId,
   DiceBreakdown,
   EventChoice,
   EventOutcome,
@@ -43,7 +57,6 @@ import type {
   SaveData,
   Screen,
   StatDeltas,
-  StatKey,
   TransferOffer,
 } from './game/types';
 
@@ -54,28 +67,63 @@ export default function App() {
   const [options, setOptions] = useState<GameOptions>(() => loadOptionsFromStorage());
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [godotModalOpen, setGodotModalOpen] = useState(false);
+  const [cityMapOpen, setCityMapOpen] = useState(false);
   const [statusBanner, setStatusBanner] = useState('');
+  const [savedFlash, setSavedFlash] = useState(false);
   const [popupEvent, setPopupEvent] = useState<GameEvent | null>(null);
+  const [popupAdvancesDay, setPopupAdvancesDay] = useState(false);
+  const flashTimerRef = useRef<number | null>(null);
+
+  const sfxEnabled = Boolean(options.sfxEnabled);
 
   useEffect(() => {
     if (screen === 'MAIN_MENU' || screen === 'EXIT') {
       document.body.dataset.state = 'title';
-    } else if (screen === 'RETIREMENT') {
+    } else if (screen === 'RETIREMENT' || screen === 'VERDICT') {
       document.body.dataset.state = 'gameover';
     } else {
       document.body.dataset.state = 'playing';
     }
   }, [screen]);
 
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
+
+  const triggerSavedFlash = useCallback(() => {
+    setSavedFlash(true);
+    if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => setSavedFlash(false), 750);
+  }, []);
+
+  const commitSave = useCallback(
+    (next: SaveData) => {
+      setSave(next);
+      saveCareerToStorage(next);
+      setHasSave(true);
+      triggerSavedFlash();
+    },
+    [triggerSavedFlash],
+  );
+
   const handleOptionsChange = (next: GameOptions) => {
     setOptions(next);
     saveOptionsToStorage(next);
   };
 
+  const handleToggleSfx = () => {
+    const next = { ...options, sfxEnabled: !options.sfxEnabled };
+    handleOptionsChange(next);
+    if (next.sfxEnabled) playPencilTap(true);
+  };
+
   const handleStartCreation = useCallback(() => {
     setStatusBanner('');
+    playPaperTick(sfxEnabled);
     setScreen('CREATION');
-  }, []);
+  }, [sfxEnabled]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -98,12 +146,35 @@ export default function App() {
 
   const handleCreateCareer = (name: string, position: Position, clubId: string) => {
     const next = createNewCareer(name, position, clubId);
-    setSave(next);
-    setStatusBanner(
-      `Season 1 fixtures generated!${
-        next.euroCompetition ? ` Your club is in ${next.euroCompetition} midweek nights.` : ''
-      }`,
-    );
+    commitSave(next);
+    playStampThud(sfxEnabled);
+    setScreen('COLD_OPEN');
+  };
+
+  const handleCompleteColdOpen = (deltas: StatDeltas, note: string) => {
+    if (!save) return;
+    const updatedPlayer = {
+      ...applyDeltasToPlayer(save.player, deltas),
+      coldOpenCompleted: true,
+    };
+    const next: SaveData = {
+      ...save,
+      player: updatedPlayer,
+      log: [
+        {
+          season: save.player.season,
+          week: save.player.week,
+          dayLabel: formatCalendarDate(save.player.dayIndex),
+          age: save.player.age,
+          kind: 'system',
+          summary: `Trial complete: ${note}`,
+        },
+        ...save.log,
+      ],
+    };
+    commitSave(next);
+    playPaperTick(sfxEnabled);
+    setStatusBanner(`Scholar form signed. Morning training starts on Pitch Three.`);
     setScreen('HUB');
   };
 
@@ -114,56 +185,86 @@ export default function App() {
       return;
     }
     setSave(loaded);
+    playPaperTick(sfxEnabled);
     setStatusBanner('Loaded saved career.');
-    setScreen('HUB');
+    if (loaded.pendingVerdict) {
+      setScreen('VERDICT');
+    } else if (!loaded.player.coldOpenCompleted && loaded.player.appearances === 0 && loaded.player.dayIndex === 0) {
+      setScreen('COLD_OPEN');
+    } else {
+      setScreen('HUB');
+    }
   };
 
   const handleSave = () => {
     if (!save) return;
-    saveCareerToStorage(save);
-    setHasSave(true);
+    commitSave(save);
+    playStampThud(sfxEnabled);
     setStatusBanner(`Saved on ${formatCalendarDate(save.player.dayIndex)}.`);
   };
 
-  const handleAdvanceDay = () => {
+  const handleAttendMorning = () => {
     if (!save) return;
-    const wasFatigued = (save.player.moodTags ?? []).some((t) => t.id === 'fatigued');
-    const wasInjured = (save.player.injuryDays ?? 0) > 0;
-    const updated = performRestDay(save);
-    const nextDay = updated.player.dayIndex;
-    setSave(updated);
-
-    const matchToday = getFixtureOnDay(updated.fixtures, nextDay);
-    if (matchToday) {
-      setStatusBanner(`Matchday arrived: ${matchToday.competition} kickoff today!`);
-      return;
+    const res = performMorningTraining(save);
+    commitSave(res.save);
+    playPencilTap(sfxEnabled);
+    setStatusBanner(res.summary);
+    if (res.event) {
+      setPopupAdvancesDay(false);
+      setPopupEvent(res.event);
     }
+  };
 
-    // If injured, automatically send player into goofy physio recovery popups
-    if (wasInjured) {
-      const physioEv = ALL_EVENTS.find((e) => e.id === 'goofy_physio_hamstring');
-      if (physioEv && Math.random() < 0.7) {
-        setPopupEvent(physioEv);
-        setStatusBanner(`Physio check (${updated.player.injuryDays}d left) — choose your recovery!`);
-        return;
-      }
-      setStatusBanner(
-        `Physio rest day (${formatCalendarDate(nextDay)}): ${updated.player.injuryDays}d injury remaining.`,
-      );
-      return;
-    }
+  const handleSkipMorning = () => {
+    if (!save) return;
+    const res = performSkipMorningTraining(save);
+    commitSave(res.save);
+    playStampThud(sfxEnabled);
+    setStatusBanner(res.summary);
+  };
 
-    if (Math.random() * 100 < options.offPitchChancePct) {
-      const ev = pickEventBySubtypes(['goofy', 'home', 'party', 'explore'], updated.lastEventIds);
-      setPopupEvent(ev);
-      setStatusBanner(
-        `Rested on ${formatCalendarDate(nextDay)}${wasFatigued ? ' (Fatigue cleared)' : ''} — something bizarre happened!`,
-      );
-    } else {
-      setStatusBanner(
-        `Rest day (${formatCalendarDate(nextDay)}): +${wasFatigued ? '4 Stamina, Fatigue cleared' : '2 Stamina'}.`,
-      );
+  const handleEveningGroceries = () => {
+    if (!save) return;
+    const res = performGroceries(save);
+    commitSave(res.save);
+    playPaperTick(sfxEnabled);
+    setStatusBanner(res.summary);
+  };
+
+  const handleEveningNightTrainer = (stat: 'passing' | 'shooting' | 'pace') => {
+    if (!save) return;
+    const res = performNightTrainer(save, stat);
+    commitSave(res.save);
+    playStampThud(sfxEnabled);
+    setStatusBanner(res.summary);
+  };
+
+  const handleEveningStayIn = (cleanBoots: boolean) => {
+    if (!save) return;
+    const res = performEveningStayIn(save, cleanBoots);
+    commitSave(res.save);
+    playPaperTick(sfxEnabled);
+    setStatusBanner(res.summary);
+  };
+
+  const handleVisitLocation = (locationId: CityLocationId) => {
+    if (!save) return;
+    setCityMapOpen(false);
+    playPaperTick(sfxEnabled);
+    const ev = pickEventForLocation(locationId, save.lastEventIds);
+    setPopupAdvancesDay(true);
+    setPopupEvent(ev);
+  };
+
+  const handlePurchaseOrEquip = (itemId: string): { ok: boolean; message: string } => {
+    if (!save) return { ok: false, message: 'No active career.' };
+    const res = purchaseOrEquipItem(save, itemId);
+    if (res.ok) {
+      commitSave(res.save);
+      playStampThud(sfxEnabled);
+      setStatusBanner(res.message);
     }
+    return { ok: res.ok, message: res.message };
   };
 
   const handleSimToMatch = () => {
@@ -175,66 +276,76 @@ export default function App() {
     let triggeredPopup: GameEvent | null = null;
     while (cursor < nextFix.dayIndex) {
       cursor += 1;
-      if (cursor < nextFix.dayIndex && Math.random() * 100 < options.offPitchChancePct * 0.65) {
+      if (cursor < nextFix.dayIndex && Math.random() * 100 < options.offPitchChancePct * 0.5) {
         triggeredPopup = pickEventBySubtypes(['goofy', 'home', 'party', 'explore'], save.lastEventIds);
         break;
       }
     }
 
+    const daysSkipped = Math.max(0, cursor - save.player.dayIndex);
+    const injRes = normalizeInjuryState(save.player, daysSkipped > 0 ? -daysSkipped : 0);
     const nextWeek = Math.min(WEEKS_PER_SEASON, Math.floor(cursor / 7) + 1);
-    setSave({
+    const nextSave: SaveData = refreshDailyNews({
       ...save,
-      player: { ...save.player, dayIndex: cursor, week: nextWeek },
+      player: {
+        ...injRes.player,
+        dayIndex: cursor,
+        week: nextWeek,
+        morningDone: false,
+      },
+      log: injRes.cleared
+        ? [
+            {
+              season: save.player.season,
+              week: nextWeek,
+              dayLabel: formatCalendarDate(cursor),
+              age: save.player.age,
+              kind: 'system',
+              summary: RECOVERY_LOG_LINE,
+            },
+            ...save.log,
+          ]
+        : save.log,
     });
+    commitSave(nextSave);
+    playPaperTick(sfxEnabled);
 
     if (triggeredPopup) {
+      setPopupAdvancesDay(false);
       setPopupEvent(triggeredPopup);
-      setStatusBanner(`Sim paused on ${formatCalendarDate(cursor)} — something bizarre happened!`);
+      setStatusBanner(`Sim paused on ${formatCalendarDate(cursor)} — brief detour on the way.`);
+    } else if (injRes.cleared) {
+      setStatusBanner(RECOVERY_LOG_LINE);
     } else {
-      setStatusBanner(`Arrived at Matchday: ${nextFix.competition} (${nextFix.dateLabel})!`);
+      setStatusBanner(`Matchday: ${nextFix.competition} (${nextFix.dateLabel}).`);
     }
-  };
-
-  const handleTrainStat = (stat: StatKey) => {
-    if (!save) return;
-    const res = performQuickTrain(save, stat);
-    setSave(res.save);
-    setStatusBanner(res.summary);
-    if (res.injuredDays > 0) {
-      const physioEv = ALL_EVENTS.find((e) => e.id === 'goofy_physio_hamstring');
-      if (physioEv) setPopupEvent(physioEv);
-    }
-  };
-
-  const handleTriggerOffPitchNow = () => {
-    if (!save) return;
-    const ev = pickEventBySubtypes(['goofy', 'home', 'party', 'explore'], save.lastEventIds);
-    setPopupEvent(ev);
-  };
-
-  const handleTeamHangout = () => {
-    if (!save) return;
-    const ev = pickEventBySubtypes(['party', 'goofy'], save.lastEventIds);
-    setPopupEvent(ev);
   };
 
   const handleCompletePopup = (
-    _choice: EventChoice,
-    dice: DiceBreakdown,
+    _choice: EventChoice | null,
+    dice: DiceBreakdown | null,
     outcome: EventOutcome,
   ) => {
     if (!save || !popupEvent) return;
+    const tier = dice ? dice.tier : 'success';
     const next = applyOffPitchPopupResult(
       save,
       popupEvent,
-      dice.tier,
+      tier,
       outcome.deltas,
       outcome.log,
-      dice.roll,
+      dice?.roll,
+      popupAdvancesDay,
     );
-    setSave(next);
+    commitSave(next);
     setPopupEvent(null);
-    setStatusBanner(`${popupEvent.title} resolved (${dice.tierLabel}).`);
+    setPopupAdvancesDay(false);
+    playPaperTick(sfxEnabled);
+    setStatusBanner(
+      popupEvent.quiet
+        ? `${popupEvent.title} — quiet moment noted.`
+        : `${popupEvent.title} resolved (${dice?.tierLabel ?? 'Quiet'}).`,
+    );
   };
 
   const handleCompleteMatchday = (payload: {
@@ -275,33 +386,41 @@ export default function App() {
         headlineOverride: payload.headlineOverride,
       },
     );
-    setSave(res.save);
+    commitSave(res.save);
+    playStampThud(sfxEnabled);
+
     if (res.seasonFinished) {
       setStatusBanner(
-        `Season ${res.seasonFinished.season} complete! Finished #${res.seasonFinished.finishPosition} (${res.seasonFinished.points} pts). Summer Transfer Window open!`,
+        `Season ${res.seasonFinished.season} complete — finished #${res.seasonFinished.finishPosition} (${res.seasonFinished.points} pts).`,
       );
+      if (res.retired) {
+        setScreen('RETIREMENT');
+      } else if (res.save.pendingVerdict) {
+        setScreen('VERDICT');
+      } else {
+        setScreen('HUB');
+      }
     } else {
-      setStatusBanner(
-        `Full time (${payload.homeGoals}-${payload.awayGoals}) · Matchday recorded.`,
-      );
+      setStatusBanner(`Full time (${payload.homeGoals}-${payload.awayGoals}) — matchday logged.`);
+      setScreen(res.retired ? 'RETIREMENT' : 'HUB');
     }
-    setScreen(res.retired ? 'RETIREMENT' : 'HUB');
   };
 
   const handlePickTransfer = (offer: TransferOffer) => {
     if (!save) return;
     const next = applyTransferOffer(save, offer);
-    setSave(next);
+    commitSave(next);
+    playStampThud(sfxEnabled);
     setStatusBanner(
       offer.kind === 'stay'
-        ? `Loyalty deal signed! +${offer.approvalDelta} Approval for Season ${next.player.season}.`
-        : `Welcome to your new club! Season ${next.player.season} fixtures generated.`,
+        ? `Extended stay signed. Season ${next.player.season} fixtures generated.`
+        : `Signed for ${offer.title}. Season ${next.player.season} fixtures generated.`,
     );
   };
 
   const handleRetire = () => {
     if (!save) return;
-    setSave({
+    const next: SaveData = {
       ...save,
       log: [
         {
@@ -314,14 +433,32 @@ export default function App() {
         },
         ...save.log,
       ],
-    });
+    };
+    commitSave(next);
     setScreen('RETIREMENT');
+  };
+
+  const handleCycleNews = () => {
+    if (!save) return;
+    commitSave(cycleDailyNews(save));
+    playPaperTick(sfxEnabled);
+  };
+
+  const handleResetToMenu = () => {
+    setSave(null);
+    setPopupEvent(null);
+    setPopupAdvancesDay(false);
+    setCityMapOpen(false);
+    setStatusBanner('');
+    setHasSave(hasSavedCareer());
+    setScreen('MAIN_MENU');
   };
 
   const activeFixture = save ? getFixtureOnDay(save.fixtures, save.player.dayIndex) : null;
   const showTransferModal =
     screen === 'HUB' &&
     save !== null &&
+    !save.pendingVerdict &&
     save.pendingSeasonSummary !== null &&
     save.pendingSeasonSummary !== undefined &&
     (save.pendingTransferOffers ?? []).length > 0;
@@ -341,10 +478,10 @@ export default function App() {
 
       {screen === 'EXIT' && (
         <div className="min-h-screen w-full pitch-backdrop flex items-center justify-center p-6">
-          <div className="zine-card max-w-md w-full p-8 text-center text-[#111111]">
+          <div className="zine-modal max-w-md w-full p-8 text-center text-[#111111]">
             <h1 className="font-display text-4xl font-bold mb-2">FULL TIME</h1>
-            <p className="text-sm text-[#666666] mb-6">
-              Session closed. Safe to close this tab or head back to the menu.
+            <p className="text-sm text-[#9A9890] mb-6">
+              Session closed. Safe to close this tab or head back to the programme menu.
             </p>
             <button
               type="button"
@@ -361,21 +498,34 @@ export default function App() {
         <PlayerCreation onBack={() => setScreen('MAIN_MENU')} onCreate={handleCreateCareer} />
       )}
 
+      {screen === 'COLD_OPEN' && save && (
+        <ColdOpenScreen save={save} onComplete={handleCompleteColdOpen} />
+      )}
+
       {screen === 'HUB' && save && (
         <CareerHub
           save={save}
           statusBanner={statusBanner}
-          onAdvanceDay={handleAdvanceDay}
+          savedFlash={savedFlash}
+          sfxEnabled={sfxEnabled}
+          onToggleSfx={handleToggleSfx}
           onSimToMatch={handleSimToMatch}
           onPlayMatchday={() => setScreen('MATCHDAY')}
-          onTrainStat={handleTrainStat}
-          onTriggerOffPitchNow={handleTriggerOffPitchNow}
-          onTeamHangout={handleTeamHangout}
+          onAttendMorning={handleAttendMorning}
+          onSkipMorning={handleSkipMorning}
+          onEveningGroceries={handleEveningGroceries}
+          onEveningNightTrainer={handleEveningNightTrainer}
+          onEveningStayIn={handleEveningStayIn}
+          onOpenCityMap={() => {
+            playPaperTick(sfxEnabled);
+            setCityMapOpen(true);
+          }}
           onOpenFixtures={() => setScreen('FIXTURES')}
           onOpenLeagueTable={() => setScreen('LEAGUE_TABLE')}
           onSave={handleSave}
           onRetire={handleRetire}
           onOpenGodotFiles={() => setGodotModalOpen(true)}
+          onCycleNews={handleCycleNews}
         />
       )}
 
@@ -396,16 +546,29 @@ export default function App() {
         <LeagueTableScreen save={save} onBack={() => setScreen('HUB')} />
       )}
 
-      {screen === 'RETIREMENT' && save && (
-        <RetirementScreen
+      {screen === 'VERDICT' && save?.pendingVerdict && (
+        <VerdictScreen
           save={save}
-          onStartNewCareer={() => {
-            setSave(null);
-            setPopupEvent(null);
-            setStatusBanner('');
-            setHasSave(hasSavedCareer());
-            setScreen('MAIN_MENU');
+          verdict={save.pendingVerdict}
+          onContinueCareer={() => {
+            commitSave({ ...save, pendingVerdict: null });
+            setScreen('HUB');
           }}
+          onNewCareer={handleResetToMenu}
+        />
+      )}
+
+      {screen === 'RETIREMENT' && save && (
+        <RetirementScreen save={save} onStartNewCareer={handleResetToMenu} />
+      )}
+
+      {cityMapOpen && save && (
+        <CityMapModal
+          open={cityMapOpen}
+          player={save.player}
+          onClose={() => setCityMapOpen(false)}
+          onVisitLocation={handleVisitLocation}
+          onPurchaseOrEquip={handlePurchaseOrEquip}
         />
       )}
 

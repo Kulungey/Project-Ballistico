@@ -1,0 +1,74 @@
+{
+  "items": [
+    {
+      "id": "vintage_boots",
+      "name": "Vintage Leather Boots",
+      "kind": "gear",
+      "price": 120,
+      "effectText": "+1 Passing",
+      "description": "Black calfskin with metal studs and zero neon stripes. Smells faintly of dubbin wax and damp touchlines.",
+      "statKey": "passing",
+      "rollBonus": 1
+    },
+    {
+      "id": "eurobeat_cassette",
+      "name": "Eurobeat Cassette",
+      "kind": "gear",
+      "price": 80,
+      "effectText": "+1 Pace on away matches",
+      "description": "A scuffed chrome tape found behind a hatchback seat. Unplayable at sensible coach volumes.",
+      "statKey": "pace",
+      "rollBonus": 1
+    },
+    {
+      "id": "lucky_boxers",
+      "name": "Lucky Striped Boxers",
+      "kind": "gear",
+      "price": 60,
+      "effectText": "+1 Morale, prank-proof",
+      "description": "Thick cotton stripes stitched like a 1994 away collar. Renders you immune to kit-room prank setbacks.",
+      "statKey": "morale",
+      "rollBonus": 1
+    },
+    {
+      "id": "carbon_shinpads",
+      "name": "Carbon-Fiber Shin Pads",
+      "kind": "gear",
+      "price": 150,
+      "effectText": "-30% Injury risk",
+      "description": "Light enough to forget on the peg, stiff enough to deflect a reducer in the eighty-ninth minute."
+    },
+    {
+      "id": "club_scarf",
+      "name": "Oversized Club Scarf",
+      "kind": "gear",
+      "price": 45,
+      "effectText": "+1 Manager Trust on pressers",
+      "description": "Two yards of scratchy acrylic wool. The press officer silently approves when you wear it indoors."
+    },
+    {
+      "id": "alley_energy_drink",
+      "name": "Alley Vending Energy Drink",
+      "kind": "consumable",
+      "price": 35,
+      "effectText": "Clears Fatigued, +3 Stamina",
+      "description": "Dispensed from a humming blue box behind the car park. Label contains no legally recognized fruit."
+    },
+    {
+      "id": "fusion_guitar_lp",
+      "name": "Rare Fusion Guitar LP",
+      "kind": "consumable",
+      "price": 90,
+      "effectText": "+2 Form, +2 Morale",
+      "description": "A clean 1982 Japanese pressing with a sports car on the sleeve. Straightens out your first touch."
+    },
+    {
+      "id": "suspicious_physio_tape",
+      "name": "Suspicious Physio Tape",
+      "kind": "consumable",
+      "price": 50,
+      "effectText": "-2 Injury days",
+      "description": "Bought off a guy who claims he used to tape ankles for a fourth-tier keeper. Sticks like roofing felt."
+    }
+  ]
+}

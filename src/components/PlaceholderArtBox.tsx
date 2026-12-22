@@ -1,47 +1,53 @@
 interface PlaceholderArtBoxProps {
   label: string;
-  color?: string;
-  subtitle?: string;
   className?: string;
 }
 
-function extractDimsLabel(raw: string): string {
-  const m = raw.match(/(\d{2,4})\s*[x×]\s*(\d{2,4})/i);
-  if (m) return `[ ART: ${m[1]}×${m[2]} ]`;
-  return '[ ART: 640×360 ]';
+function formatPlateCaption(raw: string): string {
+  const cleaned = raw.trim();
+  if (/^FIG\.\s*\d+/i.test(cleaned)) {
+    return cleaned.toUpperCase();
+  }
+  const match = cleaned.match(/(\d{2,4})\s*[x×]\s*(\d{2,4})/i);
+  if (match) {
+    return `FIG. 01 / PLATE ${match[1]}x${match[2]}`;
+  }
+  return `FIG. 01 / ${cleaned.toUpperCase().slice(0, 24) || 'PITCH THREE'}`;
 }
 
 /**
- * Flat monochrome sketchbook placeholder frame.
- * Zero checkerboards, zero gradients — swap directly with an <img> / TextureRect later.
+ * Flat newsprint plate frame: #E6E4DC fill, 1px solid #111111 border,
+ * tiny bottom-left monospace plate caption. Zero gradients, zero checkerboards.
  */
 export function PlaceholderArtBox({
   label,
-  className = 'h-48 sm:h-56',
+  className = 'h-40',
 }: PlaceholderArtBoxProps) {
-  const dimsLabel = extractDimsLabel(label);
-
-  const isCompact = dimsLabel.includes('256');
+  const caption = formatPlateCaption(label);
 
   return (
     <div
-      className={`relative w-full bg-[#E5E5E0] border-2 border-[#111111] flex flex-col items-center justify-center ${isCompact ? 'px-2' : 'px-6'} text-center select-none ${className}`}
+      className={`relative w-full bg-[#E6E4DC] border border-[#111111] select-none overflow-hidden ${className}`}
       role="img"
-      aria-label={`Placeholder artwork slot ${dimsLabel}`}
+      aria-label={caption}
     >
-      {/* Subtle inner dashed guide border */}
+      {/* Hairline inner registration corners */}
       <span
-        className="pointer-events-none absolute inset-2 border border-dashed border-[#111111]/45"
+        className="pointer-events-none absolute top-1.5 left-1.5 h-2 w-2 border-t border-l border-[#111111]"
         aria-hidden="true"
       />
-      {/* Minimal corner registration ticks */}
-      <span className="pointer-events-none absolute top-1 left-1 h-2.5 w-2.5 border-t-2 border-l-2 border-[#111111]" aria-hidden="true" />
-      <span className="pointer-events-none absolute top-1 right-1 h-2.5 w-2.5 border-t-2 border-r-2 border-[#111111]" aria-hidden="true" />
-      <span className="pointer-events-none absolute bottom-1 left-1 h-2.5 w-2.5 border-b-2 border-l-2 border-[#111111]" aria-hidden="true" />
-      <span className="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 border-b-2 border-r-2 border-[#111111]" aria-hidden="true" />
+      <span
+        className="pointer-events-none absolute top-1.5 right-1.5 h-2 w-2 border-t border-r border-[#111111]"
+        aria-hidden="true"
+      />
+      <span
+        className="pointer-events-none absolute bottom-1.5 right-1.5 h-2 w-2 border-b border-r border-[#111111]"
+        aria-hidden="true"
+      />
 
-      <span className={`font-mono ${isCompact ? 'text-[11px] sm:text-xs' : 'text-sm sm:text-base'} font-semibold tracking-wider text-[#111111] whitespace-nowrap`}>
-        {dimsLabel}
+      {/* Tiny bottom-left monospace plate caption */}
+      <span className="absolute bottom-1.5 left-2 font-mono text-[10px] tracking-wider text-[#111111] leading-none">
+        {caption}
       </span>
     </div>
   );

@@ -120,7 +120,7 @@ func show_creation() -> void:
 	v.add_theme_constant_override("separation", 12)
 	v.add_child(_lbl("Create Your Prospect", 36))
 	var name_edit := LineEdit.new()
-	name_edit.text = "Jamie Vance"
+	name_edit.text = GameManager.random_player_name()
 	v.add_child(name_edit)
 	var pos_opt := OptionButton.new()
 	pos_opt.add_item("ST")

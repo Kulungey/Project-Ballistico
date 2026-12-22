@@ -6,12 +6,26 @@ extends Node
 
 const CLUBS_PATH := "res://data/clubs.json"
 const EVENTS_PATH := "res://data/events.json"
+const ITEMS_PATH := "res://data/items.json"
 const SAVE_PATH := "user://save.json"
 const RETIREMENT_AGE := 36
 const WEEKS_PER_SEASON := 18
 const DAYS_OF_WEEK := ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const MONTH_NAMES := ["Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May"]
 const MONTH_DAYS := [31, 30, 31, 30, 31, 31, 28, 31, 30, 31]
+const RECOVERY_LOG_LINE := "Hamstring feels quiet again. Boots are by the door."
+
+const FIRST_NAMES := [
+	"Thomas", "Callum", "Owen", "Tariq", "Declan", "Liam", "Mateo", "Haruto",
+	"Kieran", "Rory", "Lewis", "Darius", "Joel", "Finn", "Tomas", "Nikhil",
+	"Charlie", "Archie", "Emil", "George", "Sander", "Luca", "Ellis", "Noah",
+]
+
+const LAST_NAMES := [
+	"Bennett", "Barton", "Osei", "Callaghan", "Mercer", "Harrow", "Lindholm", "Kowalski",
+	"Bellamy", "Takahashi", "Solberg", "Nassar", "Pritchard", "Gavin", "Donnelly", "Shaw",
+	"Bates", "Keegan", "Vickers", "Sutton", "Fletcher", "Alder", "Cromwell", "Davies",
+]
 
 const POSITION_TRAITS := {
 	"ST": ["shooting", "pace"],
@@ -44,6 +58,7 @@ const GENERIC_COMMENTARY := [
 
 var clubs: Array = []
 var events: Array = []
+var items: Array = []
 
 var player: Dictionary = {}
 var league: Array = []
@@ -67,6 +82,9 @@ func load_static_data() -> void:
 	var e = _read_json(EVENTS_PATH)
 	if typeof(e) == TYPE_DICTIONARY and e.has("events"):
 		events = e["events"]
+	var it = _read_json(ITEMS_PATH)
+	if typeof(it) == TYPE_DICTIONARY and it.has("items"):
+		items = it["items"]
 
 
 func _read_json(path: String) -> Variant:
@@ -198,21 +216,55 @@ func _collides_or_violates_euro_buffer(existing: Array, euro_days: Array, day_id
 	return false
 
 
+func random_player_name() -> String:
+	var fn: String = FIRST_NAMES[randi_range(0, FIRST_NAMES.size() - 1)]
+	var ln: String = LAST_NAMES[randi_range(0, LAST_NAMES.size() - 1)]
+	return "%s %s" % [fn, ln]
+
+
+func normalize_injury_state(days_delta: int = 0) -> bool:
+	var raw_days = player.get("injury_days", 0)
+	var base_days := 0
+	if typeof(raw_days) == TYPE_INT or typeof(raw_days) == TYPE_FLOAT:
+		var num := float(raw_days)
+		if is_finite(num) and num > 0.0:
+			base_days = int(num)
+	var was_injured := base_days > 0 or bool(player.get("injured", false))
+	var next_days := maxi(0, base_days + days_delta)
+	var now_injured := next_days > 0
+	player["injury_days"] = next_days
+	player["injured"] = now_injured
+	if not now_injured:
+		var kept_tags: Array = []
+		for t in player.get("mood_tags", []):
+			var tid := str(t.get("id", "")).to_lower()
+			var tlbl := str(t.get("label", "")).to_lower()
+			if tid != "injured" and not tlbl.contains("injured"):
+				kept_tags.append(t)
+		player["mood_tags"] = kept_tags
+	return was_injured and not now_injured
+
+
 func start_new_career(player_name: String, position: String, club_id: String) -> void:
 	var stats := { "pace": 56, "shooting": 52, "passing": 62, "stamina": 60, "morale": 65, "form": 52 }
 	if position == "ST":
 		stats = { "pace": 60, "shooting": 62, "passing": 50, "stamina": 55, "morale": 65, "form": 52 }
 	elif position == "DEF":
 		stats = { "pace": 54, "shooting": 45, "passing": 55, "stamina": 64, "morale": 65, "form": 52 }
+	var chosen_name := player_name.strip_edges()
+	if chosen_name.is_empty():
+		chosen_name = random_player_name()
 	player = {
-		"name": player_name.strip_edges() if not player_name.strip_edges().is_empty() else "Jamie Vance",
+		"name": chosen_name,
 		"position": position, "club_id": club_id,
 		"age": 18, "season": 1, "week": 1, "day_index": 0,
 		"approval": 48, "train_streak": 0, "mood_tags": [],
-		"traits": [], "yellow_cards": 0, "suspended_matches": 0, "injury_days": 0,
+		"traits": [], "yellow_cards": 0, "suspended_matches": 0, "injury_days": 0, "injured": false,
 		"buddy": {}, "rival": {}, "trophies": [],
 		"stats": stats,
 		"goals": 0, "assists": 0, "appearances": 0, "titles": 0,
+		"cash": 40, "inventory": [], "equipped_item_id": "",
+		"team_cohesion": 46, "pantry": 2, "boot_condition": "CLEAN",
 	}
 	league = _init_league()
 	fixtures = generate_season_fixtures(club_id)
@@ -257,6 +309,7 @@ func get_selection_info() -> Dictionary:
 	var sub_req := 42 + roundi((rep - 75) * 0.25)
 	if int(player.get("suspended_matches", 0)) > 0:
 		return { "status": "reserve", "label": "Suspended", "score": score, "req": start_req, "blocked_reason": "suspended" }
+	normalize_injury_state(0)
 	if int(player.get("injury_days", 0)) > 0:
 		return { "status": "reserve", "label": "Injured (%dd)" % int(player["injury_days"]), "score": score, "req": start_req, "blocked_reason": "injured" }
 	if score >= start_req:
@@ -332,7 +385,7 @@ func apply_deltas(deltas: Dictionary) -> void:
 		next_yellows = 0
 	player["yellow_cards"] = next_yellows
 	player["suspended_matches"] = next_susp
-	player["injury_days"] = maxi(0, int(player.get("injury_days", 0)) + int(deltas.get("injury_days", 0)))
+	normalize_injury_state(int(deltas.get("injury_days", 0)))
 
 
 func has_trait(trait_id: String) -> bool:
@@ -355,10 +408,13 @@ func rest_day() -> String:
 	player["train_streak"] = 0
 	var hammy_pen := -1 if has_trait("glass_hamstring") else 0
 	var stam_gain := maxi(1, (4 if was_fatigued else 2) + hammy_pen)
-	var inj_delta := -1 if int(player.get("injury_days", 0)) > 0 else 0
-	apply_deltas({ "stamina": stam_gain, "morale": 1, "injury_days": inj_delta })
+	var cleared_inj := normalize_injury_state(-1 if int(player.get("injury_days", 0)) > 0 else 0)
+	apply_deltas({ "stamina": stam_gain, "morale": 1 })
 	player["day_index"] = int(player["day_index"]) + 1
 	player["week"] = mini(WEEKS_PER_SEASON, floori(int(player["day_index"]) / 7.0) + 1)
+	if cleared_inj:
+		career_log.push_front({ "day": format_date(int(player["day_index"])), "summary": RECOVERY_LOG_LINE })
+		return RECOVERY_LOG_LINE
 	return "Rested up: +%d Stamina%s." % [stam_gain, " (cleared Fatigued)" if was_fatigued else ""]
 
 
@@ -373,6 +429,7 @@ func train_stat(stat_key: String) -> String:
 	var stam_cost := -(base_cost - 1) if stat_key == "stamina" else -base_cost
 	apply_deltas({ stat_key: gain, "stamina": stam_cost, "form": 1, "approval": app, "morale": 1 })
 	decay_mood_tags(1)
+	var cleared_inj := normalize_injury_state(-1 if int(player.get("injury_days", 0)) > 0 else 0)
 	player["train_streak"] = streak + 1
 	var fatigued := false
 	if int(player["train_streak"]) >= 3 or int(player["stats"]["stamina"]) <= 38:
@@ -380,6 +437,8 @@ func train_stat(stat_key: String) -> String:
 		fatigued = true
 	player["day_index"] = int(player["day_index"]) + 1
 	player["week"] = mini(WEEKS_PER_SEASON, floori(int(player["day_index"]) / 7.0) + 1)
+	if cleared_inj:
+		career_log.push_front({ "day": format_date(int(player["day_index"])), "summary": RECOVERY_LOG_LINE })
 	var msg := "Trained %s: +%d, +%d Approval, %d Stamina.%s" % [STAT_LABELS[stat_key], gain, app, stam_cost, " FATIGUED (-2 rolls)!" if fatigued else ""]
 	career_log.push_front({ "day": format_date(int(player["day_index"]) - 1), "summary": msg })
 	return msg
@@ -402,6 +461,7 @@ func finish_fixture(
 	fix["home_goals"] = hg
 	fix["away_goals"] = ag
 	var was_suspended := int(player.get("suspended_matches", 0)) > 0
+	var was_injured := int(player.get("injury_days", 0)) > 0
 	var merged := {
 		"pace": int(event_stat_deltas.get("pace", 0)) + int(post_match_deltas.get("pace", 0)),
 		"shooting": int(event_stat_deltas.get("shooting", 0)) + int(post_match_deltas.get("shooting", 0)),
@@ -414,9 +474,11 @@ func finish_fixture(
 		"assists": pa,
 		"appearances": 1 if played else 0,
 		"yellow_cards": int(event_stat_deltas.get("yellow_cards", 0)),
-		"injury_days": int(event_stat_deltas.get("injury_days", 0)) + int(post_match_deltas.get("injury_days", 0)),
+		"injury_days": int(event_stat_deltas.get("injury_days", 0)) + int(post_match_deltas.get("injury_days", 0)) + (-1 if was_injured else 0),
 	}
 	apply_deltas(merged)
+	if was_injured and int(player.get("injury_days", 0)) <= 0:
+		career_log.push_front({ "day": fix["date_label"], "summary": RECOVERY_LOG_LINE })
 	if was_suspended:
 		player["suspended_matches"] = maxi(0, int(player.get("suspended_matches", 0)) - 1)
 	decay_mood_tags(1)
@@ -433,6 +495,7 @@ func finish_fixture(
 		player["yellow_cards"] = 0
 		player["suspended_matches"] = 0
 		player["injury_days"] = 0
+		player["injured"] = false
 		if int(player["age"]) >= RETIREMENT_AGE:
 			return true
 		fixtures = generate_season_fixtures(player["club_id"])
@@ -462,6 +525,7 @@ func load_game() -> bool:
 	if not player.has("yellow_cards"): player["yellow_cards"] = 0
 	if not player.has("suspended_matches"): player["suspended_matches"] = 0
 	if not player.has("injury_days"): player["injury_days"] = 0
+	normalize_injury_state(0)
 	if not player.has("trophies"): player["trophies"] = []
 	if not player.has("buddy"): player["buddy"] = {}
 	if not player.has("rival"): player["rival"] = {}

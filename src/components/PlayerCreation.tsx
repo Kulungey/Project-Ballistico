@@ -1,6 +1,11 @@
-import { ArrowLeft, Check } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ALL_CLUBS, POSITION_TRAITS, STAT_LABELS, createStartingStats } from '../game/engine';
+import {
+  ALL_CLUBS,
+  POSITION_TRAITS,
+  STAT_LABELS,
+  createStartingStats,
+  generateRandomPlayerName,
+} from '../game/engine';
 import type { Position } from '../game/types';
 
 interface PlayerCreationProps {
@@ -9,13 +14,13 @@ interface PlayerCreationProps {
 }
 
 const POSITION_INFO: Array<{ code: Position; title: string; summary: string }> = [
-  { code: 'ST', title: 'Striker', summary: '+2 trait bonus on Shooting & Pace rolls' },
-  { code: 'MID', title: 'Midfielder', summary: '+2 trait bonus on Passing & Stamina rolls' },
-  { code: 'DEF', title: 'Defender', summary: '+2 trait bonus on Stamina & Passing rolls' },
+  { code: 'ST', title: 'Striker', summary: '+2 role bonus on Shooting & Pace' },
+  { code: 'MID', title: 'Midfielder', summary: '+2 role bonus on Passing & Stamina' },
+  { code: 'DEF', title: 'Defender', summary: '+2 role bonus on Stamina & Passing' },
 ];
 
 export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
-  const [name, setName] = useState('Jamie Vance');
+  const [name, setName] = useState(() => generateRandomPlayerName());
   const [position, setPosition] = useState<Position>('ST');
   const [clubId, setClubId] = useState(ALL_CLUBS[0].id);
   const [error, setError] = useState('');
@@ -26,7 +31,7 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Enter a player name before signing your contract.');
+      setError('Enter a player name before walking onto the trial pitch.');
       return;
     }
     setError('');
@@ -34,14 +39,14 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
   };
 
   return (
-    <div className="min-h-screen w-full pitch-backdrop flex flex-col items-center justify-center px-6 py-8">
+    <div className="min-h-screen w-full pitch-backdrop flex flex-col items-center justify-center px-6 py-6">
       <form
         onSubmit={handleSubmit}
-        className="zine-card w-full max-w-[1040px] p-6 sm:p-8 text-[#111111]"
+        className="zine-modal w-full max-w-[1000px] p-6 text-[#111111] animate-reveal-up"
       >
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b-2 border-[#111111]">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#111111]">
           <div>
-            <p className="text-xs font-mono text-[#666666]">AGE 18 · SEASON 1 · CONTRACT SHEET</p>
+            <p className="text-[11px] font-mono text-[#9A9890]">AGE 18 / SCHOLAR INTAKE SHEET</p>
             <h1 className="font-display text-4xl font-bold tracking-tight">
               CREATE YOUR PROSPECT
             </h1>
@@ -49,19 +54,30 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
           <button
             type="button"
             onClick={onBack}
-            className="zine-btn inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
+            className="zine-btn px-4 py-1.5 font-mono text-xs font-bold"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back
+            [ESC] BACK
           </button>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-5 flex flex-col gap-6">
+        <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 flex flex-col gap-5">
             <div>
-              <label htmlFor="player-name" className="block text-xs font-mono font-bold mb-1.5">
-                PLAYER NAME
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="player-name" className="block text-[11px] font-mono font-bold">
+                  PLAYER NAME
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setName(generateRandomPlayerName(Math.random, [name.trim().split(/\s+/).pop() ?? '']));
+                    if (error) setError('');
+                  }}
+                  className="zine-btn px-2 py-0.5 font-mono text-[10px] font-bold"
+                >
+                  [ RANDOM ]
+                </button>
+              </div>
               <input
                 id="player-name"
                 type="text"
@@ -71,19 +87,18 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
                   setName(e.target.value);
                   if (error) setError('');
                 }}
-                placeholder="e.g. Jamie Vance"
-                className="w-full border-2 border-[#111111] bg-white px-3.5 py-2.5 text-sm font-medium text-[#111111] placeholder:text-[#666666]"
+                className="w-full border border-[#111111] bg-[#F4F3EE] px-3 py-2 text-sm font-medium"
               />
               {error && (
-                <p role="alert" className="mt-1.5 text-xs font-mono font-bold text-[#111111]">
+                <p role="alert" className="mt-1.5 text-xs font-mono font-bold">
                   [!] {error}
                 </p>
               )}
             </div>
 
             <div>
-              <span className="block text-xs font-mono font-bold mb-2">POSITION</span>
-              <div className="flex flex-col gap-2">
+              <span className="block text-[11px] font-mono font-bold mb-1.5">POSITION</span>
+              <div className="flex flex-col gap-1.5">
                 {POSITION_INFO.map((pos) => {
                   const active = position === pos.code;
                   return (
@@ -92,57 +107,50 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
                       type="button"
                       onClick={() => setPosition(pos.code)}
                       aria-pressed={active}
-                      className={`w-full text-left border-2 border-[#111111] px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
-                        active ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-white text-[#111111] hover:bg-[#E5E5E0]'
+                      className={`w-full text-left border border-[#111111] px-3.5 py-2.5 flex items-center justify-between transition-colors ${
+                        active ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE] text-[#111111] hover:bg-[#E6E4DC]'
                       }`}
                     >
                       <div>
-                        <div className="text-sm font-semibold">
-                          {pos.code} · {pos.title}
-                        </div>
-                        <div className={`text-xs ${active ? 'text-[#E5E5E0]' : 'text-[#666666]'}`}>
+                        <div className="text-sm font-semibold">{pos.code} / {pos.title}</div>
+                        <div className={`text-[11px] font-mono ${active ? 'text-[#E6E4DC]' : 'text-[#9A9890]'}`}>
                           {pos.summary}
                         </div>
                       </div>
-                      {active && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                      {active && <span className="font-mono text-xs">[x]</span>}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="pt-4 border-t-2 border-dashed border-[#111111]">
-              <h2 className="text-xs font-mono font-bold text-[#666666] mb-3">
+            <div className="pt-3 border-t border-[#111111]">
+              <h2 className="text-[10px] font-mono font-bold text-[#9A9890] mb-2">
                 STARTING ATTRIBUTES
               </h2>
-              <div className="grid grid-cols-2 gap-x-8 gap-y-2.5">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-xs tabular-nums">
                 {(['pace', 'shooting', 'passing', 'stamina', 'morale', 'form'] as const).map((key) => {
                   const isTrait = POSITION_TRAITS[position].includes(key);
                   return (
-                    <div key={key} className="flex items-baseline justify-between gap-1 text-xs">
-                      <span className={isTrait ? 'font-bold text-[#111111]' : 'text-[#666666]'}>
+                    <div key={key} className="flex justify-between">
+                      <span className={isTrait ? 'font-bold' : 'text-[#9A9890]'}>
                         {STAT_LABELS[key]}{isTrait ? '*' : ''}
                       </span>
-                      <span className="font-mono font-bold tabular-nums text-[#111111]">
-                        {previewStats[key]}
-                      </span>
+                      <span className="font-bold">{previewStats[key]}</span>
                     </div>
                   );
                 })}
               </div>
-              <p className="mt-2 text-[11px] font-mono text-[#666666]">* +2 trait bonus on dice checks</p>
             </div>
           </div>
 
           <div className="lg:col-span-7">
-            <div className="flex items-baseline justify-between gap-4 mb-2">
-              <span className="text-xs font-mono font-bold">
-                STARTING CLUB ({ALL_CLUBS.length})
-              </span>
-              <span className="text-xs font-mono text-[#666666]">ATT · DEF · REP</span>
+            <div className="flex items-baseline justify-between mb-1.5">
+              <span className="text-[11px] font-mono font-bold">CLUB ({ALL_CLUBS.length})</span>
+              <span className="text-[10px] font-mono text-[#9A9890]">ATT / DEF / REP</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {ALL_CLUBS.map((club) => {
                 const selected = club.id === clubId;
                 return (
@@ -151,28 +159,22 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
                     type="button"
                     onClick={() => setClubId(club.id)}
                     aria-pressed={selected}
-                    className={`border-2 border-[#111111] px-3.5 py-2.5 text-left flex items-center gap-3 transition-colors ${
+                    className={`border border-[#111111] px-3 py-2 text-left flex items-center gap-2.5 transition-colors ${
                       selected
                         ? 'bg-[#111111] text-[#F4F3EE]'
-                        : 'bg-white text-[#111111] hover:bg-[#E5E5E0]'
+                        : 'bg-[#F4F3EE] text-[#111111] hover:bg-[#E6E4DC]'
                     }`}
                   >
-                    <span
-                      className={`h-9 w-9 shrink-0 border-2 flex items-center justify-center font-mono text-xs font-bold ${
-                        selected
-                          ? 'border-[#F4F3EE] bg-[#F4F3EE] text-[#111111]'
-                          : 'border-[#111111] bg-[#E5E5E0] text-[#111111]'
-                      }`}
-                    >
+                    <span className="h-8 w-8 shrink-0 border border-current flex items-center justify-center font-mono text-[10px] font-bold">
                       {club.code}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-semibold truncate">{club.name}</div>
-                      <div className={`text-xs font-mono tabular-nums ${selected ? 'text-[#E5E5E0]' : 'text-[#666666]'}`}>
-                        {club.attack} · {club.defense} · {club.reputation}
+                      <div className="text-[10px] font-mono opacity-75">
+                        {club.attack} / {club.defense} / {club.reputation}
                       </div>
                     </div>
-                    {selected && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                    {selected && <span className="font-mono text-xs">[x]</span>}
                   </button>
                 );
               })}
@@ -180,12 +182,12 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
           </div>
         </div>
 
-        <div className="mt-8 pt-5 border-t-2 border-[#111111] flex justify-end">
+        <div className="mt-6 pt-4 border-t border-[#111111] flex justify-end">
           <button
             type="submit"
-            className="zine-btn-ink px-7 py-3 text-sm font-semibold whitespace-nowrap shrink-0"
+            className="zine-btn-ink px-6 py-2.5 font-mono text-xs font-bold"
           >
-            Sign Contract &amp; Start Career
+            ▸ HEAD TO TRIAL PITCH
           </button>
         </div>
       </form>

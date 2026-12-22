@@ -54,14 +54,14 @@ export function GodotFilesModal({ open, onClose }: GodotFilesModalProps) {
       aria-modal="true"
       aria-labelledby="godot-modal-title"
     >
-      <div className="zine-card w-full max-w-[1080px] max-h-[88vh] flex flex-col overflow-hidden text-[#111111]">
+      <div className="zine-modal w-full max-w-[1080px] max-h-[88vh] flex flex-col overflow-hidden text-[#111111]">
         <div className="px-6 py-4 bg-[#111111] text-[#F4F3EE] flex items-center justify-between gap-4 shrink-0">
           <div>
             <h2 id="godot-modal-title" className="font-display text-2xl font-bold tracking-tight">
               GODOT 4.X PROJECT FILES
             </h2>
-            <p className="text-xs font-mono text-[#E5E5E0]">
-              Synced with TypeScript engine, fatigue, mood tags &amp; events.
+            <p className="text-xs font-mono text-[#E6E4DC]">
+              Synced with TypeScript engine, items, economy &amp; events.
             </p>
           </div>
           <button
@@ -75,16 +75,16 @@ export function GodotFilesModal({ open, onClose }: GodotFilesModalProps) {
         </div>
 
         <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12">
-          <aside className="md:col-span-4 border-b-2 md:border-b-0 md:border-r-2 border-[#111111] bg-[#F4F3EE] p-4 flex flex-col gap-4 overflow-y-auto">
+          <aside className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#111111] bg-[#E6E4DC] p-4 flex flex-col gap-4 overflow-y-auto">
             <div>
-              <h3 className="text-xs font-mono font-bold text-[#666666] mb-1.5">FOLDER TREE</h3>
-              <pre className="border-2 border-[#111111] bg-[#111111] p-3 text-[11px] leading-relaxed font-mono text-[#F4F3EE] overflow-x-auto">
+              <h3 className="text-[10px] font-mono font-bold text-[#9A9890] mb-1.5">FOLDER TREE</h3>
+              <pre className="border border-[#111111] bg-[#111111] p-3 text-[11px] leading-relaxed font-mono text-[#F4F3EE] overflow-x-auto">
                 {GODOT_FOLDER_TREE}
               </pre>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-xs font-mono font-bold text-[#666666] mb-1">FILES</h3>
+            <div className="flex flex-col gap-1">
+              <h3 className="text-[10px] font-mono font-bold text-[#9A9890] mb-1">FILES</h3>
               {GODOT_PROJECT_FILES.map((file) => {
                 const selected = file.path === activeFile.path;
                 return (
@@ -92,10 +92,10 @@ export function GodotFilesModal({ open, onClose }: GodotFilesModalProps) {
                     key={file.path}
                     type="button"
                     onClick={() => setActivePath(file.path)}
-                    className={`w-full text-left border-2 px-3 py-2 text-xs font-mono transition-colors ${
+                    className={`w-full text-left border px-3 py-1.5 text-xs font-mono transition-colors ${
                       selected
                         ? 'border-[#111111] bg-[#111111] text-[#F4F3EE] font-semibold'
-                        : 'border-transparent text-[#111111] hover:border-[#111111] hover:bg-white'
+                        : 'border-transparent text-[#111111] hover:border-[#111111] hover:bg-[#F4F3EE]'
                     }`}
                   >
                     {file.path}
@@ -105,13 +105,13 @@ export function GodotFilesModal({ open, onClose }: GodotFilesModalProps) {
             </div>
           </aside>
 
-          <section className="md:col-span-8 flex flex-col min-h-0 bg-white">
-            <div className="px-4 py-3 border-b-2 border-[#111111] flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <section className="md:col-span-8 flex flex-col min-h-0 bg-[#F4F3EE]">
+            <div className="px-4 py-3 border-b border-[#111111] flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="font-mono text-sm font-bold text-[#111111]">
                   {activeFile.path}
                 </div>
-                <div className="text-xs text-[#666666] truncate">{activeFile.description}</div>
+                <div className="text-xs text-[#9A9890] truncate">{activeFile.description}</div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button

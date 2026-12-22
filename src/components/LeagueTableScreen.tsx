@@ -1,5 +1,11 @@
-import { ArrowLeft } from 'lucide-react';
-import { WEEKS_PER_SEASON, getClubById, sortLeagueTable } from '../game/engine';
+import { useState } from 'react';
+import {
+  WEEKS_PER_SEASON,
+  getClubById,
+  getClubManagerMood,
+  getNextFixtureForClub,
+  sortLeagueTable,
+} from '../game/engine';
 import type { SaveData } from '../game/types';
 
 interface LeagueTableScreenProps {
@@ -9,75 +15,124 @@ interface LeagueTableScreenProps {
 
 export function LeagueTableScreen({ save, onBack }: LeagueTableScreenProps) {
   const sorted = sortLeagueTable(save.league);
+  const [selectedClubId, setSelectedClubId] = useState<string | null>(null);
+
+  const selectedRow = selectedClubId ? sorted.find((r) => r.clubId === selectedClubId) : null;
+  const selectedRank = selectedClubId ? sorted.findIndex((r) => r.clubId === selectedClubId) + 1 : 0;
+  const selectedClub = selectedClubId ? getClubById(selectedClubId) : null;
+  const nextClubFix = selectedClubId ? getNextFixtureForClub(save.fixtures, selectedClubId) : null;
 
   return (
     <div className="min-h-screen w-full pitch-backdrop px-4 sm:px-6 py-6 flex flex-col items-center justify-center">
-      <main className="zine-card w-full max-w-[960px] text-[#111111] overflow-hidden">
-        <div className="px-6 py-4 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-4">
+      <main className="zine-modal w-full max-w-[960px] text-[#111111] overflow-hidden animate-reveal-up">
+        <div className="px-6 py-3.5 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight">LEAGUE TABLE</h1>
-            <p className="text-xs font-mono text-[#E5E5E0]">
-              Season {save.player.season} · Week {save.player.week} / {WEEKS_PER_SEASON}
+            <p className="text-[11px] font-mono text-[#E6E4DC]">
+              Season {save.player.season} / Week {save.player.week} of {WEEKS_PER_SEASON} — Click any club for its dossier card
             </p>
           </div>
           <button
             type="button"
             onClick={onBack}
-            className="border-2 border-[#F4F3EE] px-4 py-2 text-sm font-semibold text-[#F4F3EE] hover:bg-[#2B2B2B] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="border border-[#F4F3EE] px-4 py-1.5 font-mono text-xs font-bold text-[#F4F3EE] hover:bg-[#2b2b2b]"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back
+            [ESC] BACK
           </button>
         </div>
 
-        <div className="p-4 sm:p-6 overflow-x-auto bg-white">
+        {/* Inline Club Card — zero nested modal */}
+        {selectedClub && selectedRow && (
+          <div className="border-b border-[#111111] bg-[#E6E4DC] px-6 py-3.5 flex flex-wrap items-start justify-between gap-4 animate-reveal-up">
+            <div>
+              <div className="font-mono text-[10px] font-bold">
+                #{selectedRank} / {selectedClub.code} / {selectedClub.stadium ?? 'Municipal Ground'}
+              </div>
+              <div className="font-display text-3xl font-bold leading-tight">{selectedClub.name}</div>
+              <div className="font-mono text-xs mt-1">
+                W-D-L: <strong>{selectedRow.won}-{selectedRow.drawn}-{selectedRow.lost}</strong> / Top Scorer: <strong>{selectedClub.topScorer ?? 'Club #9'}</strong>
+              </div>
+              <div className="font-mono text-xs mt-0.5">
+                Manager: <strong>{selectedClub.manager ?? 'Gaffer'}</strong> ({getClubManagerMood(selectedRow, selectedRank)})
+              </div>
+            </div>
+            <div className="text-right font-mono text-xs flex flex-col items-end gap-1.5">
+              {nextClubFix ? (
+                <div>
+                  <span className="text-[10px] text-[#9A9890] block">NEXT FIXTURE</span>
+                  <strong>
+                    {getClubById(nextClubFix.homeClubId).code} vs {getClubById(nextClubFix.awayClubId).code} ({nextClubFix.dateLabel})
+                  </strong>
+                  {nextClubFix.isDerby && (
+                    <span className="ml-2 bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 text-[9px] font-bold">
+                      DERBY
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <span className="text-[10px] text-[#9A9890]">Next club tie pending schedule draw.</span>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedClubId(null)}
+                className="zine-btn px-2.5 py-0.5 text-[10px] font-bold"
+              >
+                DISMISS
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="p-4 sm:p-5 overflow-x-auto bg-[#F4F3EE]">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b-2 border-[#111111] text-xs font-mono text-[#666666]">
-                <th className="py-2.5 px-2 font-bold">#</th>
-                <th className="py-2.5 px-3 font-bold">CLUB</th>
-                <th className="py-2.5 px-2 font-bold text-right">P</th>
-                <th className="py-2.5 px-2 font-bold text-right">W</th>
-                <th className="py-2.5 px-2 font-bold text-right">D</th>
-                <th className="py-2.5 px-2 font-bold text-right">L</th>
-                <th className="py-2.5 px-2 font-bold text-right">GF</th>
-                <th className="py-2.5 px-2 font-bold text-right">GA</th>
-                <th className="py-2.5 px-2 font-bold text-right">GD</th>
-                <th className="py-2.5 px-3 font-bold text-right">PTS</th>
+              <tr className="border-b border-[#111111] text-[11px] font-mono text-[#9A9890]">
+                <th className="py-2 px-2 font-bold">#</th>
+                <th className="py-2 px-3 font-bold">CLUB</th>
+                <th className="py-2 px-2 font-bold text-right">P</th>
+                <th className="py-2 px-2 font-bold text-right">W</th>
+                <th className="py-2 px-2 font-bold text-right">D</th>
+                <th className="py-2 px-2 font-bold text-right">L</th>
+                <th className="py-2 px-2 font-bold text-right">GF</th>
+                <th className="py-2 px-2 font-bold text-right">GA</th>
+                <th className="py-2 px-2 font-bold text-right">GD</th>
+                <th className="py-2 px-3 font-bold text-right">PTS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#111111]/20 font-mono tabular-nums">
               {sorted.map((row, index) => {
                 const club = getClubById(row.clubId);
                 const isPlayer = row.clubId === save.player.clubId;
+                const isSelected = row.clubId === selectedClubId;
                 const gd = row.gf - row.ga;
                 return (
                   <tr
                     key={row.clubId}
-                    className={isPlayer ? 'bg-[#111111] text-[#F4F3EE] font-bold' : 'text-[#111111]'}
+                    onClick={() => setSelectedClubId((prev) => (prev === row.clubId ? null : row.clubId))}
+                    className={`cursor-pointer transition-colors ${
+                      isPlayer || isSelected
+                        ? 'bg-[#111111] text-[#F4F3EE] font-bold'
+                        : 'text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EE]'
+                    }`}
                   >
-                    <td className="py-3 px-2">{index + 1}</td>
-                    <td className="py-3 px-3 font-sans">
-                      <span className="inline-flex items-center gap-2.5">
-                        <span
-                          className={`text-[10px] font-mono font-bold px-1.5 py-0.5 border ${
-                            isPlayer ? 'border-[#F4F3EE]' : 'border-[#111111] bg-[#E5E5E0]'
-                          }`}
-                        >
+                    <td className="py-2.5 px-2">{index + 1}</td>
+                    <td className="py-2.5 px-3 font-sans">
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 border border-current">
                           {club.code}
                         </span>
                         <span className="truncate">{club.name}</span>
-                        {isPlayer && <span className="text-[11px] font-mono">(YOU)</span>}
+                        {isPlayer && <span className="text-[10px] font-mono">(YOU)</span>}
                       </span>
                     </td>
-                    <td className="py-3 px-2 text-right">{row.played}</td>
-                    <td className="py-3 px-2 text-right">{row.won}</td>
-                    <td className="py-3 px-2 text-right">{row.drawn}</td>
-                    <td className="py-3 px-2 text-right">{row.lost}</td>
-                    <td className="py-3 px-2 text-right">{row.gf}</td>
-                    <td className="py-3 px-2 text-right">{row.ga}</td>
-                    <td className="py-3 px-2 text-right">{gd >= 0 ? `+${gd}` : gd}</td>
-                    <td className="py-3 px-3 text-right font-bold">{row.points}</td>
+                    <td className="py-2.5 px-2 text-right">{row.played}</td>
+                    <td className="py-2.5 px-2 text-right">{row.won}</td>
+                    <td className="py-2.5 px-2 text-right">{row.drawn}</td>
+                    <td className="py-2.5 px-2 text-right">{row.lost}</td>
+                    <td className="py-2.5 px-2 text-right">{row.gf}</td>
+                    <td className="py-2.5 px-2 text-right">{row.ga}</td>
+                    <td className="py-2.5 px-2 text-right">{gd >= 0 ? `+${gd}` : gd}</td>
+                    <td className="py-2.5 px-3 text-right font-bold">{row.points}</td>
                   </tr>
                 );
               })}

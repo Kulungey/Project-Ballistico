@@ -1,27 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  CalendarDays,
-  Code2,
-  Dumbbell,
-  FastForward,
-  LogOut,
-  Play,
-  Save,
-  Sparkles,
-  StepForward,
-  Trophy,
-  Users,
-} from 'lucide-react';
-import {
+  GROCERIES_COST,
   MAX_PLAYER_TRAITS,
+  NIGHT_TRAINER_COST,
+  PINBOARD_NOTICES,
   POSITION_TRAITS,
   STAT_LABELS,
+  TRAINING_SKIP_FINE,
   WEEKS_PER_SEASON,
+  formatCompactName,
   formatSigned,
+  getBuddyAffinityScore,
   getClubById,
+  getItemById,
   getPlayerOverall,
   getSelectionInfo,
+  getSquadTier,
   getTotalModifier,
+  getWeeklyGrossWage,
+  normalizeInjuryState,
 } from '../game/engine';
 import {
   formatCalendarDate,
@@ -30,76 +27,91 @@ import {
   getNextUpcomingFixture,
   getShortDate,
 } from '../game/fixtures';
-import type { SaveData, StatKey } from '../game/types';
+import type { DailyNewsEntry, SaveData, StatKey, TicketStub } from '../game/types';
 import { PlaceholderArtBox } from './PlaceholderArtBox';
+import { TeamSheetDrawer } from './TeamSheetDrawer';
 
 interface CareerHubProps {
   save: SaveData;
   statusBanner: string;
-  onAdvanceDay: () => void;
+  savedFlash: boolean;
+  sfxEnabled: boolean;
+  onToggleSfx: () => void;
   onSimToMatch: () => void;
   onPlayMatchday: () => void;
-  onTrainStat: (stat: StatKey) => void;
-  onTriggerOffPitchNow: () => void;
-  onTeamHangout: () => void;
+  onAttendMorning: () => void;
+  onSkipMorning: () => void;
+  onEveningGroceries: () => void;
+  onEveningNightTrainer: (stat: 'passing' | 'shooting' | 'pace') => void;
+  onEveningStayIn: (cleanBoots: boolean) => void;
+  onOpenCityMap: () => void;
   onOpenFixtures: () => void;
   onOpenLeagueTable: () => void;
   onSave: () => void;
   onRetire: () => void;
   onOpenGodotFiles: () => void;
+  onCycleNews: () => void;
 }
 
 type HubTab = 'today' | 'player' | 'squad';
 
-const TRAINABLE_STATS: StatKey[] = ['pace', 'shooting', 'passing', 'stamina'];
 const ALL_STAT_KEYS: StatKey[] = ['pace', 'shooting', 'passing', 'stamina', 'morale', 'form'];
 
-function AffinityBar({ value }: { value: number }) {
-  const pct = Math.max(8, Math.round(((value + 5) / 10) * 100));
+function AffinityBar({ pct }: { pct: number }) {
+  const clamped = Math.max(4, Math.min(100, pct));
   return (
     <div className="h-2 w-full border border-[#111111] bg-[#F4F3EE] overflow-hidden">
       <div
-        className={`h-full ${value < 0 ? 'bg-[#666666]' : 'bg-[#111111]'}`}
-        style={{ width: `${pct}%` }}
+        className="h-full bg-[#111111] transition-all duration-300"
+        style={{ width: `${clamped}%` }}
       />
     </div>
   );
 }
 
-/**
- * Subtle sketchbook margin doodle: ~16px hand-drawn SVG football rolling along a dashed divider.
- */
-function RollingFootballDivider({ speedClass }: { speedClass: 'ball-doodle-slow' | 'ball-doodle-normal' | 'ball-doodle-fast' }) {
+/** Tiny flat ECG / form line SVG for PLAYER & TRAITS */
+function FormSparkLine({ form }: { form: number }) {
+  const yMid = 10;
+  const amp = Math.max(2, Math.min(8, Math.round((form - 40) / 7)));
+  const points = `0,${yMid} 10,${yMid} 16,${yMid - amp} 22,${yMid + amp * 0.7} 28,${yMid - amp * 0.5} 34,${yMid} 56,${yMid}`;
   return (
-    <div className="relative w-full h-6 flex items-center overflow-hidden select-none" aria-hidden="true">
-      <div className="w-full border-t-2 border-dashed border-[#111111]/60" />
-      <div
-        className={`absolute top-1/2 -translate-y-1/2 flex items-center gap-0.5 pointer-events-none ${speedClass}`}
-      >
-        {/* Two tiny comic speed lines trailing behind */}
-        <svg width="14" height="10" viewBox="0 0 14 10" fill="none" className="shrink-0">
-          <line x1="2" y1="3" x2="12" y2="3" stroke="#111111" strokeWidth="1.5" strokeLinecap="round" />
-          <line x1="6" y1="7.5" x2="13" y2="7.5" stroke="#111111" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-        {/* Hand-drawn ~16px B&W football with pentagon scribble */}
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 20 20"
-          fill="#F4F3EE"
-          className="ball-doodle-spin shrink-0"
+    <svg width="56" height="20" viewBox="0 0 56 20" fill="none" aria-hidden="true" className="shrink-0">
+      <polyline points={points} stroke="#111111" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** Subtle rolling football divider + crisp MW X/18 bar */
+function RollingFootballBar({
+  speedClass,
+  week,
+}: {
+  speedClass: 'ball-doodle-slow' | 'ball-doodle-normal' | 'ball-doodle-fast';
+  week: number;
+}) {
+  const pct = Math.min(100, Math.round((week / WEEKS_PER_SEASON) * 100));
+  return (
+    <div className="flex items-center gap-3 select-none">
+      <div className="relative flex-1 h-5 flex items-center overflow-hidden" aria-hidden="true">
+        <div className="w-full border-t border-dashed border-[#111111]/60" />
+        <div
+          className={`absolute top-1/2 -translate-y-1/2 flex items-center gap-0.5 pointer-events-none ${speedClass}`}
         >
-          <circle cx="10" cy="10" r="8" stroke="#111111" strokeWidth="2" fill="#FFFFFF" />
-          <polygon
-            points="10,6.2 13.4,8.7 12.1,12.6 7.9,12.6 6.6,8.7"
-            fill="#111111"
-          />
-          <line x1="10" y1="2" x2="10" y2="6.2" stroke="#111111" strokeWidth="1.4" />
-          <line x1="17.5" y1="7.5" x2="13.4" y2="8.7" stroke="#111111" strokeWidth="1.4" />
-          <line x1="14.7" y1="16.2" x2="12.1" y2="12.6" stroke="#111111" strokeWidth="1.4" />
-          <line x1="5.3" y1="16.2" x2="7.9" y2="12.6" stroke="#111111" strokeWidth="1.4" />
-          <line x1="2.5" y1="7.5" x2="6.6" y2="8.7" stroke="#111111" strokeWidth="1.4" />
-        </svg>
+          <svg width="12" height="8" viewBox="0 0 12 8" fill="none" className="shrink-0">
+            <line x1="1" y1="2.5" x2="10" y2="2.5" stroke="#111111" strokeWidth="1.2" />
+            <line x1="4" y1="6" x2="11" y2="6" stroke="#111111" strokeWidth="1.2" />
+          </svg>
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="#F4F3EE" className="ball-doodle-spin shrink-0">
+            <circle cx="10" cy="10" r="8" stroke="#111111" strokeWidth="2" fill="#F4F3EE" />
+            <polygon points="10,6.2 13.4,8.7 12.1,12.6 7.9,12.6 6.6,8.7" fill="#111111" />
+          </svg>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] tabular-nums">
+        <span>MW {week}/{WEEKS_PER_SEASON}</span>
+        <div className="w-20 h-1.5 border border-[#111111] bg-[#E6E4DC]">
+          <div className="h-full bg-[#111111]" style={{ width: `${pct}%` }} />
+        </div>
       </div>
     </div>
   );
@@ -108,38 +120,76 @@ function RollingFootballDivider({ speedClass }: { speedClass: 'ball-doodle-slow'
 export function CareerHub({
   save,
   statusBanner,
-  onAdvanceDay,
+  savedFlash,
+  sfxEnabled,
+  onToggleSfx,
   onSimToMatch,
   onPlayMatchday,
-  onTrainStat,
-  onTriggerOffPitchNow,
-  onTeamHangout,
+  onAttendMorning,
+  onSkipMorning,
+  onEveningGroceries,
+  onEveningNightTrainer,
+  onEveningStayIn,
+  onOpenCityMap,
   onOpenFixtures,
   onOpenLeagueTable,
   onSave,
   onRetire,
   onOpenGodotFiles,
+  onCycleNews,
 }: CareerHubProps) {
   const [activeTab, setActiveTab] = useState<HubTab>('today');
-  const [showTrainPicker, setShowTrainPicker] = useState(false);
+  const [showNightPicker, setShowNightPicker] = useState(false);
   const [confirmRetire, setConfirmRetire] = useState(false);
+  const [teamSheetOpen, setTeamSheetOpen] = useState(false);
+  const [selectedStub, setSelectedStub] = useState<TicketStub | null>(null);
+  const [selectedNews, setSelectedNews] = useState<DailyNewsEntry | null>(null);
+  const newsBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!selectedNews) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSelectedNews(null);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (newsBoxRef.current && !newsBoxRef.current.contains(e.target as Node)) {
+        setSelectedNews(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [selectedNews]);
 
   const { player, log, fixtures } = save;
   const club = getClubById(player.clubId);
   const ovr = getPlayerOverall(player);
   const selection = getSelectionInfo(player, club);
-  const trainStreak = player.trainStreak ?? 0;
-  const nextStamCost = Math.min(3, 1 + trainStreak);
-  const activeMoodTags = player.moodTags ?? [];
-  const traits = player.traits ?? [];
-  const trophies = player.trophies ?? [];
-  const alreadyFatigued = activeMoodTags.some((t) => t.id === 'fatigued');
-  const isInjured = (player.injuryDays ?? 0) > 0;
+  const squadTier = getSquadTier(player);
+  const equippedItem = getItemById(player.equippedItemId);
+  const weeksLeft = Math.max(0, WEEKS_PER_SEASON - player.week + 1);
+  const dow = getDayOfWeek(player.dayIndex);
+  const isNightTrainerDay = dow === 'Tue' || dow === 'Thu';
+  const alreadyFatigued = (player.moodTags ?? []).some((t) => t.id === 'fatigued');
+  const normalizedPlayer = normalizeInjuryState(player).player;
+  const isInjured = normalizedPlayer.injuryDays > 0;
+  const injuryLabel = `INJURED — ${normalizedPlayer.injuryDays} ${
+    normalizedPlayer.injuryDays === 1 ? 'DAY' : 'DAYS'
+  } LEFT`;
+  const compactName = formatCompactName(player.name);
+  const buddyAffinityScore = getBuddyAffinityScore(player.buddy);
+  const coverUpReady = buddyAffinityScore >= 70 && !player.buddyCoverUpUsed;
 
   const doodleSpeedClass =
     alreadyFatigued || isInjured
       ? 'ball-doodle-slow'
-      : trainStreak >= 2 || player.stats.form >= 68
+      : (player.trainStreak ?? 0) >= 2 || player.stats.form >= 68
         ? 'ball-doodle-fast'
         : 'ball-doodle-normal';
 
@@ -161,9 +211,7 @@ export function CareerHub({
 
   const opponentClub = nextFixture
     ? getClubById(
-        nextFixture.homeClubId === player.clubId
-          ? nextFixture.awayClubId
-          : nextFixture.homeClubId,
+        nextFixture.homeClubId === player.clubId ? nextFixture.awayClubId : nextFixture.homeClubId,
       )
     : null;
 
@@ -171,100 +219,85 @@ export function CareerHub({
     opponentClub && player.rival && opponentClub.id === player.rival.clubId,
   );
 
-  const statusBadges: Array<{ label: string; invert?: boolean }> = [];
-  if (isInjured) {
-    statusBadges.push({ label: `INJURED ${player.injuryDays}d`, invert: true });
-  }
-  if ((player.suspendedMatches ?? 0) > 0) {
-    statusBadges.push({ label: `SUSPENDED ×${player.suspendedMatches}`, invert: true });
-  }
-  if ((player.yellowCards ?? 0) > 0) {
-    statusBadges.push({ label: `YELLOW ×${player.yellowCards}`, invert: false });
-  }
-  if (alreadyFatigued) {
-    statusBadges.push({ label: 'FATIGUED -2', invert: true });
-  }
-  if (statusBadges.length === 0) {
-    statusBadges.push({ label: 'FIT', invert: false });
-  }
+  const dailyNewsFeed: DailyNewsEntry[] =
+    Array.isArray(save.dailyNewsFeed) && save.dailyNewsFeed.length > 0
+      ? save.dailyNewsFeed.slice(0, 3)
+      : save.dailyNews
+        ? [save.dailyNews]
+        : [];
+  const statusLine =
+    statusBanner || log[0]?.summary || 'Ready for morning training on Pitch Three.';
 
-  // Filter out the latest headline from the feed so it appears only ONCE in the top ticker
-  const filteredLog = log.filter((entry) => {
-    if (
-      save.lastHeadline &&
-      entry.kind === 'headline' &&
-      entry.summary.includes(save.lastHeadline)
-    ) {
-      return false;
-    }
-    return true;
-  });
-
-  const primaryTickerLeft = save.lastHeadline
-    ? { label: 'BACK PAGE', text: `“${save.lastHeadline}”` }
-    : {
-        label: 'GOAL',
-        text:
-          selection.blockedReason === 'suspended'
-            ? `Serving ${player.suspendedMatches}-match ban`
-            : selection.blockedReason === 'injured'
-              ? `Physio room (${player.injuryDays}d left)`
-              : selection.status === 'starter'
-                ? `Starting XI locked (keep ≥ ${selection.starterThreshold})`
-                : `Need +${Math.max(1, selection.approvalNeededForStart)} Approval for Starting XI`,
-      };
+  const pinboardLines =
+    PINBOARD_NOTICES[(save.pinboardIndex ?? 0) % PINBOARD_NOTICES.length] ?? PINBOARD_NOTICES[0];
 
   const tabClass = (tab: HubTab) =>
     activeTab === tab
-      ? 'bg-[#111111] text-[#F4F3EE] px-4 py-2 font-mono text-xs font-bold tracking-wider border-r-2 border-[#111111] whitespace-nowrap'
-      : 'bg-white text-[#111111] hover:bg-[#E5E5E0] px-4 py-2 font-mono text-xs font-bold tracking-wider border-r-2 border-[#111111] whitespace-nowrap transition-colors';
+      ? 'bg-[#111111] text-[#F4F3EE] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wider border-r border-[#111111] whitespace-nowrap'
+      : 'bg-[#F4F3EE] text-[#111111] hover:bg-[#E6E4DC] px-4 py-1.5 font-mono text-[11px] font-bold tracking-wider border-r border-[#111111] whitespace-nowrap transition-colors';
+
+  const cashDisplay = player.cash < 0 ? `-£${Math.abs(player.cash)}` : `£${player.cash}`;
+
+  const tierFlavor =
+    squadTier === 'FIRST XI'
+      ? 'Scouts tag your name on the sheet.'
+      : squadTier === 'ROTATION'
+        ? 'Fighting for set pieces and starts.'
+        : 'Buried press notes. Keep your head down.';
+
+  const rivalAvg =
+    player.rival && (player.rival.appearances ?? 0) > 0
+      ? ((player.rival.ratingSum ?? 0) / (player.rival.appearances ?? 1)).toFixed(1)
+      : '—';
+  const myAvg =
+    player.ratedApps > 0 ? (player.ratingSum / player.ratedApps).toFixed(1) : '—';
+
+  const payslip = player.lastPayslip;
 
   return (
-    <div className="min-h-screen w-full pitch-backdrop px-4 py-3 flex flex-col items-center justify-center">
-      <div className="zine-card w-full max-w-[1080px] text-[#111111] overflow-hidden flex flex-col">
-        {/* Slim Ink Header */}
-        <header className="px-5 py-2.5 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+    <div className="min-h-screen w-full pitch-backdrop px-3 sm:px-5 py-2 flex flex-col items-center justify-center">
+      <div className="zine-card w-full max-w-[1160px] text-[#111111] overflow-hidden flex flex-col">
+        {/* Slim Ink Header with Contract Review Countdown */}
+        <header className="px-4 py-2 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
             <h1 className="font-display text-2xl font-bold tracking-tight whitespace-nowrap leading-none">
-              {player.name.toUpperCase()}
+              {(activeTab === 'today' ? compactName : player.name).toUpperCase()}
             </h1>
-            <span className="text-[11px] font-mono text-[#E5E5E0] whitespace-nowrap">
-              {player.position} · {club.name}
+            <span className="text-[10px] font-mono text-[#E6E4DC] whitespace-nowrap">
+              {player.position} / {club.name} / {squadTier}
             </span>
           </div>
 
-          <div className="flex items-center gap-4 text-[11px] font-mono tabular-nums text-[#F4F3EE]">
+          <div className="flex items-center gap-3 text-[10px] font-mono tabular-nums text-[#F4F3EE]">
+            <span className="border border-[#F4F3EE] px-1.5 py-0.5 font-bold">
+              CONTRACT REVIEW — WKS LEFT: {weeksLeft}
+            </span>
             <span className="font-bold underline underline-offset-4">
               {formatCalendarDate(player.dayIndex)}
             </span>
-            <span>
-              Age {player.age} · S{player.season} W{player.week}/{WEEKS_PER_SEASON}
-            </span>
+            {savedFlash && (
+              <span className="bg-[#F4F3EE] text-[#111111] px-1.5 py-0.5 font-bold animate-saved-flash">
+                SAVED
+              </span>
+            )}
           </div>
         </header>
 
-        {/* Single Slim Ticker Line (BACK PAGE headline appears ONLY ONCE) */}
-        <div className="px-5 py-1.5 bg-[#F4F3EE] border-b-2 border-[#111111] flex items-center justify-between gap-4 text-[11px] font-mono">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="shrink-0 bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 text-[10px] font-bold">
-              {primaryTickerLeft.label}
-            </span>
-            <span className="truncate font-semibold text-[#111111]">
-              {primaryTickerLeft.text}
-            </span>
-          </div>
-          {statusBanner && (
-            <span role="status" className="hidden md:inline shrink-0 text-[#666666] truncate max-w-[520px]">
-              {statusBanner}
-            </span>
-          )}
+        {/* Single-Purpose Career / Day Status Ticker Bar */}
+        <div className="h-7 px-4 bg-[#E6E4DC] border-b border-[#111111] flex items-center gap-2 text-[10px] font-mono">
+          <span className="shrink-0 bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 leading-none font-bold">
+            STATUS
+          </span>
+          <span role="status" className="truncate font-semibold text-[#111111]">
+            {statusLine}
+          </span>
         </div>
 
-        {/* Clean Top Tab Bar */}
+        {/* Tab Bar */}
         <nav
           role="tablist"
           aria-label="Career Hub sections"
-          className="flex items-center bg-white border-b-2 border-[#111111] overflow-x-auto"
+          className="flex items-center bg-[#F4F3EE] border-b border-[#111111] overflow-x-auto"
         >
           <button
             type="button"
@@ -273,7 +306,7 @@ export function CareerHub({
             onClick={() => setActiveTab('today')}
             className={tabClass('today')}
           >
-            [ TODAY ]
+            TODAY
           </button>
           <button
             type="button"
@@ -282,7 +315,7 @@ export function CareerHub({
             onClick={() => setActiveTab('player')}
             className={tabClass('player')}
           >
-            [ PLAYER &amp; TRAITS ]
+            PLAYER &amp; TRAITS
           </button>
           <button
             type="button"
@@ -291,217 +324,428 @@ export function CareerHub({
             onClick={() => setActiveTab('squad')}
             className={tabClass('squad')}
           >
-            [ SQUAD &amp; LOG ]
+            SQUAD &amp; LOG
           </button>
-          <div className="ml-auto pr-4 pl-3 font-mono text-[10px] text-[#666666] whitespace-nowrap hidden sm:block">
-            TRAITS {traits.length}/{MAX_PLAYER_TRAITS} · TROPHIES {trophies.length}
+          <div className="ml-auto pr-4 pl-3 font-mono text-[10px] text-[#9A9890] whitespace-nowrap hidden sm:block">
+            CASH {cashDisplay} / PANTRY {player.pantry}/3 / BOOTS {player.bootCondition}
           </div>
         </nav>
 
-        {/* TAB 1: TODAY (Clean, airy, zero scrolling at 1280×720) */}
+        {/* TAB 1: TODAY — Strictly Zero-Scroll at 1280x720 and 1440x900 */}
         {activeTab === 'today' && (
-          <main className="bg-white px-5 sm:px-7 py-4 flex flex-col gap-3">
+          <main className="bg-[#F4F3EE] px-4 py-2.5 flex flex-col gap-2">
             {/* Slim 7-Day Rolling Calendar Strip */}
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1">
               {weekStrip.map((slot) => (
                 <div
                   key={slot.dayIndex}
-                  className={`border-2 border-[#111111] px-1.5 py-1 text-center ${
+                  className={`border border-[#111111] px-1 py-1 text-center ${
                     slot.isToday
                       ? 'bg-[#111111] text-[#F4F3EE]'
                       : slot.fixture
-                        ? 'bg-[#E5E5E0] text-[#111111]'
-                        : 'bg-white text-[#666666]'
+                        ? 'bg-[#E6E4DC] text-[#111111]'
+                        : 'bg-[#F4F3EE] text-[#9A9890]'
                   }`}
                 >
-                  <div className="text-[10px] font-mono font-bold leading-tight">{slot.dow}</div>
-                  <div className="text-[10px] leading-tight truncate">{slot.shortDate}</div>
-                  <div className="text-[10px] font-mono font-bold leading-tight truncate">
-                    {slot.fixture ? slot.fixture.competition : slot.isToday ? 'TODAY' : '—'}
+                  <div className="text-[9px] font-mono font-bold leading-tight">
+                    {slot.dow} {slot.shortDate}
+                  </div>
+                  <div className="text-[9px] font-mono font-bold leading-tight truncate mt-0.5 flex items-center justify-center gap-1">
+                    {slot.fixture ? (
+                      <>
+                        <span>{slot.fixture.competition}</span>
+                        {slot.fixture.isDerby && (
+                          <span className="bg-[#111111] text-[#F4F3EE] px-1 text-[8px]">DERBY</span>
+                        )}
+                      </>
+                    ) : slot.isToday ? (
+                      'TODAY'
+                    ) : (
+                      '—'
+                    )}
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Subtle dashed divider with rolling hand-drawn SVG football doodle */}
-            <RollingFootballDivider speedClass={doodleSpeedClass} />
+            <RollingFootballBar speedClass={doodleSpeedClass} week={player.week} />
 
-            {/* Spacious 2-Column Main Stage */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center py-2">
-              {/* Left Column: Square Portrait + Compact Stat Pills + Status/Mood Badges */}
-              <section className="md:col-span-5 flex flex-col items-center gap-3">
-                <PlaceholderArtBox
-                  label="256x256"
-                  className="aspect-square w-48 sm:w-52 shrink-0"
-                />
-
-                <div className="w-full max-w-[260px] grid grid-cols-2 gap-1.5 font-mono text-[11px] tabular-nums">
-                  <div className="border-2 border-[#111111] bg-[#F4F3EE] px-2.5 py-1 text-center font-bold">
-                    OVR {ovr}
-                  </div>
-                  <div className="border-2 border-[#111111] bg-[#F4F3EE] px-2.5 py-1 text-center font-bold">
-                    APP {player.approval}/100
-                  </div>
-                  <div className="border-2 border-[#111111] bg-white px-2.5 py-1 text-center font-bold truncate">
-                    {selection.label}
-                  </div>
-                  <div className="border-2 border-[#111111] bg-white px-2.5 py-1 text-center font-bold">
-                    G {player.goals} · A {player.assists}
+            {/* Tight Locked 2-Column Main Stage */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+              {/* Left Column: Compact Portrait + Metrics + Tier Note + NEWS / WIRE */}
+              <section className="md:col-span-4 flex flex-col gap-1.5 min-h-0">
+                <div className="flex gap-2.5 items-start">
+                  <PlaceholderArtBox
+                    label="FIG. 01 / PITCH THREE"
+                    className="w-24 h-24 sm:w-[100px] sm:h-[100px] shrink-0"
+                  />
+                  <div className="flex-1 flex flex-col gap-1 font-mono text-[10px] tabular-nums">
+                    <div className="border border-[#111111] bg-[#E6E4DC] px-2 py-0.5 flex justify-between">
+                      <span>OVR</span>
+                      <strong>{ovr}</strong>
+                    </div>
+                    <div className="border border-[#111111] bg-[#E6E4DC] px-2 py-0.5 flex justify-between">
+                      <span>TRUST</span>
+                      <strong>{player.approval}/100</strong>
+                    </div>
+                    <div className="border border-[#111111] bg-[#F4F3EE] px-2 py-0.5 flex justify-between">
+                      <span>COHESION</span>
+                      <strong>{player.teamCohesion}/100</strong>
+                    </div>
+                    <div className="border border-[#111111] bg-[#F4F3EE] px-2 py-0.5 flex justify-between">
+                      <span>STAMINA</span>
+                      <strong>{player.stats.stamina}</strong>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap justify-center gap-1.5">
-                  {statusBadges.map((b) => (
-                    <span
-                      key={b.label}
-                      className={`border-2 border-[#111111] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider ${
-                        b.invert
-                          ? 'bg-[#111111] text-[#F4F3EE]'
-                          : 'bg-white text-[#111111]'
-                      }`}
+                <div className="grid grid-cols-3 gap-1 font-mono text-[10px] tabular-nums text-center">
+                  <div className={`border border-[#111111] py-0.5 ${player.cash < 0 ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE]'}`}>
+                    <div className="text-[8px] opacity-75">CASH</div>
+                    <strong>{cashDisplay}</strong>
+                  </div>
+                  <div className={`border border-[#111111] py-0.5 ${player.pantry === 0 ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE]'}`}>
+                    <div className="text-[8px] opacity-75">PANTRY</div>
+                    <strong>{player.pantry}/3</strong>
+                  </div>
+                  <div className="border border-[#111111] bg-[#F4F3EE] py-0.5">
+                    <div className="text-[8px] opacity-75">BOOTS</div>
+                    <strong>{player.bootCondition}</strong>
+                  </div>
+                </div>
+
+                <div className="border border-[#111111] bg-[#E6E4DC] px-2.5 py-1.5 flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between font-mono text-[10px] font-bold">
+                    <span>TIER: {squadTier}</span>
+                    <span>{selection.label.toUpperCase()}</span>
+                  </div>
+                  <p className="text-[10px] leading-snug text-[#111111]">{tierFlavor}</p>
+                </div>
+
+                <div className="border border-[#111111] bg-[#F4F3EE] px-2 py-1 font-mono text-[10px] flex flex-wrap gap-x-2 gap-y-0.5">
+                  <span className="font-bold">G {player.goals} / A {player.assists}</span>
+                  <span>FORM {player.stats.form}</span>
+                  {equippedItem && <span>GEAR: {equippedItem.name.toUpperCase()}</span>}
+                  {isInjured && (
+                    <span className="bg-[#111111] text-[#F4F3EE] px-1">{injuryLabel}</span>
+                  )}
+                  {alreadyFatigued && <span className="bg-[#111111] text-[#F4F3EE] px-1">FATIGUED -2</span>}
+                  {(player.moodTags ?? []).some((t) => t.id === 'hungry') && (
+                    <span className="bg-[#111111] text-[#F4F3EE] px-1">HUNGRY</span>
+                  )}
+                  {(player.suspendedMatches ?? 0) > 0 && (
+                    <span className="bg-[#111111] text-[#F4F3EE] px-1">SUSP</span>
+                  )}
+                </div>
+
+                {/* Compact NEWS / WIRE Card — aligns flush with bottom of BEAT 2 */}
+                <div
+                  ref={newsBoxRef}
+                  className="relative flex-1 min-h-0 border border-[#111111] bg-[#F4F3EE] flex flex-col"
+                >
+                  <div className="px-2 py-1 border-b border-[#111111] bg-[#E6E4DC] flex items-center justify-between gap-2 font-mono text-[9px] font-bold">
+                    <span>NEWS / WIRE</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedNews(null);
+                        onCycleNews();
+                      }}
+                      className="border border-[#111111] bg-[#F4F3EE] hover:bg-[#111111] hover:text-[#F4F3EE] px-1.5 py-0 leading-tight transition-colors"
                     >
-                      {b.label}
-                    </span>
-                  ))}
+                      [ NEXT ]
+                    </button>
+                  </div>
+                  <div className="flex-1 flex flex-col justify-between divide-y divide-[#111111]/15">
+                    {dailyNewsFeed.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedNews((prev) => (prev?.id === item.id ? null : item))
+                        }
+                        aria-expanded={selectedNews?.id === item.id}
+                        className={`w-full px-2 py-1 text-left flex items-start gap-1.5 hover:bg-[#E6E4DC]/70 transition-colors focus:outline-none ${
+                          selectedNews?.id === item.id ? 'bg-[#E6E4DC]' : ''
+                        }`}
+                      >
+                        <span className="shrink-0 mt-0.5 bg-[#111111] text-[#F4F3EE] px-1 py-0 font-mono text-[8px] font-bold leading-tight">
+                          {item.category}
+                        </span>
+                        <span className="font-mono text-[9.5px] leading-tight text-[#111111] line-clamp-2">
+                          {item.text}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {selectedNews && (
+                    <div
+                      role="dialog"
+                      aria-label="News dispatch detail"
+                      className="absolute left-0 bottom-full mb-1.5 z-40 w-[min(360px,calc(100vw-2rem))] border border-[#111111] bg-[#F4F3EE] p-2.5 shadow-[2px_2px_0_#111111]"
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-1 mb-1.5 border-b border-[#111111] font-mono text-[9px] font-bold">
+                        <span className="flex items-center gap-1.5">
+                          <span className="bg-[#111111] text-[#F4F3EE] px-1 py-0 leading-tight">
+                            {selectedNews.category}
+                          </span>
+                          <span>{formatCalendarDate(selectedNews.dayIndex)}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedNews(null)}
+                          className="border border-[#111111] bg-[#F4F3EE] hover:bg-[#111111] hover:text-[#F4F3EE] px-1.5 py-0.5 transition-colors"
+                        >
+                          [ ESC ] CLOSE
+                        </button>
+                      </div>
+                      <p className="font-mono text-[11px] leading-relaxed text-[#111111]">
+                        {selectedNews.text}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </section>
 
-              {/* Right Column: Next Match Card + 2 Primary Actions + 2 Subtle Secondary Buttons */}
-              <section className="md:col-span-7 flex flex-col gap-4">
+              {/* Right Column: Next Match Card + Beat 1 (Morning) + Beat 2 (Evening) */}
+              <section className="md:col-span-8 flex flex-col gap-2">
+                {/* Next Match Card */}
                 {nextFixture && opponentClub && (
-                  <div className="zine-inset p-5 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <div className="text-[11px] font-mono font-bold text-[#666666] flex flex-wrap items-center gap-2">
+                  <div className="border border-[#111111] bg-[#E6E4DC] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[10px] font-bold flex flex-wrap items-center gap-1.5">
                         <span>
-                          {todayFixture
-                            ? `MATCHDAY TODAY • ${nextFixture.competition}`
-                            : `${nextFixture.dayOfWeek} ${nextFixture.competition} • in ${daysUntilMatch} day${daysUntilMatch === 1 ? '' : 's'}`}
+                          {todayFixture ? 'MATCHDAY TODAY' : `IN ${daysUntilMatch}D`} / {nextFixture.competition} / {nextFixture.weather ?? 'DRY'}
                         </span>
+                        {nextFixture.isDerby && (
+                          <span className="bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 text-[9px]">
+                            DERBY — {nextFixture.derbyLabel}
+                          </span>
+                        )}
                         {isRivalMatch && (
-                          <span className="bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 text-[10px]">
-                            RIVAL GRUDGE
+                          <span className="border border-[#111111] px-1 text-[9px]">
+                            RIVAL
                           </span>
                         )}
                       </div>
-                      <div className="font-display text-4xl font-bold text-[#111111] leading-tight mt-0.5">
+                      <div className="font-display text-3xl font-bold leading-tight">
                         {nextFixture.homeClubId === player.clubId ? 'vs ' : '@ '}
                         {opponentClub.name}
                       </div>
-                      <div className="text-xs font-mono text-[#666666] mt-0.5">
-                        {nextFixture.dateLabel} · {nextFixture.kickoff}
-                        {nextFixture.restRuleTag ? ` · [${nextFixture.restRuleTag}]` : ''}
+                      <div className="font-mono text-[10px] text-[#9A9890]">
+                        {nextFixture.dateLabel} / {nextFixture.kickoff}
                       </div>
                     </div>
 
-                    {todayFixture ? (
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={onPlayMatchday}
-                        className="zine-btn-ink inline-flex items-center gap-2 px-6 py-3.5 text-sm font-bold whitespace-nowrap shrink-0"
+                        onClick={() => setTeamSheetOpen(true)}
+                        className="zine-btn px-3 py-2 font-mono text-[10px] font-bold"
                       >
-                        <Play className="h-4 w-4" aria-hidden="true" />
-                        Play Matchday
+                        TEAM SHEET
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={onSimToMatch}
-                        className="zine-btn-ink inline-flex items-center gap-2 px-5 py-3 text-sm font-bold whitespace-nowrap shrink-0"
-                      >
-                        <FastForward className="h-4 w-4" aria-hidden="true" />
-                        Sim to Match
-                      </button>
-                    )}
+                      {todayFixture ? (
+                        <button
+                          type="button"
+                          onClick={onPlayMatchday}
+                          className="zine-btn-ink px-4 py-2 font-mono text-[11px] font-bold"
+                        >
+                          ▸ PLAY MATCHDAY
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={onSimToMatch}
+                          className="zine-btn-ink px-4 py-2 font-mono text-[11px] font-bold"
+                        >
+                          ▸ SIM TO MATCH
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
 
-                {!todayFixture ? (
-                  <div className="flex flex-col gap-3">
-                    {/* 2 Primary Big Action Buttons */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        disabled={isInjured}
-                        onClick={() => setShowTrainPicker((p) => !p)}
-                        aria-expanded={showTrainPicker}
-                        className="zine-btn-ink px-5 py-4 text-left flex flex-col gap-1"
-                      >
-                        <span className="inline-flex items-center gap-2 text-base font-bold">
-                          <Dumbbell className="h-4 w-4" aria-hidden="true" />
-                          Train Today
-                        </span>
-                        <span className="text-xs font-mono text-[#E5E5E0]">
-                          {isInjured
-                            ? 'Disabled while injured'
-                            : `-${nextStamCost} Stamina · +Approval${
-                                alreadyFatigued ? ' · Knock risk' : trainStreak >= 2 ? ' · Fatigue risk' : ''
-                              }`}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowTrainPicker(false);
-                          onAdvanceDay();
-                        }}
-                        className="zine-btn px-5 py-4 text-left flex flex-col gap-1"
-                      >
-                        <span className="inline-flex items-center gap-2 text-base font-bold">
-                          <StepForward className="h-4 w-4" aria-hidden="true" />
-                          {isInjured ? 'Physio Rest' : 'Rest / Next Day'}
-                        </span>
-                        <span className="text-xs font-mono text-[#666666]">
-                          {isInjured
-                            ? `Heal 1d (${player.injuryDays}d left)`
-                            : 'Recover stamina & clear Fatigue'}
-                        </span>
-                      </button>
-                    </div>
-
-                    {showTrainPicker && (
-                      <div className="zine-inset p-2.5 grid grid-cols-4 gap-2">
-                        {TRAINABLE_STATS.map((stat) => (
-                          <button
-                            key={stat}
-                            type="button"
-                            onClick={() => {
-                              setShowTrainPicker(false);
-                              onTrainStat(stat);
-                            }}
-                            className="zine-btn px-2 py-2 text-xs font-mono font-bold"
-                          >
-                            {STAT_LABELS[stat]}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* 2 Subtle Secondary Buttons */}
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={onTriggerOffPitchNow}
-                        className="border-2 border-[#111111]/60 bg-white hover:bg-[#F4F3EE] hover:border-[#111111] px-4 py-2 text-xs font-mono font-semibold text-[#111111] inline-flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                        Off-Pitch Chaos
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={onTeamHangout}
-                        className="border-2 border-[#111111]/60 bg-white hover:bg-[#F4F3EE] hover:border-[#111111] px-4 py-2 text-xs font-mono font-semibold text-[#111111] inline-flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                        Squad Banter
-                      </button>
-                    </div>
+                {todayFixture ? (
+                  <div className="border border-[#111111] bg-[#F4F3EE] px-4 py-6 text-center">
+                    <div className="font-display text-2xl font-bold">KICKOFF READY</div>
+                    <p className="font-mono text-xs mt-1 text-[#9A9890]">
+                      Pre-Match Ritual — Live Tempo — Post-Match Aftertaste
+                    </p>
                   </div>
                 ) : (
-                  <div className="zine-inset p-5 text-sm font-medium text-[#111111]">
-                    Matchday is here. Click <strong>Play Matchday</strong> above to enter Pre-Match → Live Match → Post-Match.
-                  </div>
+                  <>
+                    {/* BEAT 1 — MORNING (MANDATORY) */}
+                    <div
+                      className={`border border-[#111111] p-2.5 flex flex-col gap-1.5 ${
+                        player.morningDone ? 'bg-[#E6E4DC] opacity-75' : 'bg-[#F4F3EE]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px] font-bold">
+                        <span>BEAT 1 — MORNING (09:30 / PITCH 3)</span>
+                        <span>{player.morningDone ? '[x] DONE' : '[!] MANDATORY'}</span>
+                      </div>
+
+                      {player.morningDone ? (
+                        <div className="font-mono text-[11px] text-[#111111]">
+                          Morning slot logged. Pick one Evening action below to advance the calendar.
+                        </div>
+                      ) : isInjured ? (
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs">
+                            {injuryLabel}. Morning shifts to Physio Rehab with zero skip penalty.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={onAttendMorning}
+                            className="zine-btn-ink px-3.5 py-2 font-mono text-[10px] font-bold shrink-0"
+                          >
+                            ▸ PHYSIO REHAB
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={onAttendMorning}
+                            className="zine-btn-ink px-3 py-2 text-left flex flex-col gap-0.5"
+                          >
+                            <span className="font-mono text-[11px] font-bold">
+                              ▸ ATTEND CLUB TRAINING
+                            </span>
+                            <span className="font-mono text-[9px] opacity-85">
+                              +Cohesion / +Trust / +Form / -Stamina
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={onSkipMorning}
+                            className="zine-btn px-3 py-2 text-left flex flex-col gap-0.5"
+                          >
+                            <span className="font-mono text-[11px] font-bold">
+                              ▸ SKIP TRAINING
+                            </span>
+                            <span className="font-mono text-[9px] text-[#9A9890]">
+                              {coverUpReady
+                                ? 'Buddy cover-up ready (waives £30 fine once)'
+                                : `-Trust / -Cohesion / -£${TRAINING_SKIP_FINE} fine`}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* BEAT 2 — EVENING (1 SLOT — REAL FRICTION) */}
+                    <div
+                      className={`border border-[#111111] p-2.5 flex flex-col gap-1.5 ${
+                        player.morningDone ? 'bg-[#F4F3EE]' : 'bg-[#E6E4DC] opacity-65'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px] font-bold">
+                        <span>BEAT 2 — EVENING (PICK ONE SLOT)</span>
+                        <span>{isNightTrainerDay ? 'NIGHT TRAINER OPEN' : 'NEXT TRAINER: TUE/THU'}</span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={!player.morningDone}
+                          onClick={() => {
+                            setShowNightPicker(false);
+                            onEveningGroceries();
+                          }}
+                          className="zine-btn px-2.5 py-2 text-left flex flex-col gap-0.5"
+                        >
+                          <span className="font-mono text-[10px] font-bold">
+                            ▸ CORNER SHOP (-£{GROCERIES_COST})
+                          </span>
+                          <span className="font-mono text-[9px] text-[#9A9890]">
+                            Refill Pantry 3/3 (prevents Hungry)
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!player.morningDone || !isNightTrainerDay}
+                          onClick={() => setShowNightPicker((p) => !p)}
+                          className="zine-btn px-2.5 py-2 text-left flex flex-col gap-0.5"
+                        >
+                          <span className="font-mono text-[10px] font-bold">
+                            ▸ NIGHT TRAINER (-£{NIGHT_TRAINER_COST})
+                          </span>
+                          <span className="font-mono text-[9px] text-[#9A9890]">
+                            {isNightTrainerDay ? '+1 permanent stat / extra Stamina' : 'Tue & Thu evenings only'}
+                          </span>
+                        </button>
+
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!player.morningDone}
+                            onClick={() => {
+                              setShowNightPicker(false);
+                              onEveningStayIn(false);
+                            }}
+                            className="zine-btn flex-1 px-2 py-2 text-left flex flex-col gap-0.5"
+                          >
+                            <span className="font-mono text-[10px] font-bold">▸ STAY IN</span>
+                            <span className="font-mono text-[9px] text-[#9A9890]">
+                              Free / clear Fatigue
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!player.morningDone || player.bootCondition === 'CLEAN'}
+                            onClick={() => {
+                              setShowNightPicker(false);
+                              onEveningStayIn(true);
+                            }}
+                            className="zine-btn px-2 py-2 text-left flex flex-col gap-0.5"
+                          >
+                            <span className="font-mono text-[10px] font-bold">CLEAN BOOTS</span>
+                            <span className="font-mono text-[9px] text-[#9A9890]">+1 Morale</span>
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!player.morningDone}
+                          onClick={() => {
+                            setShowNightPicker(false);
+                            onOpenCityMap();
+                          }}
+                          className="zine-btn-ink px-2.5 py-2 text-left flex flex-col gap-0.5"
+                        >
+                          <span className="font-mono text-[10px] font-bold">
+                            ▸ WANDER OUT (CITY MAP)
+                          </span>
+                          <span className="font-mono text-[9px] opacity-85">
+                            5 spots / High Street Shop
+                          </span>
+                        </button>
+                      </div>
+
+                      {showNightPicker && isNightTrainerDay && player.morningDone && (
+                        <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-[#111111]">
+                          {(['passing', 'shooting', 'pace'] as const).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => {
+                                setShowNightPicker(false);
+                                onEveningNightTrainer(st);
+                              }}
+                              className="zine-btn py-1.5 font-mono text-[10px] font-bold"
+                            >
+                              +1 {st === 'shooting' ? 'FINISHING' : STAT_LABELS[st].toUpperCase()}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
                 )}
               </section>
             </div>
@@ -510,31 +754,34 @@ export function CareerHub({
 
         {/* TAB 2: PLAYER & TRAITS */}
         {activeTab === 'player' && (
-          <main className="bg-white p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-[430px]">
+          <main className="bg-[#F4F3EE] p-5 grid grid-cols-1 md:grid-cols-12 gap-5 min-h-[430px] animate-reveal-up">
             <section className="md:col-span-6 flex flex-col gap-3">
-              <div className="flex items-baseline justify-between border-b-2 border-[#111111] pb-1.5">
-                <h2 className="text-xs font-mono font-bold">ATTRIBUTES</h2>
-                <span className="text-[11px] font-mono text-[#666666]">Rating · Mod</span>
+              <div className="flex items-center justify-between border-b border-[#111111] pb-1.5">
+                <h2 className="text-xs font-mono font-bold">ATTRIBUTES &amp; FORM</h2>
+                <div className="flex items-center gap-2">
+                  <FormSparkLine form={player.stats.form} />
+                  <span className="text-[10px] font-mono text-[#9A9890]">VAL / MOD</span>
+                </div>
               </div>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
                 {ALL_STAT_KEYS.map((key) => {
                   const val = player.stats[key];
                   const mod = getTotalModifier(player, key);
                   const isTrait = POSITION_TRAITS[player.position].includes(key);
                   return (
                     <div key={key}>
-                      <div className="flex items-baseline justify-between text-xs mb-1">
-                        <span className="font-bold text-[#111111]">
+                      <div className="flex items-baseline justify-between text-xs mb-0.5">
+                        <span className="font-bold">
                           {STAT_LABELS[key]}
-                          {isTrait && <span className="ml-1 font-mono text-[#666666]">(+2*)</span>}
+                          {isTrait && <span className="ml-1 font-mono text-[10px] text-[#9A9890]">(+2 ROLE)</span>}
                         </span>
-                        <span className="font-mono tabular-nums text-[#666666]">
-                          <strong className="text-sm text-[#111111]">{val}</strong> · {formatSigned(mod.totalMod)}
+                        <span className="font-mono tabular-nums text-[#9A9890]">
+                          <strong className="text-sm text-[#111111]">{val}</strong> / {formatSigned(mod.totalMod)}
                         </span>
                       </div>
-                      <div className="h-2.5 w-full border border-[#111111] bg-[#F4F3EE] overflow-hidden">
+                      <div className="h-2 w-full border border-[#111111] bg-[#E6E4DC]">
                         <div
-                          className={`h-full transition-all duration-200 ${isTrait ? 'bg-[#111111]' : 'bg-[#666666]'}`}
+                          className={`h-full transition-all duration-300 ${isTrait ? 'bg-[#111111]' : 'bg-[#9A9890]'}`}
                           style={{ width: `${Math.min(100, Math.max(2, val))}%` }}
                         />
                       </div>
@@ -542,31 +789,84 @@ export function CareerHub({
                   );
                 })}
               </div>
-              <p className="text-[11px] font-mono text-[#666666] pt-1">
-                * Position trait bonus · Apps {player.appearances} · Goals {player.goals} · Assists {player.assists}
-              </p>
+
+              {/* Scholar Payslip Receipt Card */}
+              <div className="border border-[#111111] bg-[#E6E4DC] p-3 font-mono text-[11px] tabular-nums flex flex-col gap-1 mt-1">
+                <div className="font-bold border-b border-[#111111] pb-1 mb-0.5">
+                  SCHOLAR PAYSLIP RECEIPT (EST. £{getWeeklyGrossWage(player)}/WK)
+                </div>
+                {payslip ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span>WEEK {payslip.week} GROSS</span>
+                      <span>+£{payslip.gross}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>DIGS &amp; BUS/KIT KITTY</span>
+                      <span>-£{payslip.digs + payslip.busKit}</span>
+                    </div>
+                    {payslip.goalBonus > 0 && (
+                      <div className="flex justify-between">
+                        <span>GOAL BONUS</span>
+                        <span>+£{payslip.goalBonus}</span>
+                      </div>
+                    )}
+                    <div className="border-t border-[#111111] pt-1 flex justify-between font-bold">
+                      <span>NET / BALANCE</span>
+                      <span>
+                        {payslip.net >= 0 ? `+£${payslip.net}` : `-£${Math.abs(payslip.net)}`} / {cashDisplay}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <span>First weekly slip prints Monday morning.</span>
+                )}
+              </div>
             </section>
 
-            <section className="md:col-span-6 flex flex-col gap-5">
+            <section className="md:col-span-6 flex flex-col gap-4">
+              {/* Equipped Gear */}
               <div>
-                <div className="flex items-baseline justify-between border-b-2 border-[#111111] pb-1.5 mb-2.5">
+                <div className="flex items-baseline justify-between border-b border-[#111111] pb-1 mb-2">
+                  <h2 className="text-xs font-mono font-bold">EQUIPPED GEAR</h2>
+                  <button
+                    type="button"
+                    onClick={onOpenCityMap}
+                    className="font-mono text-[10px] font-bold underline underline-offset-2"
+                  >
+                    SHOP
+                  </button>
+                </div>
+                {equippedItem ? (
+                  <div className="border border-[#111111] bg-[#111111] text-[#F4F3EE] px-3 py-2 font-mono text-xs flex justify-between">
+                    <strong>{equippedItem.name.toUpperCase()}</strong>
+                    <span>{equippedItem.effectText}</span>
+                  </div>
+                ) : (
+                  <p className="font-mono text-xs text-[#9A9890]">
+                    Standard academy issue. Visit the High Street shop to buy boots or tape.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-baseline justify-between border-b border-[#111111] pb-1 mb-2">
                   <h2 className="text-xs font-mono font-bold">TRAITS &amp; QUIRKS</h2>
-                  <span className="text-[11px] font-mono text-[#666666]">
-                    {traits.length} / {MAX_PLAYER_TRAITS}
+                  <span className="text-[10px] font-mono text-[#9A9890]">
+                    {player.traits.length} / {MAX_PLAYER_TRAITS}
                   </span>
                 </div>
-                {traits.length === 0 ? (
-                  <p className="text-xs font-mono text-[#666666]">
-                    None unlocked yet — roll crits or survive weird events.
+                {player.traits.length === 0 ? (
+                  <p className="text-xs font-mono text-[#9A9890]">
+                    Earned through decisive moments, crits, and quiet nights.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {traits.map((tr) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    {player.traits.map((tr) => (
                       <span
                         key={tr.id}
-                        title={tr.effectText}
-                        className={`border-2 border-[#111111] px-2.5 py-1 text-[11px] font-mono font-bold ${
-                          tr.negative ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE] text-[#111111]'
+                        className={`border border-[#111111] px-2 py-1 text-[10px] font-mono font-bold ${
+                          tr.negative ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#E6E4DC] text-[#111111]'
                         }`}
                       >
                         {tr.label} ({tr.effectText})
@@ -577,51 +877,29 @@ export function CareerHub({
               </div>
 
               <div>
-                <div className="flex items-baseline justify-between border-b-2 border-[#111111] pb-1.5 mb-2.5">
-                  <h2 className="text-xs font-mono font-bold">ACTIVE MOOD &amp; CHAOS TAGS</h2>
-                  <span className="text-[11px] font-mono text-[#666666]">{activeMoodTags.length} active</span>
+                <div className="flex items-baseline justify-between border-b border-[#111111] pb-1 mb-2">
+                  <h2 className="text-xs font-mono font-bold">ACTIVE MOOD TAGS &amp; STATUS</h2>
+                  <span className="text-[10px] font-mono text-[#9A9890]">
+                    {(player.moodTags ?? []).length + (isInjured ? 1 : 0)} active
+                  </span>
                 </div>
-                {activeMoodTags.length === 0 ? (
-                  <p className="text-xs font-mono text-[#666666]">Suspiciously calm week.</p>
-                ) : (
-                  <div className="flex flex-col gap-1.5">
-                    {activeMoodTags.map((tag) => (
-                      <div
-                        key={tag.id}
-                        className={`border-2 border-[#111111] px-3 py-1.5 text-xs font-mono flex items-center justify-between gap-2 ${
-                          tag.id === 'fatigued' || (tag.statDelta ?? 0) < 0 || (tag.rollBonus ?? 0) < 0
-                            ? 'bg-[#111111] text-[#F4F3EE]'
-                            : 'bg-[#F4F3EE] text-[#111111]'
-                        }`}
-                      >
-                        <span className="font-semibold">
-                          {tag.label}: {tag.effectText}
-                        </span>
-                        <span className="shrink-0 opacity-80">{tag.daysLeft}d</span>
-                      </div>
-                    ))}
+                {isInjured && (
+                  <div className="border border-[#111111] bg-[#111111] text-[#F4F3EE] px-2.5 py-1.5 text-xs font-mono font-bold mb-1.5 flex justify-between">
+                    <span>{injuryLabel}</span>
+                    <span>PHYSIO</span>
                   </div>
                 )}
-              </div>
-
-              <div>
-                <div className="flex items-baseline justify-between border-b-2 border-[#111111] pb-1.5 mb-2.5">
-                  <h2 className="text-xs font-mono font-bold">TROPHIES</h2>
-                  <span className="text-[11px] font-mono text-[#666666]">{trophies.length} won</span>
-                </div>
-                {trophies.length === 0 ? (
-                  <p className="text-xs font-mono text-[#666666]">
-                    No silverware yet — finish Season {player.season} strong.
-                  </p>
+                {(player.moodTags ?? []).length === 0 && !isInjured ? (
+                  <p className="text-xs font-mono text-[#9A9890]">Steady week — clear head.</p>
                 ) : (
-                  <div className="flex flex-col gap-1.5">
-                    {trophies.map((t) => (
+                  <div className="flex flex-col gap-1">
+                    {(player.moodTags ?? []).map((tag) => (
                       <div
-                        key={t.id}
-                        className="border-2 border-[#111111] bg-[#F4F3EE] px-3 py-1.5 text-xs font-mono flex items-center justify-between gap-2"
+                        key={tag.id}
+                        className="border border-[#111111] bg-[#E6E4DC] px-2.5 py-1 text-xs font-mono flex justify-between"
                       >
-                        <span className="font-bold">S{t.season} · {t.title}</span>
-                        <span className="text-[#666666] truncate">{t.detail}</span>
+                        <span>{tag.label}: {tag.effectText}</span>
+                        <span>{tag.daysLeft}d</span>
                       </div>
                     ))}
                   </div>
@@ -633,59 +911,144 @@ export function CareerHub({
 
         {/* TAB 3: SQUAD & LOG */}
         {activeTab === 'squad' && (
-          <main className="bg-white p-5 sm:p-6 flex flex-col gap-5 min-h-[430px]">
-            {(player.buddy || player.rival) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {player.buddy && (
-                  <div className="border-2 border-[#111111] bg-[#F4F3EE] p-4">
-                    <div className="flex items-baseline justify-between text-[11px] font-mono font-bold">
-                      <span>SQUAD BUDDY · {player.buddy.role.toUpperCase()}</span>
-                      <span>{formatSigned(player.buddy.affinity)} / 5</span>
-                    </div>
-                    <div className="font-display text-2xl font-bold mt-0.5">{player.buddy.name}</div>
-                    <p className="text-xs font-mono text-[#666666] mt-0.5">{player.buddy.quirk}</p>
-                    <div className="mt-2.5">
-                      <AffinityBar value={player.buddy.affinity} />
-                    </div>
+          <main className="bg-[#F4F3EE] p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[430px] animate-reveal-up">
+            {/* Left: Buddy, Rival, Club Pinboard */}
+            <section className="lg:col-span-5 flex flex-col gap-3">
+              {player.buddy && (
+                <div className="border border-[#111111] bg-[#E6E4DC] p-3">
+                  <div className="flex justify-between font-mono text-[10px] font-bold">
+                    <span>BUDDY / {player.buddy.squadStatus ?? 'BENCH'}</span>
+                    <span>{buddyAffinityScore}/100</span>
                   </div>
-                )}
-                {player.rival && (
-                  <div className="border-2 border-[#111111] bg-white p-4">
-                    <div className="flex items-baseline justify-between text-[11px] font-mono font-bold">
-                      <span>LEAGUE RIVAL · {getClubById(player.rival.clubId).name.toUpperCase()}</span>
-                      <span>{formatSigned(player.rival.affinity)} / 5</span>
-                    </div>
-                    <div className="font-display text-2xl font-bold mt-0.5">{player.rival.name}</div>
-                    <p className="text-xs font-mono text-[#666666] mt-0.5">{player.rival.quirk}</p>
-                    <div className="mt-2.5">
-                      <AffinityBar value={player.rival.affinity} />
-                    </div>
+                  <div className="font-display text-2xl font-bold">{player.buddy.name}</div>
+                  <p className="text-xs font-mono text-[#111111] mt-0.5">{player.buddy.quirk}</p>
+                  <div className="mt-2">
+                    <AffinityBar pct={buddyAffinityScore} />
                   </div>
-                )}
-              </div>
-            )}
+                  <div className="font-mono text-[9px] text-[#9A9890] mt-1">
+                    FORM {player.buddy.form ?? 55} / COVER-UP: {player.buddyCoverUpUsed ? 'USED' : buddyAffinityScore >= 70 ? 'READY' : 'LOCKED (70+)'}
+                  </div>
+                </div>
+              )}
 
-            <div className="flex flex-col flex-1 min-h-0">
-              <div className="flex items-baseline justify-between border-b-2 border-[#111111] pb-1.5 mb-2">
-                <h2 className="text-xs font-mono font-bold">ACTIVITY &amp; NEWS FEED</h2>
-                <span className="text-[11px] font-mono text-[#666666]">{filteredLog.length} entries</span>
-              </div>
-              <ul className="divide-y divide-[#111111]/20 max-h-56 overflow-y-auto pr-1">
-                {filteredLog.map((entry, idx) => (
-                  <li
-                    key={`${entry.season}-${entry.week}-${idx}`}
-                    className={`py-2 text-xs flex gap-3 leading-relaxed ${
-                      entry.kind === 'headline' ? 'font-bold text-[#111111]' : ''
-                    }`}
-                  >
-                    <span className="font-mono tabular-nums text-[#666666] shrink-0">
-                      {entry.dayLabel ?? `S${entry.season} W${entry.week}`}
-                    </span>
-                    <span className="text-[#111111]">{entry.summary}</span>
-                  </li>
+              {player.rival && (
+                <div className="border border-[#111111] bg-[#F4F3EE] p-3">
+                  <div className="flex justify-between font-mono text-[10px] font-bold">
+                    <span>RIVAL / {getClubById(player.rival.clubId).name.toUpperCase()}</span>
+                    <span>AVG {rivalAvg}</span>
+                  </div>
+                  <div className="font-display text-2xl font-bold">{player.rival.name}</div>
+                  <p className="text-xs font-mono text-[#111111] mt-0.5">{player.rival.quirk}</p>
+                  <div className="mt-2 pt-2 border-t border-[#111111]/30 grid grid-cols-2 gap-2 font-mono text-[10px] tabular-nums">
+                    <div>
+                      <strong>RIVAL</strong>: {player.rival.goals ?? 0}G {player.rival.assists ?? 0}A ({rivalAvg})
+                    </div>
+                    <div className="text-right">
+                      <strong>YOU</strong>: {player.seasonGoals}G {player.seasonAssists}A ({myAvg})
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Rotating 2-line Club Pinboard */}
+              <div className="border border-[#111111] bg-[#E6E4DC] p-3">
+                <div className="font-mono text-[10px] font-bold border-b border-[#111111] pb-1 mb-1.5">
+                  CLUB PINBOARD
+                </div>
+                {pinboardLines.map((line, i) => (
+                  <p key={i} className="font-mono text-[10px] leading-relaxed">
+                    — {line}
+                  </p>
                 ))}
-              </ul>
-            </div>
+              </div>
+            </section>
+
+            {/* Right: Living Press Wire + Ticket Stub Archive + Log */}
+            <section className="lg:col-span-7 flex flex-col gap-3">
+              <div>
+                <div className="flex items-center justify-between border-b border-[#111111] pb-1 mb-1.5">
+                  <h2 className="font-mono text-xs font-bold flex items-center gap-1.5">
+                    <span className="inline-block h-2 w-2 rounded-full bg-[#111111] animate-live-dot" aria-hidden="true" />
+                    LEAGUE &amp; PRESS WIRE
+                  </h2>
+                  <span className="font-mono text-[10px] text-[#9A9890]">
+                    {(save.leagueWire ?? []).length} dispatches
+                  </span>
+                </div>
+                <ul className="divide-y divide-[#111111]/20 max-h-32 overflow-y-auto pr-1">
+                  {(save.leagueWire ?? []).length === 0 ? (
+                    <li className="py-2 font-mono text-xs text-[#9A9890]">
+                      Quiet wire — matchday dispatches post after kickoff.
+                    </li>
+                  ) : (
+                    (save.leagueWire ?? []).map((w) => (
+                      <li key={w.id} className="py-1.5 text-xs flex gap-2">
+                        <span className="font-mono text-[9px] font-bold border border-[#111111] px-1 h-fit shrink-0">
+                          {w.tag}
+                        </span>
+                        <span>{w.headline}</span>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </div>
+
+              {/* Ticket Stub Archive */}
+              <div>
+                <div className="flex items-center justify-between border-b border-[#111111] pb-1 mb-1.5">
+                  <h2 className="font-mono text-xs font-bold">MATCHDAY TICKET STUBS</h2>
+                  <span className="font-mono text-[10px] text-[#9A9890]">
+                    {(save.ticketStubs ?? []).length} played
+                  </span>
+                </div>
+                {(save.ticketStubs ?? []).length === 0 ? (
+                  <p className="font-mono text-xs text-[#9A9890] py-2">
+                    Your stub strip is empty until your first matchday whistle.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {(save.ticketStubs ?? []).slice(0, 8).map((stub) => (
+                      <button
+                        key={stub.fixtureId}
+                        type="button"
+                        onClick={() =>
+                          setSelectedStub((prev) => (prev?.fixtureId === stub.fixtureId ? null : stub))
+                        }
+                        className={`border border-[#111111] px-2 py-1 font-mono text-[10px] tabular-nums ${
+                          selectedStub?.fixtureId === stub.fixtureId
+                            ? 'bg-[#111111] text-[#F4F3EE]'
+                            : 'bg-[#E6E4DC] text-[#111111]'
+                        }`}
+                      >
+                        {stub.opponentCode} {stub.score} ({stub.weather})
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {selectedStub && (
+                  <div className="mt-1.5 border border-[#111111] bg-[#111111] text-[#F4F3EE] px-3 py-1.5 font-mono text-[10px]">
+                    {selectedStub.dateLabel} / {selectedStub.opponentName} / Rating {selectedStub.rating ?? '—'} — &ldquo;{selectedStub.headline}&rdquo;
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 min-h-0">
+                <div className="flex items-center justify-between border-b border-[#111111] pb-1 mb-1">
+                  <h2 className="font-mono text-xs font-bold">CAREER LOG</h2>
+                  <span className="font-mono text-[10px] text-[#9A9890]">{log.length} lines</span>
+                </div>
+                <ul className="divide-y divide-[#111111]/15 max-h-28 overflow-y-auto pr-1">
+                  {log.slice(0, 20).map((entry, idx) => (
+                    <li key={`${entry.season}-${entry.week}-${idx}`} className="py-1 text-[11px] flex gap-2">
+                      <span className="font-mono text-[10px] text-[#9A9890] shrink-0">
+                        {entry.dayLabel ?? `W${entry.week}`}
+                      </span>
+                      <span className={entry.kind === 'headline' ? 'font-bold' : ''}>{entry.summary}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
           </main>
         )}
 
@@ -693,17 +1056,16 @@ export function CareerHub({
         {confirmRetire && (
           <div
             role="alertdialog"
-            aria-labelledby="retire-title"
-            className="border-t-2 border-[#111111] bg-[#111111] text-[#F4F3EE] px-5 py-2.5 flex flex-wrap items-center justify-between gap-3"
+            className="border-t border-[#111111] bg-[#111111] text-[#F4F3EE] px-4 py-2 flex flex-wrap items-center justify-between gap-2"
           >
-            <p id="retire-title" className="text-xs font-mono font-medium">
-              Retire now at age {player.age} and print your back-page legacy?
+            <p className="text-xs font-mono">
+              End career now at age {player.age} and print your legacy sheet?
             </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmRetire(false)}
-                className="border-2 border-[#F4F3EE] px-3 py-1 text-xs font-mono font-semibold text-[#F4F3EE] hover:bg-[#2b2b2b]"
+                className="border border-[#F4F3EE] px-3 py-1 font-mono text-[10px]"
               >
                 Cancel
               </button>
@@ -713,7 +1075,7 @@ export function CareerHub({
                   setConfirmRetire(false);
                   onRetire();
                 }}
-                className="border-2 border-[#F4F3EE] bg-[#F4F3EE] px-3 py-1 text-xs font-mono font-bold text-[#111111]"
+                className="border border-[#F4F3EE] bg-[#F4F3EE] text-[#111111] px-3 py-1 font-mono text-[10px] font-bold"
               >
                 Confirm Retire
               </button>
@@ -721,50 +1083,42 @@ export function CareerHub({
           </div>
         )}
 
-        {/* Compact Footer / Menu Row */}
-        <footer className="px-5 py-2.5 bg-[#F4F3EE] border-t-2 border-[#111111] flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenFixtures}
-            className="zine-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-bold"
-          >
-            <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+        {/* Footer */}
+        <footer className="px-4 py-2 bg-[#E6E4DC] border-t border-[#111111] flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold">
+          <button type="button" onClick={onOpenFixtures} className="zine-btn px-3 py-1">
             Fixtures
           </button>
-          <button
-            type="button"
-            onClick={onOpenLeagueTable}
-            className="zine-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-bold"
-          >
-            <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+          <button type="button" onClick={onOpenLeagueTable} className="zine-btn px-3 py-1">
             Table
           </button>
-          <button
-            type="button"
-            onClick={onSave}
-            className="zine-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-bold"
-          >
-            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+          <button type="button" onClick={onSave} className="zine-btn px-3 py-1">
             Save
           </button>
-          <button
-            type="button"
-            onClick={onOpenGodotFiles}
-            className="zine-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-bold"
-          >
-            <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <button type="button" onClick={onToggleSfx} className="zine-btn px-3 py-1">
+            {sfxEnabled ? 'SFX: ON' : 'SFX: OFF'}
+          </button>
+          <button type="button" onClick={onOpenGodotFiles} className="zine-btn px-3 py-1">
             Godot 4 Files
           </button>
           <button
             type="button"
             onClick={() => setConfirmRetire(true)}
-            className="zine-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-bold ml-auto"
+            className="zine-btn px-3 py-1 ml-auto"
           >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             Retire
           </button>
         </footer>
       </div>
+
+      {nextFixture && (
+        <TeamSheetDrawer
+          open={teamSheetOpen}
+          fixture={nextFixture}
+          player={player}
+          selectionStatus={selection.status}
+          onClose={() => setTeamSheetOpen(false)}
+        />
+      )}
     </div>
   );
 }
