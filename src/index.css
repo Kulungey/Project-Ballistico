@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  :root {
+    --paper: #f4f3ee;
+    --paper-white: #ffffff;
+    --slot-grey: #e5e5e0;
+    --ink: #111111;
+    --ink-muted: #666666;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px dashed var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Flat off-white zine notebook backdrop — zero gradients, zero turf stripes */
+.pitch-backdrop {
+  background-color: #f4f3ee;
+}
+
+/* Hand-inked zine card / modal surface */
+.zine-card {
+  background-color: #ffffff;
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0 #111111;
+}
+
+.zine-surface {
+  background-color: #f4f3ee;
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0 #111111;
+}
+
+.zine-inset {
+  background-color: #f4f3ee;
+  border: 2px solid #111111;
+}
+
+/* Tactile hard-offset buttons */
+.zine-btn {
+  border: 2px solid #111111;
+  background-color: #ffffff;
+  color: #111111;
+  box-shadow: 2px 2px 0 #111111;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 80ms ease;
+}
+
+.zine-btn:hover:not(:disabled) {
+  background-color: #e5e5e0;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #111111;
+}
+
+.zine-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 #111111;
+}
+
+.zine-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.zine-btn-ink {
+  border: 2px solid #111111;
+  background-color: #111111;
+  color: #f4f3ee;
+  box-shadow: 2px 2px 0 #111111;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 80ms ease;
+}
+
+.zine-btn-ink:hover:not(:disabled) {
+  background-color: #2b2b2b;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #111111;
+}
+
+.zine-btn-ink:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 #111111;
+}
+
+.zine-btn-ink:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@keyframes zine-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-2px, 1px) rotate(-2deg); }
+  40% { transform: translate(2px, -2px) rotate(2deg); }
+  60% { transform: translate(-2px, -1px) rotate(-1deg); }
+  80% { transform: translate(2px, 1px) rotate(1deg); }
+}
+
+@keyframes zine-stamp {
+  0% { transform: scale(1.6) rotate(-10deg); opacity: 0; }
+  65% { transform: scale(0.95) rotate(-4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+}
+
+.animate-zine-shake {
+  animation: zine-shake 0.14s linear infinite;
+}
+
+.animate-zine-stamp {
+  animation: zine-stamp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes zine-ball-travel {
+  0% { left: -34px; }
+  100% { left: calc(100% + 18px); }
+}
+
+@keyframes zine-ball-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(1080deg); }
+}
+
+.ball-doodle-slow {
+  animation: zine-ball-travel 14s linear infinite;
+}
+
+.ball-doodle-slow .ball-doodle-spin {
+  animation: zine-ball-spin 4.6s linear infinite;
+}
+
+.ball-doodle-normal {
+  animation: zine-ball-travel 9s linear infinite;
+}
+
+.ball-doodle-normal .ball-doodle-spin {
+  animation: zine-ball-spin 2.8s linear infinite;
+}
+
+.ball-doodle-fast {
+  animation: zine-ball-travel 6s linear infinite;
+}
+
+.ball-doodle-fast .ball-doodle-spin {
+  animation: zine-ball-spin 1.7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .ball-doodle-slow,
+  .ball-doodle-normal,
+  .ball-doodle-fast {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    animation: none !important;
+  }
+
+  .ball-doodle-spin {
+    animation: none !important;
+  }
+}

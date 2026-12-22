@@ -1,0 +1,6 @@
+{
+  "name": "Project Ballistico",
+  "description": "A 2D single-player football career simulation prototype with D&D-style d20 dice events, parody Premier League clubs, and downloadable Godot 4.x GDScript files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

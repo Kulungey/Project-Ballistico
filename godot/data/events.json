@@ -1,0 +1,2530 @@
+{
+  "events": [
+    {
+      "id": "pre_tactics_board",
+      "category": "in_pitch",
+      "subtype": "pre_match",
+      "title": "The Magnetic Tactics Board",
+      "illustration_placeholder": "ART: 640×360 · TACTICS_BOARD",
+      "placeholder_color": "#E5E5E0",
+      "description": "The gaffer slams a dry-erase marker down and blames the grass length before naming the XI. He points at the board and asks how you'd break their high line.",
+      "choices": [
+        {
+          "id": "suggest_over_top",
+          "label": "Call for early runs behind the high line",
+          "stat": "pace",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You draw an offside trap that makes the linesman weep. Your magnet ends up taped to the water cooler.",
+              "deltas": { "morale": -4, "form": -3, "approval": -2 },
+              "log": "Bombed the pre-match tactical briefing."
+            },
+            "fail": {
+              "text": "Polite coughing from the senior pros. You quietly return to lacing your boots.",
+              "deltas": { "morale": -1, "form": -1 },
+              "log": "Tactical pitch rejected in the dressing room."
+            },
+            "success": {
+              "text": "The gaffer nods and circles your channel. Everyone walks down the tunnel knowing the plan.",
+              "deltas": { "pace": 1, "form": 2, "morale": 2, "approval": 2 },
+              "log": "Sold the gaffer on a direct counter plan."
+            },
+            "critical_success": {
+              "text": "Dead silence, then applause. The assistant quietly slides you the set-piece clipboard.",
+              "deltas": { "pace": 2, "passing": 1, "form": 4, "morale": 3, "approval": 4 },
+              "log": "Masterminded the pre-match tactical plan."
+            }
+          }
+        },
+        {
+          "id": "suggest_short_combo",
+          "label": "Sketch a third-man passing triangle",
+          "stat": "passing",
+          "dc": 14,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You swipe your elbow across the board and erase the entire midfield. Nobody knows who marks whom.",
+              "deltas": { "morale": -3, "form": -2, "approval": -2 },
+              "log": "Wiped the tactics board before kickoff."
+            },
+            "fail": {
+              "text": "Looks clever on plastic, less clear on wet turf.",
+              "deltas": { "form": -1 },
+              "log": "Passing triangle idea fizzled out."
+            },
+            "success": {
+              "text": "Clean angles and calm heads. You step out seeing three passes ahead.",
+              "deltas": { "passing": 1, "form": 2, "morale": 2, "approval": 2 },
+              "log": "Locked in a sharp passing plan pre-match."
+            },
+            "critical_success": {
+              "text": "Your diagram cuts them open on paper and looks even better in motion.",
+              "deltas": { "passing": 2, "form": 4, "morale": 3, "approval": 4 },
+              "log": "Pre-match passing trap impressed the coaching staff."
+            }
+          }
+        },
+        {
+          "id": "rally_tunnel",
+          "label": "Rip off your bib for a shirtless rain pep talk",
+          "stat": "morale",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Your voice cracks mid-roar while a security guard asks if you need a towel.",
+              "deltas": { "morale": -5, "form": -2, "approval": -2 },
+              "log": "Voice cracked during a dramatic shirtless tunnel speech."
+            },
+            "fail": {
+              "text": "A few puzzled nods and one polite fist bump. Mostly just cold.",
+              "deltas": { "morale": -1 },
+              "log": "Shirtless pep talk landed awkwardly."
+            },
+            "success": {
+              "text": "Pure underground-boss energy. Every teammate suddenly looks ten percent tougher.",
+              "deltas": { "morale": 4, "stamina": 1, "form": 2, "approval": 2 },
+              "log": "Fired up the squad with an unhinged pep talk."
+            },
+            "critical_success": {
+              "text": "Even the kit man clenches his fists in silent resolve. The opposition backs up a yard.",
+              "deltas": { "morale": 6, "stamina": 2, "form": 4, "approval": 4 },
+              "log": "Delivered a legendary boss-fight dressing room speech."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "pre_dressing_clash",
+      "category": "in_pitch",
+      "subtype": "pre_match",
+      "title": "Dressing Room Tension",
+      "illustration_placeholder": "ART: 640×360 · DRESSING_ROOM",
+      "placeholder_color": "#E5E5E0",
+      "description": "Two veterans are squaring up over who lost the spare European socks. The captain calmly proposes settling it at a late-night karaoke bar.",
+      "choices": [
+        {
+          "id": "step_between",
+          "label": "Step in with a deadpan joke",
+          "stat": "morale",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Both turn on you at once. You tie your boots in silence beside the bin.",
+              "deltas": { "morale": -5, "form": -3, "approval": -2 },
+              "log": "Caught in the crossfire of a dressing room row."
+            },
+            "fail": {
+              "text": "They stop yelling only because the ref knocks. Vibes stay glacial.",
+              "deltas": { "morale": -2 },
+              "log": "Failed to defuse dressing room tension."
+            },
+            "success": {
+              "text": "One dry line about the league table breaks the room. Grudging handshakes follow.",
+              "deltas": { "morale": 4, "form": 2, "approval": 2 },
+              "log": "Smoothed over a dressing room argument."
+            },
+            "critical_success": {
+              "text": "They agree to sing a duet after full time. The captain gives you a solemn nod.",
+              "deltas": { "morale": 6, "form": 3, "passing": 1, "approval": 4 },
+              "log": "Turned a squad spat into a karaoke pact."
+            }
+          }
+        },
+        {
+          "id": "stay_locked_in",
+          "label": "Put headphones on and double-down on warm-up",
+          "stat": "stamina",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You overcook shuttle runs ignoring the row and tweak a calf.",
+              "deltas": { "stamina": -3, "pace": -1, "form": -2 },
+              "log": "Pulled up tight overdoing warm-ups."
+            },
+            "fail": {
+              "text": "Slightly stiff ankles, zero drama involved.",
+              "deltas": { "stamina": -1 },
+              "log": "Kept your head down before kickoff."
+            },
+            "success": {
+              "text": "While they argue about socks, your lungs are wide open.",
+              "deltas": { "stamina": 2, "form": 2 },
+              "log": "Ignored drama and primed legs cleanly."
+            },
+            "critical_success": {
+              "text": "Unbothered machine mode. You float through the first ten minutes.",
+              "deltas": { "stamina": 3, "pace": 1, "form": 4, "approval": 2 },
+              "log": "Peak conditioning turned noise into fuel."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "pre_missing_socks",
+      "category": "in_pitch",
+      "subtype": "pre_match",
+      "title": "The Spare Sock Crisis",
+      "illustration_placeholder": "ART: 640×360 · KIT_ROOM",
+      "placeholder_color": "#E5E5E0",
+      "description": "Ten minutes before a huge away tie, the kit man admits half the spare socks vanished in the wash. Your left shin pad is currently held up by optimism and masking tape.",
+      "choices": [
+        {
+          "id": "tape_like_pro",
+          "label": "Mummify your ankles in black tape and glare",
+          "stat": "stamina",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You cut off circulation to two toes before leaving the tunnel.",
+              "deltas": { "pace": -1, "stamina": -2, "morale": -2 },
+              "log": "Taped shin pads far too tight before kickoff."
+            },
+            "fail": {
+              "text": "Looks ridiculous, feels mildly itchy, survives kickoff.",
+              "deltas": { "morale": -1 },
+              "log": "Played with improvised masking-tape socks."
+            },
+            "success": {
+              "text": "Oddly locked-in ankle feel. The kit man owes you lunch.",
+              "deltas": { "stamina": 1, "morale": 3, "approval": 2 },
+              "log": "Turned a kit crisis into solid ankle support."
+            },
+            "critical_success": {
+              "text": "You look like a 1990s cult striker. Away fans immediately respect the grit.",
+              "deltas": { "stamina": 2, "form": 3, "morale": 4, "approval": 4 },
+              "log": "Pulled off the iconic tape-and-grit look."
+            }
+          }
+        },
+        {
+          "id": "blame_pitch_sun",
+          "label": "Make a dry joke about the floodlights and chill",
+          "stat": "morale",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "The kit man bursts into real tears. Awkward silence hits the bench.",
+              "deltas": { "morale": -3, "approval": -2 },
+              "log": "Made the kit man cry over missing socks."
+            },
+            "fail": {
+              "text": "Weak laugh. Still wearing one odd sock.",
+              "deltas": { "morale": 0 },
+              "log": "Played a match in mismatched socks."
+            },
+            "success": {
+              "text": "The gaffer cracks a rare smile and spares the kit man a lecture.",
+              "deltas": { "morale": 3, "approval": 3 },
+              "log": "Saved the kit man from a dressing-down."
+            },
+            "critical_success": {
+              "text": "Odd socks become the squad's instant lucky superstition.",
+              "deltas": { "morale": 5, "form": 2, "approval": 4 },
+              "log": "Started an odd-sock winning superstition."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "match_one_on_one",
+      "category": "in_pitch",
+      "subtype": "match",
+      "title": "1v1 Through on Goal",
+      "illustration_placeholder": "ART: 640×360 · MATCH_1V1",
+      "placeholder_color": "#E5E5E0",
+      "description": "A diagonal splits both center-backs and time practically freezes. It's just you, wet grass, and a keeper glaring like he's about to name a finishing move.",
+      "choices": [
+        {
+          "id": "finesse_corner",
+          "label": "Curl it far post and strike a dramatic pose",
+          "stat": "shooting",
+          "dc": 14,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You slice it straight into Row Z. Away fans roar like you won them a cup.",
+              "deltas": { "form": -4, "morale": -4 },
+              "log": "Skied a golden 1v1 chance into the stands."
+            },
+            "fail": {
+              "text": "Clean enough, just shy of the corner. Keeper palms it behind.",
+              "deltas": { "form": -1, "morale": -1 },
+              "log": "Denied 1v1 by a sharp low save."
+            },
+            "success": {
+              "text": "Ice cold. It kisses the inside of the upright and you fold your arms deadpan.",
+              "deltas": { "shooting": 1, "form": 3, "morale": 3, "goals": 1 },
+              "log": "Curled home a clinical 1v1 finish."
+            },
+            "critical_success": {
+              "text": "Top bins without the keeper moving. Your absurd tap-in pose becomes a GIF within seconds.",
+              "deltas": { "shooting": 2, "form": 5, "morale": 5, "goals": 2 },
+              "log": "Buried a brace sparked by a stunning 1v1 curl."
+            }
+          }
+        },
+        {
+          "id": "round_keeper",
+          "label": "Burst past the keeper at full tilt",
+          "stat": "pace",
+          "dc": 15,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Heavy touch straight to his gloves—then you slide into the post.",
+              "deltas": { "pace": -1, "form": -3, "morale": -3 },
+              "log": "Botched a dribble around the keeper."
+            },
+            "fail": {
+              "text": "He reads the feint and smothers the knock-on cleanly.",
+              "deltas": { "form": -1 },
+              "log": "Keeper smothered an attempted round-the-keeper run."
+            },
+            "success": {
+              "text": "One electric touch takes you wide. Simple roll into the empty net.",
+              "deltas": { "pace": 1, "form": 3, "morale": 3, "goals": 1 },
+              "log": "Rounded the keeper to slot home."
+            },
+            "critical_success": {
+              "text": "You leave the keeper sitting on the turf staring at his boots before tapping in.",
+              "deltas": { "pace": 2, "shooting": 1, "form": 5, "morale": 5, "goals": 1, "assists": 1 },
+              "log": "Highlight-reel round-the-keeper goal."
+            }
+          }
+        },
+        {
+          "id": "square_pass",
+          "label": "Square it unselfishly to the trailing runner",
+          "stat": "passing",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You pass straight into a backtracking shin. Whole ground groans.",
+              "deltas": { "form": -3, "morale": -3 },
+              "log": "Wasted a 2v1 break with an errant square pass."
+            },
+            "fail": {
+              "text": "Slightly behind his stride, letting the defense reset.",
+              "deltas": { "form": -1 },
+              "log": "Square ball lacked weight on the break."
+            },
+            "success": {
+              "text": "Weighted to perfection. Your teammate bangs it in and points straight at you.",
+              "deltas": { "passing": 1, "morale": 4, "form": 3, "assists": 1 },
+              "log": "Pure selflessness: teed up a tap-in assist."
+            },
+            "critical_success": {
+              "text": "A no-look disguise that freezes the entire penalty box solid.",
+              "deltas": { "passing": 2, "morale": 5, "form": 5, "assists": 2 },
+              "log": "Picked apart the defense with two sharp assists."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "match_counter_attack",
+      "category": "in_pitch",
+      "subtype": "match",
+      "title": "Lightning Counter-Attack",
+      "illustration_placeholder": "ART: 640×360 · COUNTER_ATTACK",
+      "placeholder_color": "#E5E5E0",
+      "description": "Your keeper catches a corner and bowls it straight into your stride. Sixty yards of open touchline sit ahead like a downhill hairpin waiting for a gutter-hook.",
+      "choices": [
+        {
+          "id": "burst_channel",
+          "label": "Ride the touchline at ridiculous speed",
+          "stat": "pace",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You run clean out of grass and carry the ball over the paint.",
+              "deltas": { "stamina": -2, "form": -3 },
+              "log": "Ran the counter-attack straight out of play."
+            },
+            "fail": {
+              "text": "Heavy legs catch up and the covering defender shepherds you wide.",
+              "deltas": { "stamina": -1, "form": -1 },
+              "log": "Counter-attack slowed down near the box."
+            },
+            "success": {
+              "text": "Textbook touchline drift. You whip a low cutback straight into the net.",
+              "deltas": { "pace": 1, "form": 3, "morale": 3, "assists": 1 },
+              "log": "Blistered the touchline to set up a counter goal."
+            },
+            "critical_success": {
+              "text": "Absolute blur! You leave both markers eating spray and roof the finish yourself.",
+              "deltas": { "pace": 2, "form": 5, "morale": 4, "goals": 1 },
+              "log": "Scored a coast-to-coast counter-attack stunner."
+            }
+          }
+        },
+        {
+          "id": "switch_diagonal",
+          "label": "Ping a first-time diagonal switch",
+          "stat": "passing",
+          "dc": 14,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Mis-hit straight to their striker. Cue sixty yards of guilty sprinting.",
+              "deltas": { "stamina": -2, "form": -4, "morale": -2 },
+              "log": "Hospital pass sparked a dangerous turnover."
+            },
+            "fail": {
+              "text": "A hair long—bounces harmlessly past the winger into touch.",
+              "deltas": { "form": -1 },
+              "log": "Overhit diagonal switch on the break."
+            },
+            "success": {
+              "text": "Drops like silk onto the winger's instep in full stride.",
+              "deltas": { "passing": 1, "form": 3, "morale": 2, "assists": 1 },
+              "log": "Laser diagonal unlocked a fast break assist."
+            },
+            "critical_success": {
+              "text": "Forty-yard bend around the back line. Home fans gasp before the shot lands.",
+              "deltas": { "passing": 2, "form": 5, "morale": 4, "assists": 1, "goals": 1 },
+              "log": "Orchestrated a lethal counter-attacking double."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "match_defensive_duel",
+      "category": "in_pitch",
+      "subtype": "match",
+      "title": "Menacing Penalty-Box Duel",
+      "illustration_placeholder": "ART: 640×360 · DEFENSIVE_DUEL",
+      "placeholder_color": "#E5E5E0",
+      "description": "Their sharpest winger squares up to your box like a dramatic freeze-frame. You're tempted to whisper, \"Oh? You're approaching my penalty box?\"",
+      "choices": [
+        {
+          "id": "timed_slide",
+          "label": "Commit to a crisp sliding tackle",
+          "stat": "pace",
+          "dc": 15,
+          "outcomes": {
+            "critical_fail": {
+              "text": "All shin pad, zero ball. A VAR line drawn on a napkin confirms the penalty.",
+              "deltas": { "morale": -5, "form": -4 },
+              "log": "Gave away a penalty on a mistimed slide."
+            },
+            "fail": {
+              "text": "He skips clean over your boots and wins a corner.",
+              "deltas": { "form": -1, "morale": -1 },
+              "log": "Beaten by a sharp feint near the byline."
+            },
+            "success": {
+              "text": "Pure thunder of leather. Clean tackle, instant roar from the touchline.",
+              "deltas": { "pace": 1, "stamina": 1, "form": 3, "morale": 3 },
+              "log": "Saved the line with a timed sliding tackle."
+            },
+            "critical_success": {
+              "text": "Zero foul, full steal, and an instant counter pass off your left boot.",
+              "deltas": { "pace": 2, "passing": 1, "form": 5, "morale": 4, "assists": 1 },
+              "log": "Heroic recovery tackle triggered an assist."
+            }
+          }
+        },
+        {
+          "id": "jockey_outlast",
+          "label": "Jockey him wide and celebrate the throw-in",
+          "stat": "stamina",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Cramp bites mid-pivot and he strolls inside unchecked.",
+              "deltas": { "stamina": -3, "form": -3, "morale": -2 },
+              "log": "Cramped up during a crucial duel."
+            },
+            "fail": {
+              "text": "He clips a cross in, though your keeper smothers it easily.",
+              "deltas": { "stamina": -1, "form": -1 },
+              "log": "Allowed a cross under fatigue."
+            },
+            "success": {
+              "text": "You force him off the pitch and celebrate the goal kick like a cup final.",
+              "deltas": { "stamina": 2, "form": 3, "morale": 3 },
+              "log": "Shut down a danger man and celebrated the throw-in."
+            },
+            "critical_success": {
+              "text": "Clean dispossession. The entire stand chants your name while the winger stares at the grass.",
+              "deltas": { "stamina": 3, "morale": 5, "form": 4 },
+              "log": "Locked down the flank in total command."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "match_free_kick",
+      "category": "in_pitch",
+      "subtype": "match",
+      "title": "Dead-Ball Free Kick",
+      "illustration_placeholder": "ART: 640×360 · FREE_KICK_WALL",
+      "placeholder_color": "#E5E5E0",
+      "description": "Twenty-four yards out, dead center, whistle poised. Their wall hops nervously while the keeper shouts something ridiculously theatrical from the goal line.",
+      "choices": [
+        {
+          "id": "knuckleball_top",
+          "label": "Whip it over the wall for top bins",
+          "stat": "shooting",
+          "dc": 16,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Drills straight into the wall's knee and bounces past halfway. Ouch.",
+              "deltas": { "form": -3, "morale": -3 },
+              "log": "Drilled a free kick straight into the wall."
+            },
+            "fail": {
+              "text": "Rattles the paint off the crossbar and drops over. Agonizingly close.",
+              "deltas": { "form": 1, "morale": -1 },
+              "log": "Rattled the woodwork from a free kick."
+            },
+            "success": {
+              "text": "Up and down like a stone—nestles right beneath the bar.",
+              "deltas": { "shooting": 2, "form": 4, "morale": 4, "goals": 1 },
+              "log": "Bent a stunning free kick home."
+            },
+            "critical_success": {
+              "text": "Pure postage-stamp screamer! Even the away keeper stops to applaud the physics.",
+              "deltas": { "shooting": 3, "form": 6, "morale": 5, "goals": 1 },
+              "log": "Scored an iconic postage-stamp free kick."
+            }
+          }
+        },
+        {
+          "id": "chip_far_post",
+          "label": "Float a disguised delivery to the far post",
+          "stat": "passing",
+          "dc": 14,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Floats over everyone and lands gently beside the photographer's coffee.",
+              "deltas": { "form": -3, "morale": -2 },
+              "log": "Botched a set-piece delivery."
+            },
+            "fail": {
+              "text": "Headed away cleanly at the near post.",
+              "deltas": { "form": -1 },
+              "log": "Set-piece cross cleared by the first man."
+            },
+            "success": {
+              "text": "Drops straight on your center-back's forehead for a thumping finish.",
+              "deltas": { "passing": 1, "form": 3, "morale": 3, "assists": 1 },
+              "log": "Delivered a pinpoint free-kick assist."
+            },
+            "critical_success": {
+              "text": "Total six-yard-box chaos ending with the net bulging and limbs everywhere.",
+              "deltas": { "passing": 2, "form": 5, "morale": 4, "assists": 1, "goals": 1 },
+              "log": "Turned a dead ball into pure pandemonium."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "match_var_napkin",
+      "category": "in_pitch",
+      "subtype": "match",
+      "title": "The Three-Minute VAR Check",
+      "illustration_placeholder": "ART: 640×360 · VAR_MONITOR",
+      "placeholder_color": "#E5E5E0",
+      "description": "Play halts while the officials draw offside lines that look like modern art on a soggy napkin. Everyone stands freezing in the drizzle waiting for the verdict.",
+      "choices": [
+        {
+          "id": "stay_warm_mentally",
+          "label": "Keep your heart rate sharp with shadow footwork",
+          "stat": "form",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You roll your ankle over a stray divot while stretching in silence.",
+              "deltas": { "stamina": -2, "form": -2 },
+              "log": "Tweaked an ankle waiting for VAR."
+            },
+            "fail": {
+              "text": "Still cold by the time the ref waves play on.",
+              "deltas": { "form": -1 },
+              "log": "Lost rhythm during a long VAR delay."
+            },
+            "success": {
+              "text": "Whistle blows and you explode past two flat-footed defenders.",
+              "deltas": { "form": 3, "pace": 1, "morale": 2 },
+              "log": "Stayed razor sharp through a baffling VAR check."
+            },
+            "critical_success": {
+              "text": "You read the restart two seconds early and tee up a filthy cutback.",
+              "deltas": { "form": 4, "passing": 1, "assists": 1, "morale": 3 },
+              "log": "Turned VAR chaos into an instant assist."
+            }
+          }
+        },
+        {
+          "id": "appeal_dramatically",
+          "label": "Draw an imaginary rectangle and stare at the ref",
+          "stat": "morale",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Instant yellow card for theatrics. The away crowd blows kisses.",
+              "deltas": { "morale": -4, "approval": -2 },
+              "log": "Booked for drawing a TV screen at the ref."
+            },
+            "fail": {
+              "text": "He tells you to walk away. Decision stays confusing.",
+              "deltas": { "morale": -1 },
+              "log": "Ref ignored your imaginary TV box."
+            },
+            "success": {
+              "text": "Somehow the home stand roars so loud the verdict tilts your way.",
+              "deltas": { "morale": 4, "form": 2, "approval": 2 },
+              "log": "Crowd backed your theatrical VAR appeal."
+            },
+            "critical_success": {
+              "text": "Goal stands! Nobody on Earth knows why, but your teammates mob you anyway.",
+              "deltas": { "morale": 5, "goals": 1, "form": 4, "approval": 3 },
+              "log": "Somehow won the baffling napkin-line VAR call."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "post_flash_interview",
+      "category": "in_pitch",
+      "subtype": "post_match",
+      "title": "Touchline Flash Interview",
+      "illustration_placeholder": "ART: 640×360 · FLASH_MIC",
+      "placeholder_color": "#E5E5E0",
+      "description": "The manager just spent three minutes blaming the sun, the wind, and the mower. Now the reporter shoves a mic under your chin and asks about the title race.",
+      "choices": [
+        {
+          "id": "confident_quote",
+          "label": "Back the gaffer and blame the sun slightly harder",
+          "stat": "morale",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "It's pouring rain under floodlights. The clip gets pinned forever.",
+              "deltas": { "morale": -5, "form": -2 },
+              "log": "Blamed the sun during a rainy night game."
+            },
+            "fail": {
+              "text": "Slightly awkward replay. Pundits raise one dry eyebrow.",
+              "deltas": { "morale": -1, "form": -1 },
+              "log": "Bold TV quote drew skeptical headlines."
+            },
+            "success": {
+              "text": "Deadpan perfection. Supporters instantly adopt the quote as a chant.",
+              "deltas": { "morale": 4, "form": 2, "approval": 2 },
+              "log": "Won over fans in the flash interview."
+            },
+            "critical_success": {
+              "text": "Instant cult soundbite. The gaffer beams like a proud uncle.",
+              "deltas": { "morale": 6, "form": 4, "approval": 4 },
+              "log": "Delivered a legendary post-match soundbite."
+            }
+          }
+        },
+        {
+          "id": "classic_cliche",
+          "label": "Deploy 'one game at a time' like a robot",
+          "stat": "form",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You blank mid-cliché and stare at the lens for four agonizing seconds.",
+              "deltas": { "morale": -3, "form": -2 },
+              "log": "Froze during a routine post-match chat."
+            },
+            "fail": {
+              "text": "Harmless enough, though the cameraman nearly nods off.",
+              "deltas": { "morale": 0 },
+              "log": "Phoned in a forgettable TV interview."
+            },
+            "success": {
+              "text": "Media-trained velvet. Zero headlines, happy dressing room.",
+              "deltas": { "morale": 2, "form": 2, "approval": 1 },
+              "log": "Kept things calm with the press."
+            },
+            "critical_success": {
+              "text": "Studio panel praises your maturity. Even the gaffer nods.",
+              "deltas": { "morale": 4, "form": 3, "stamina": 1, "approval": 3 },
+              "log": "Earned top marks from pundits and gaffer."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "post_pundit_ratings",
+      "category": "in_pitch",
+      "subtype": "post_match",
+      "title": "Harsh Morning Ratings",
+      "illustration_placeholder": "ART: 640×360 · NEWSPAPER_CLIP",
+      "placeholder_color": "#E5E5E0",
+      "description": "The papers slap you with a 5/10 and a caption asking \"Is this it?\" Your phone buzzes with five memes from the backup keeper.",
+      "choices": [
+        {
+          "id": "use_as_fuel",
+          "label": "Tape the clipping inside your locker",
+          "stat": "shooting",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You smash shots at an empty net until your hip protests.",
+              "deltas": { "stamina": -2, "form": -2, "morale": -2 },
+              "log": "Let bad press rattle your recovery."
+            },
+            "fail": {
+              "text": "Still mildly annoyed, though you shake it off eventually.",
+              "deltas": { "morale": -1 },
+              "log": "Shrugged off harsh player ratings."
+            },
+            "success": {
+              "text": "Cold focus. Every finishing drill finds the stanchion next session.",
+              "deltas": { "shooting": 2, "form": 2, "morale": 2 },
+              "log": "Answered harsh ratings on the grass."
+            },
+            "critical_success": {
+              "text": "Pure vengeance arc. Scouts start scribbling frantically.",
+              "deltas": { "shooting": 3, "pace": 1, "form": 4, "morale": 3 },
+              "log": "Turned a 5/10 headline into a hot streak."
+            }
+          }
+        },
+        {
+          "id": "laugh_it_off",
+          "label": "Mute the phone and put a fusion vinyl on",
+          "stat": "stamina",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You check comments anyway and doomscroll until 2 AM.",
+              "deltas": { "morale": -3, "stamina": -2 },
+              "log": "Doomscrolled criticism late into the night."
+            },
+            "fail": {
+              "text": "Quiet evening, though the 5/10 still stings a bit.",
+              "deltas": { "stamina": 1 },
+              "log": "Took a quiet evening after mixed press."
+            },
+            "success": {
+              "text": "Sunny guitar chords wipe the noise clean. Great sleep.",
+              "deltas": { "morale": 3, "stamina": 2, "form": 1 },
+              "log": "Blocked out the noise with good music."
+            },
+            "critical_success": {
+              "text": "Complete peace of mind. You wake up floating past cones.",
+              "deltas": { "morale": 5, "stamina": 3, "form": 3 },
+              "log": "Zen playlist reset momentum completely."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_home_recovery",
+      "category": "off_pitch",
+      "subtype": "home",
+      "title": "Cold, Windy Tuesday Recovery",
+      "illustration_placeholder": "ART: 640×360 · HOME_RECOVERY",
+      "placeholder_color": "#E5E5E0",
+      "description": "Horizontal rain slaps your flat window—proper Tuesday-night-up-North weather. Your legs are screaming for a cold plunge, or just tactical film under a blanket.",
+      "choices": [
+        {
+          "id": "ice_bath_yoga",
+          "label": "Brave the ice bath and full stretch routine",
+          "stat": "stamina",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You slip hopping out and elbow the soap dish into orbit.",
+              "deltas": { "stamina": -1, "morale": -3, "form": -1 },
+              "log": "Minor bathroom slip spoiled recovery day."
+            },
+            "fail": {
+              "text": "Freezing cold, mild relief. Better than heavy sprints.",
+              "deltas": { "stamina": 2 },
+              "log": "Half-hearted ice bath at home."
+            },
+            "success": {
+              "text": "Heavy legs vanish by evening. You feel springy again.",
+              "deltas": { "stamina": 4, "pace": 1, "morale": 1 },
+              "log": "Full home recovery restored fresh legs."
+            },
+            "critical_success": {
+              "text": "Peak sleep and mobility. Your legs feel factory-new.",
+              "deltas": { "stamina": 5, "pace": 2, "form": 3, "morale": 2 },
+              "log": "Pro-grade recovery unlocked peak freshness."
+            }
+          }
+        },
+        {
+          "id": "film_study",
+          "label": "Study rival fullbacks with a mug of tea",
+          "stat": "passing",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You pass out sideways on the sofa and wake up with a stiff neck.",
+              "deltas": { "stamina": -1, "form": -2 },
+              "log": "Nodded off halfway through tactical film."
+            },
+            "fail": {
+              "text": "Messy notes, one decent overlap spotted.",
+              "deltas": { "passing": 1, "stamina": 1 },
+              "log": "Skimmed match footage on the couch."
+            },
+            "success": {
+              "text": "You catch a blindside gap every time their back line shifts right.",
+              "deltas": { "passing": 2, "form": 3, "morale": 2, "stamina": 2 },
+              "log": "Cracked an opponent weakness watching film."
+            },
+            "critical_success": {
+              "text": "Everything clicks in slow motion—timing, angles, disguise.",
+              "deltas": { "passing": 3, "shooting": 1, "form": 4, "morale": 2, "stamina": 2 },
+              "log": "Deep film study elevated game intelligence."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_home_cook",
+      "category": "off_pitch",
+      "subtype": "home",
+      "title": "Chef's Night In",
+      "illustration_placeholder": "ART: 640×360 · KITCHEN_PAN",
+      "placeholder_color": "#E5E5E0",
+      "description": "The nutritionist sent a strict salmon-and-pasta sheet. Your cupboard contains half a tin of beans and a suspiciously seductive curry menu.",
+      "choices": [
+        {
+          "id": "cook_plan",
+          "label": "Follow the high-protein plan faithfully",
+          "stat": "stamina",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You weld the pan shut with burnt oil. Cold toast for dinner.",
+              "deltas": { "morale": -3, "stamina": 0 },
+              "log": "Burnt dinner and woke the neighbors."
+            },
+            "fail": {
+              "text": "Chewy and beige, yet technically athletic fuel.",
+              "deltas": { "stamina": 2 },
+              "log": "Ate a bland but disciplined meal at home."
+            },
+            "success": {
+              "text": "Surprisingly tasty. You wake up light and sharp.",
+              "deltas": { "stamina": 3, "morale": 2, "form": 1 },
+              "log": "Nailed home-cooked athlete meal prep."
+            },
+            "critical_success": {
+              "text": "Michelin-level recovery food. You even box up tomorrow's lunch.",
+              "deltas": { "stamina": 4, "pace": 1, "morale": 4, "form": 2 },
+              "log": "Cooked a championship meal-prep batch."
+            }
+          }
+        },
+        {
+          "id": "cheat_meal",
+          "label": "Order the cheat meal with a mate",
+          "stat": "morale",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Dubious late curry sparks a full-scale stomach mutiny.",
+              "deltas": { "stamina": -3, "form": -3, "morale": -2 },
+              "log": "Takeaway gamble backfired badly."
+            },
+            "fail": {
+              "text": "Worth every bite, marginally slower at breakfast.",
+              "deltas": { "stamina": 1, "morale": 2 },
+              "log": "Enjoyed a cheeky takeaway night."
+            },
+            "success": {
+              "text": "Zero regrets and nonstop laughs. Pitch chemistry rises too.",
+              "deltas": { "morale": 4, "passing": 1, "stamina": 1 },
+              "log": "Bonded with a teammate over takeaway."
+            },
+            "critical_success": {
+              "text": "Best night off all month—spirits sky-high walking into training.",
+              "deltas": { "morale": 6, "form": 3, "passing": 1, "stamina": 1 },
+              "log": "Relaxed evening sparked a great morale boost."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_party_rooftop",
+      "category": "off_pitch",
+      "subtype": "party",
+      "title": "Rooftop Garage-Rock Afterparty",
+      "illustration_placeholder": "ART: 640×360 · PARTY_ROOFTOP",
+      "placeholder_color": "#E5E5E0",
+      "description": "A grumpy winger in leather boots drags you to a downtown rooftop playing choppy 2000s New York guitar riffs. Paparazzi lurk by the lift and training starts at 9 AM.",
+      "choices": [
+        {
+          "id": "dance_all_night",
+          "label": "Stay out till dawn chasing the night",
+          "stat": "morale",
+          "dc": 15,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Front-page snap at 4 AM with kebab sauce on your lapel. Gaffer fumes.",
+              "deltas": { "stamina": -4, "form": -5, "morale": -3, "approval": -3 },
+              "log": "Made tabloid news for a late rooftop night."
+            },
+            "fail": {
+              "text": "Killer soundtrack, brutal morning. Last-nite energy definitely lingers.",
+              "deltas": { "stamina": -2, "form": -2, "morale": 3 },
+              "log": "Paid for a late indie-rock afterparty in sprints."
+            },
+            "success": {
+              "text": "Effortlessly cool, zero cameras, slip home right on cue.",
+              "deltas": { "morale": 5, "form": 2 },
+              "log": "Balanced a buzzing rooftop night smoothly."
+            },
+            "critical_success": {
+              "text": "Pure charisma, zero hangover. You walk into training like a movie lead.",
+              "deltas": { "morale": 7, "form": 3, "pace": 1 },
+              "log": "Ruled the rooftop and cruised through morning drills."
+            }
+          }
+        },
+        {
+          "id": "one_drink_exit",
+          "label": "Nod coolly to the band and leave by 10 PM",
+          "stat": "stamina",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Your cab cancels and you trudge home soaked through.",
+              "deltas": { "stamina": -2, "morale": -2 },
+              "log": "Left the party early only to get soaked."
+            },
+            "fail": {
+              "text": "Teased gently for bailing early, decent eight hours anyway.",
+              "deltas": { "stamina": 1, "morale": -1 },
+              "log": "Slipped out of the party early."
+            },
+            "success": {
+              "text": "Squad smiles, crisp sleep. Textbook pro move.",
+              "deltas": { "stamina": 2, "morale": 3, "form": 2 },
+              "log": "Kept teammates happy and legs fresh."
+            },
+            "critical_success": {
+              "text": "First on the grass next morning while everyone else hides behind sunglasses.",
+              "deltas": { "stamina": 3, "pace": 1, "form": 3, "approval": 3 },
+              "log": "Disciplined night off won the manager's trust."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_party_birthday",
+      "category": "off_pitch",
+      "subtype": "party",
+      "title": "Captain's Karaoke Showdown",
+      "illustration_placeholder": "ART: 640×360 · KARAOKE_ROOM",
+      "placeholder_color": "#E5E5E0",
+      "description": "The club captain books a neon karaoke booth to settle a bench dispute and celebrate his 30th. Nobody is allowed to leave without singing one tragic power ballad.",
+      "choices": [
+        {
+          "id": "sing_ballad_soul",
+          "label": "Grab the mic and belt it like your career depends on it",
+          "stat": "morale",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You shatter a glass with an accidental falsetto. Half the room cries laughing.",
+              "deltas": { "morale": -3, "form": -1 },
+              "log": "Destroyed the karaoke booth with cursed falsetto."
+            },
+            "fail": {
+              "text": "Flat chorus, polite tambourine claps.",
+              "deltas": { "morale": 0 },
+              "log": "Delivered a flat karaoke ballad."
+            },
+            "success": {
+              "text": "Every veteran locks arms and belts the bridge with you.",
+              "deltas": { "morale": 5, "approval": 2, "form": 2 },
+              "log": "Won over the squad in a late-night karaoke booth."
+            },
+            "critical_success": {
+              "text": "Pure dramatic perfection. The captain salutes you with a paper crown.",
+              "deltas": { "morale": 7, "approval": 5, "form": 3 },
+              "log": "Became an instant karaoke legend with the captain."
+            }
+          }
+        },
+        {
+          "id": "chat_veterans",
+          "label": "Stay quiet by the fruit bowl and pick veteran brains",
+          "stat": "passing",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You casually bring up the captain's infamous own goal. Music stops.",
+              "deltas": { "morale": -4, "approval": -2 },
+              "log": "Put your foot in it chatting with veterans."
+            },
+            "fail": {
+              "text": "Pleasant small talk about soggy away pitches and boots.",
+              "deltas": { "morale": 1 },
+              "log": "Kept things polite at the captain's bash."
+            },
+            "success": {
+              "text": "You absorb sneaky off-the-ball movement worth ten drills.",
+              "deltas": { "passing": 2, "morale": 3, "form": 2 },
+              "log": "Gleaned veteran wisdom over karaoke cake."
+            },
+            "critical_success": {
+              "text": "He takes you under his wing and shares every trick from his title year.",
+              "deltas": { "passing": 2, "morale": 5, "form": 4, "approval": 3 },
+              "log": "Earned mentorship from the club captain."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_explore_canal",
+      "category": "off_pitch",
+      "subtype": "explore",
+      "title": "Canal-Side Bookshop Walk",
+      "illustration_placeholder": "ART: 640×360 · CANAL_WALK",
+      "placeholder_color": "#E5E5E0",
+      "description": "A quiet towpath walk drops you outside a dusty bookshop with a 1970s winger's memoir in the window. A territorial goose eyes your ankles with intent.",
+      "choices": [
+        {
+          "id": "jog_towpath",
+          "label": "Run past the goose at steady cruise speed",
+          "stat": "pace",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Lost a footrace to an enraged bird and clipped a cobble.",
+              "deltas": { "pace": -1, "stamina": -1, "morale": -2 },
+              "log": "Lost a footrace to a canal goose."
+            },
+            "fail": {
+              "text": "Wind picks up and cuts the jog short, still refreshing.",
+              "deltas": { "stamina": 1 },
+              "log": "Breezy short jog along the canal."
+            },
+            "success": {
+              "text": "Head clear, stride effortless. Kids in your club shirt wave back.",
+              "deltas": { "pace": 2, "stamina": 2, "morale": 3 },
+              "log": "Crisp towpath run refreshed body and soul."
+            },
+            "critical_success": {
+              "text": "Wind at your heels—you feel unstoppable on the gravel.",
+              "deltas": { "pace": 2, "stamina": 3, "form": 3, "morale": 3 },
+              "log": "Electric solo run along the city canal."
+            }
+          }
+        },
+        {
+          "id": "read_biography",
+          "label": "Buy the book and read with black coffee",
+          "stat": "morale",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Ends in a brutal relegation spiral. You finish your mug in gloom.",
+              "deltas": { "morale": -3 },
+              "log": "Depressing football book dampened the mood."
+            },
+            "fail": {
+              "text": "Good coffee, dry prose. Nice break from cones.",
+              "deltas": { "morale": 1, "stamina": 1 },
+              "log": "Quiet afternoon flipping through football history."
+            },
+            "success": {
+              "text": "One chapter on calm shoulders sparks a brilliant feint idea.",
+              "deltas": { "morale": 4, "passing": 1, "form": 2, "stamina": 1 },
+              "log": "Inspired by a 1970s wing wizard's memoir."
+            },
+            "critical_success": {
+              "text": "The shopkeeper spots you and hands over a vintage signed match programme.",
+              "deltas": { "morale": 6, "form": 3, "shooting": 1 },
+              "log": "Found a treasured keepsake in a quiet bookshop."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "off_explore_stadium",
+      "category": "off_pitch",
+      "subtype": "explore",
+      "title": "Old Ground Heritage Tour",
+      "illustration_placeholder": "ART: 640×360 · OLD_STAND",
+      "placeholder_color": "#E5E5E0",
+      "description": "You wander past the city's creaking wooden-stand ground before dusk. An old groundsman unlocks the gate and dares you to hit the crossbar from the mud spot.",
+      "choices": [
+        {
+          "id": "take_crossbar_bet",
+          "label": "Accept the crossbar dare in trainers",
+          "stat": "shooting",
+          "dc": 14,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Smashes clean through the shed window. Time for a brisk jog.",
+              "deltas": { "morale": -3, "form": -2 },
+              "log": "Broke a vintage pane during a crossbar bet."
+            },
+            "fail": {
+              "text": "Whizzes inches over. The groundsman smirks politely.",
+              "deltas": { "shooting": 1, "morale": -1 },
+              "log": "Just missed the groundsman's crossbar bet."
+            },
+            "success": {
+              "text": "CLANG! Echoes off the timber stand like a church bell.",
+              "deltas": { "shooting": 2, "morale": 4, "form": 3 },
+              "log": "Rung the crossbar at the old ground."
+            },
+            "critical_success": {
+              "text": "Dead center, first try. He mutters that the old ghosts approve.",
+              "deltas": { "shooting": 3, "form": 5, "morale": 5 },
+              "log": "Nailed a first-try crossbar hit at the old ground."
+            }
+          }
+        },
+        {
+          "id": "listen_history",
+          "label": "Stroll the turf listening to old derby folklore",
+          "stat": "morale",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You stumble in a muddy divot right as a local blogger snaps a photo.",
+              "deltas": { "morale": -2 },
+              "log": "Awkward slip on the heritage tour."
+            },
+            "fail": {
+              "text": "Chilly walk by the corner flag, decent breather.",
+              "deltas": { "morale": 1, "stamina": 1 },
+              "log": "Strolled through the historic stadium."
+            },
+            "success": {
+              "text": "Stories of ankle-deep 1960s mud leave you strangely fired up.",
+              "deltas": { "morale": 4, "stamina": 2, "form": 2 },
+              "log": "Drawn inspiration from classic derby lore."
+            },
+            "critical_success": {
+              "text": "You leave feeling part of a century-long story—calm and fearless.",
+              "deltas": { "morale": 6, "form": 4, "passing": 1 },
+              "log": "Deepened roots with local football history."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_underwear_heist",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "Someone Stole Your Underwear",
+      "illustration_placeholder": "ART: 640×360 · LOCKER_HEIST",
+      "placeholder_color": "#E5E5E0",
+      "description": "Your lucky striped boxers have vanished from your locker. All that remains is a banana peel and a note: \"SCORE THIS WEEK OR NO BOXERS.\"",
+      "choices": [
+        {
+          "id": "interrogate_winger",
+          "label": "Corner the cheeky backup winger",
+          "stat": "morale",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "He films your towel panic for the squad group chat. Instant meme.",
+              "deltas": { "morale": -4, "approval": -2, "form": -1 },
+              "log": "Became the laughingstock of the squad chat."
+            },
+            "fail": {
+              "text": "He denies everything giggling. Oversized kit-man shorts it is.",
+              "deltas": { "morale": -2 },
+              "log": "Wore oversized spare shorts all afternoon."
+            },
+            "success": {
+              "text": "He cracks in four seconds and returns them folded neatly.",
+              "deltas": { "morale": 4, "approval": 2, "form": 1 },
+              "log": "Solved the locker room underwear heist."
+            },
+            "critical_success": {
+              "text": "You reverse-prank him into buying coffees. Gaffer laughs till he wheezes.",
+              "deltas": { "morale": 6, "approval": 5, "form": 2 },
+              "log": "Mastered the locker room prank war."
+            }
+          }
+        },
+        {
+          "id": "go_commando_confidence",
+          "label": "Shrug deadpan and run extra sprints",
+          "stat": "pace",
+          "dc": 14,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Brisk northern wind humbles you during shuttle runs.",
+              "deltas": { "morale": -3, "stamina": -1 },
+              "log": "Brisk lesson about windy training sprints."
+            },
+            "fail": {
+              "text": "Mildly breezy, fiercely professional.",
+              "deltas": { "stamina": 1, "morale": -1 },
+              "log": "Powered through a breezy session."
+            },
+            "success": {
+              "text": "Unbothered. Fastest sprint split of the week—prankster looks rattled.",
+              "deltas": { "pace": 2, "approval": 4, "morale": 3 },
+              "log": "Ran lightning sprints without lucky boxers."
+            },
+            "critical_success": {
+              "text": "Gaffer yells, \"Whoever nicked his pants, do it every Friday!\"",
+              "deltas": { "pace": 2, "stamina": 1, "approval": 6, "form": 3 },
+              "log": "Broke the club sprint record mid-prank."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_rogue_pigeon",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "A Pigeon Hijacked Your Warm-Up",
+      "illustration_placeholder": "ART: 640×360 · PIGEON_STANDOFF",
+      "placeholder_color": "#E5E5E0",
+      "description": "A weirdly muscular pigeon lands squarely on your match ball and stares straight through your soul. Training stops completely to watch the standoff.",
+      "choices": [
+        {
+          "id": "offer_toast",
+          "label": "Offer a pocket crumb peacefully",
+          "stat": "passing",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "It summons six friends and chases you past the corner flag.",
+              "deltas": { "morale": -3, "pace": 1 },
+              "log": "Chased off the grass by angry pigeons."
+            },
+            "fail": {
+              "text": "Ignores the crumb and departs looking personally insulted.",
+              "deltas": { "morale": 0 },
+              "log": "Failed to negotiate with a pitch pigeon."
+            },
+            "success": {
+              "text": "Bows once, eats, hops off. Polite golf claps ring out.",
+              "deltas": { "morale": 4, "approval": 2 },
+              "log": "Diplomatically cleared a stubborn pigeon."
+            },
+            "critical_success": {
+              "text": "Lands on your shoulder like a tiny wingman. Club admin goes viral.",
+              "deltas": { "morale": 6, "approval": 4, "form": 2 },
+              "log": "Adopted a viral training-ground pigeon."
+            }
+          }
+        },
+        {
+          "id": "shoo_with_feint",
+          "label": "Drop a vicious stepover to intimidate it",
+          "stat": "pace",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You roll your own ankle dummying poultry. It stays put.",
+              "deltas": { "pace": -1, "morale": -3 },
+              "log": "Got outplayed by a stationary pigeon."
+            },
+            "fail": {
+              "text": "It blinks slowly and stays on the ball.",
+              "deltas": { "morale": -1 },
+              "log": "Stepover failed to impress wildlife."
+            },
+            "success": {
+              "text": "Clean silhouette—it flaps away and the squad hoots.",
+              "deltas": { "pace": 1, "morale": 3, "form": 2 },
+              "log": "Sent a pigeon packing with a sharp stepover."
+            },
+            "critical_success": {
+              "text": "Flicked right over its head without rustling a feather.",
+              "deltas": { "pace": 2, "shooting": 1, "morale": 5, "approval": 3 },
+              "log": "Pulled off a slick flick over a pigeon."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_haunted_tupperware",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "The Mystery Fridge Tupperware",
+      "illustration_placeholder": "ART: 640×360 · CANTEEN_BOX",
+      "placeholder_color": "#E5E5E0",
+      "description": "A humming green container marked \"DO NOT OPEN — 2023?\" sits behind the protein shakes. Even the kettle seems uneasy.",
+      "choices": [
+        {
+          "id": "bin_it_heroically",
+          "label": "Hold your breath and dispose of it cleanly",
+          "stat": "stamina",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "The lid pops violently. The canteen is evacuated for an hour.",
+              "deltas": { "stamina": -2, "morale": -3, "approval": -2 },
+              "log": "Triggered a minor bio-incident in the canteen."
+            },
+            "fail": {
+              "text": "You survive the fumes and scrub your hands six times.",
+              "deltas": { "stamina": -1 },
+              "log": "Bravely removed ancient leftovers."
+            },
+            "success": {
+              "text": "Zero spills. Nutritionist declares you a civic hero.",
+              "deltas": { "stamina": 2, "morale": 3, "approval": 3 },
+              "log": "Saved the canteen from mystery leftovers."
+            },
+            "critical_success": {
+              "text": "Gaffer praises your \"fearless appetite for dirty jobs.\"",
+              "deltas": { "stamina": 2, "morale": 5, "approval": 5 },
+              "log": "Earned boss respect cleaning the haunted fridge."
+            }
+          }
+        },
+        {
+          "id": "leave_note",
+          "label": "Stick a deadpan warning note on top",
+          "stat": "morale",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "It was the manager's homemade pesto. He does not laugh.",
+              "deltas": { "approval": -4, "morale": -2 },
+              "log": "Roasted the manager's pesto by mistake."
+            },
+            "fail": {
+              "text": "Ignored completely. Same box tomorrow.",
+              "deltas": { "morale": 0 },
+              "log": "Left an unread joke note in the canteen."
+            },
+            "success": {
+              "text": "Half the squad loses it over toast. Great locker room morale.",
+              "deltas": { "morale": 4, "form": 1 },
+              "log": "Boosted canteen vibes with a cheeky note."
+            },
+            "critical_success": {
+              "text": "Kitchen staff frames your note on the corkboard.",
+              "deltas": { "morale": 6, "approval": 2, "form": 2 },
+              "log": "Became the unofficial comedian of the canteen."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_locked_carpark",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "Stuck With the Club Mascot",
+      "illustration_placeholder": "ART: 640×360 · CARPARK_MASCOT",
+      "placeholder_color": "#E5E5E0",
+      "description": "The car park gate jams while you grab your charger. A sweating giant lion mascot sits beside the curb offering half a lukewarm pasty.",
+      "choices": [
+        {
+          "id": "share_pasty_banter",
+          "label": "Split the pasty and trade club lore",
+          "stat": "morale",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Pastry lands straight on your suede trainers. A lion paw makes it worse.",
+              "deltas": { "morale": -3 },
+              "log": "Lost clean trainers to lukewarm pastry."
+            },
+            "fail": {
+              "text": "Weirdly cozy wait until security unlocks the gate.",
+              "deltas": { "morale": 1 },
+              "log": "Chatted with the mascot at the locked gate."
+            },
+            "success": {
+              "text": "Twenty-two years at the club—he hands you priceless tips on winning the stand.",
+              "deltas": { "morale": 5, "approval": 2, "form": 2 },
+              "log": "Got fan-culture wisdom from the mascot."
+            },
+            "critical_success": {
+              "text": "You choreograph a secret goal celebration together. Fans will lose their minds.",
+              "deltas": { "morale": 6, "approval": 4, "form": 3 },
+              "log": "Planned a viral celebration with the mascot."
+            }
+          }
+        },
+        {
+          "id": "hop_fence_shortcut",
+          "label": "Vault the low fence and sprint home",
+          "stat": "pace",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Your hoodie snags cleanly on top. You dangle politely until rescued.",
+              "deltas": { "morale": -3, "approval": -2 },
+              "log": "Got tangled on the car park fence."
+            },
+            "fail": {
+              "text": "Damp bush landing, technically free.",
+              "deltas": { "stamina": -1 },
+              "log": "Took an awkward shortcut out of the ground."
+            },
+            "success": {
+              "text": "Effortless hurdle. Giant furry thumbs-up from behind the mesh.",
+              "deltas": { "pace": 1, "stamina": 1, "morale": 2 },
+              "log": "Vaulted smoothly out of a jammed car park."
+            },
+            "critical_success": {
+              "text": "Olympian agility—land in stride right as the gate creaks open.",
+              "deltas": { "pace": 2, "stamina": 1, "morale": 4 },
+              "log": "Showed off wild athleticism leaving training."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_haunted_ice_bath",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "The Disco Ice Bath Incident",
+      "illustration_placeholder": "ART: 640×360 · ICE_BATH_LIGHT",
+      "placeholder_color": "#E5E5E0",
+      "description": "Someone wired the hydrotherapy lights to a Bluetooth speaker. The ice bath flashes bright strobes while blasting frantic eurobeat.",
+      "choices": [
+        {
+          "id": "vibe_full_immersion",
+          "label": "Submerge for five minutes straight to the BPM",
+          "stat": "stamina",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Jaw chatters straight into your tongue right on the drop.",
+              "deltas": { "stamina": -1, "morale": -2 },
+              "log": "Lost a battle with the eurobeat ice bath."
+            },
+            "fail": {
+              "text": "You bail at ninety seconds shivering violently.",
+              "deltas": { "stamina": 1, "morale": 1 },
+              "log": "Cut the strobe recovery plunge short."
+            },
+            "success": {
+              "text": "Legs feel brand new and you nailed the whole tempo.",
+              "deltas": { "stamina": 3, "morale": 3, "form": 1 },
+              "log": "Crushed the eurobeat ice bath session."
+            },
+            "critical_success": {
+              "text": "Ice-cold zen. The physio makes eurobeat mandatory recovery music.",
+              "deltas": { "stamina": 4, "morale": 5, "approval": 3, "form": 2 },
+              "log": "Set a club record inside the disco ice bath."
+            }
+          }
+        },
+        {
+          "id": "hijack_playlist",
+          "label": "Swap in your own sunny track",
+          "stat": "morale",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Accidentally blasts your cursed shower-karaoke memo down the hall.",
+              "deltas": { "morale": -4, "approval": -2 },
+              "log": "Broadcast a cursed voice memo to the squad."
+            },
+            "fail": {
+              "text": "Captain immediately skips your track. Tough room.",
+              "deltas": { "morale": -1 },
+              "log": "Lost aux cord privileges in recovery."
+            },
+            "success": {
+              "text": "Even the grumpy physio starts tapping his clipboard.",
+              "deltas": { "morale": 5, "approval": 2 },
+              "log": "Won aux cord control of the recovery room."
+            },
+            "critical_success": {
+              "text": "Instant squad DJ. Heavy legs vanish before lunch.",
+              "deltas": { "morale": 6, "approval": 4, "form": 2 },
+              "log": "Became the squad's official recovery DJ."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_laundry_ambush",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "Laundry-Bin Ambush",
+      "illustration_placeholder": "ART: 640×360 · LAUNDRY_BIN",
+      "placeholder_color": "#E5E5E0",
+      "description": "A rattling laundry bin flips open in the hallway and a reserve midfielder pops out grinning like an unhinged rival. \"QUIET DAY, ROOKIE? FIRST TO THREE NUTMEGS!\"",
+      "choices": [
+        {
+          "id": "accept_nutmeg_duel",
+          "label": "Accept the ambush duel right on the carpet",
+          "stat": "pace",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "He megs you twice in slippers while laughing hysterically.",
+              "deltas": { "morale": -4, "form": -2 },
+              "log": "Lost a hallway nutmeg ambush to a laundry bin."
+            },
+            "fail": {
+              "text": "Ends 2-2 when the physio breaks it up.",
+              "deltas": { "morale": 1 },
+              "log": "Fought a frantic draw in the kit corridor."
+            },
+            "success": {
+              "text": "You clip a filthy sole-roll between his ankles and stroll off.",
+              "deltas": { "pace": 1, "morale": 4, "approval": 2 },
+              "log": "Cleared the laundry-bin ambush in style."
+            },
+            "critical_success": {
+              "text": "Three straight megs and a deadpan bow. He salutes you from inside the bin.",
+              "deltas": { "pace": 2, "passing": 1, "morale": 6, "approval": 4 },
+              "log": "Sweep-won the corridor ambush challenge."
+            }
+          }
+        },
+        {
+          "id": "sidestep_coolly",
+          "label": "Step past without blinking and flick him a spare bib",
+          "stat": "passing",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You catch your toe on the bin wheel and tumble straight inside.",
+              "deltas": { "morale": -3, "stamina": -1 },
+              "log": "Tripped into the teammate's laundry bin."
+            },
+            "fail": {
+              "text": "He shrugs and yells \"NEXT TIME!\" as the lid slams.",
+              "deltas": { "morale": 0 },
+              "log": "Dodged a bizarre hallway challenge."
+            },
+            "success": {
+              "text": "Bib lands flat on his head. Pure unflappable poise.",
+              "deltas": { "passing": 1, "morale": 3, "form": 2 },
+              "log": "Dismissed a corridor ambush with ice-cold poise."
+            },
+            "critical_success": {
+              "text": "He immediately respects the aura and quietly tips you off about the captain's favorite drill.",
+              "deltas": { "passing": 2, "form": 3, "approval": 4 },
+              "log": "Out-cooled the hallway ambush specialist."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_boxy_hatchback",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "Dawn Lift in a Boxy Hatchback",
+      "illustration_placeholder": "ART: 640×360 · OLD_HATCHBACK",
+      "placeholder_color": "#E5E5E0",
+      "description": "A quiet teammate rolls up in an ancient black-and-white boxy hatchback rattling with eurobeat. He hands you a foam cup of coffee: \"Just one quiet morning lap before cones.\"",
+      "choices": [
+        {
+          "id": "hold_cup_steady",
+          "label": "Keep the coffee level through every roundabout",
+          "stat": "form",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Espresso coats your tracksuit right as you pull past the club gates.",
+              "deltas": { "morale": -3, "form": -2 },
+              "log": "Spilled morning coffee in a sideways hatchback."
+            },
+            "fail": {
+              "text": "Only half a cup survives, zero nerves left.",
+              "deltas": { "pace": 1, "stamina": -1 },
+              "log": "Survived a brisk dawn ride to training."
+            },
+            "success": {
+              "text": "Not a single drop spilled. Your balance feels unreal stepping onto the grass.",
+              "deltas": { "form": 3, "pace": 1, "morale": 3 },
+              "log": "Kept coffee dead-level on a furious morning run."
+            },
+            "critical_success": {
+              "text": "You arrive razor-awake and hit every sprint marker ahead of the whistle.",
+              "deltas": { "form": 4, "pace": 2, "approval": 3 },
+              "log": "Mastered the dawn-delivery balance test."
+            }
+          }
+        },
+        {
+          "id": "ask_for_lines",
+          "label": "Take notes on his braking lines into tight corners",
+          "stat": "passing",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Car sickness hits hard two streets before the car park.",
+              "deltas": { "stamina": -2, "morale": -2 },
+              "log": "Got carsick studying roundabout racing lines."
+            },
+            "fail": {
+              "text": "Fun chat, mildly dizzy morning.",
+              "deltas": { "morale": 1 },
+              "log": "Commuted to training listening to blistering eurobeat."
+            },
+            "success": {
+              "text": "Surprisingly translates into sharper deceleration on the wing.",
+              "deltas": { "passing": 1, "pace": 1, "morale": 3 },
+              "log": "Translated hatchback cornering into wing runs."
+            },
+            "critical_success": {
+              "text": "You genuinely unlock a cleaner touchline cutback angle.",
+              "deltas": { "pace": 2, "passing": 1, "form": 3, "approval": 2 },
+              "log": "Learned gutter-hook footwork on the commute."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_fusion_physio",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "Sunny Fusion Guitar in Physio",
+      "illustration_placeholder": "ART: 640×360 · PHYSIO_GROOVE",
+      "placeholder_color": "#E5E5E0",
+      "description": "The new physio blasts breezy 1980s Japanese fusion guitar and rubbery slap-bass across the treatment beds. She swears sunlit fretboard solos cure heavy hamstrings faster than ice.",
+      "choices": [
+        {
+          "id": "stretch_to_groove",
+          "label": "Lean back and stretch strictly on the slap-bass pocket",
+          "stat": "passing",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You air-guitar a bit too fiercely and pull your own shoulder.",
+              "deltas": { "stamina": -1, "morale": -2 },
+              "log": "Pulled a shoulder air-guitaring in physio."
+            },
+            "fail": {
+              "text": "Slightly silly, still loosens tight calves.",
+              "deltas": { "stamina": 2, "morale": 1 },
+              "log": "Got a decent stretch to breezy fusion guitar."
+            },
+            "success": {
+              "text": "Sunshine energy pours right through your legs. Effortless rhythm returns.",
+              "deltas": { "passing": 1, "stamina": 3, "morale": 4 },
+              "log": "Cured heavy legs with sunny fusion basslines."
+            },
+            "critical_success": {
+              "text": "Complete physical reset. Every pass tomorrow is going to glide like satin.",
+              "deltas": { "passing": 2, "stamina": 4, "morale": 5, "form": 2 },
+              "log": "Achieved peak groove inside the physio room."
+            }
+          }
+        },
+        {
+          "id": "request_encore",
+          "label": "Ask her to loop the surfboard-guitar solo twice",
+          "stat": "morale",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "The stern captain walks in and deadpan-unplugs the speaker.",
+              "deltas": { "morale": -3, "approval": -1 },
+              "log": "Captain shut down the physio room jam session."
+            },
+            "fail": {
+              "text": "Pleasant tune, decent nap.",
+              "deltas": { "stamina": 2 },
+              "log": "Napped on the physio bed to guitar solos."
+            },
+            "success": {
+              "text": "Half the injured list sits up smiling. Good vibes echo down the hall.",
+              "deltas": { "morale": 5, "stamina": 2, "approval": 2 },
+              "log": "Turned the treatment room into a sunny beach lounge."
+            },
+            "critical_success": {
+              "text": "She sends you the cassette copy. Your mood feels bulletproof all week.",
+              "deltas": { "morale": 6, "passing": 1, "form": 3, "stamina": 3 },
+              "log": "Unlocked peak recovery vibes with a fusion mixtape."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_metal_warmup",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "Double-Kick Locker Ritual",
+      "illustration_placeholder": "ART: 640×360 · METAL_LOCKER",
+      "placeholder_color": "#E5E5E0",
+      "description": "Your giant center-back is staring motionless at a wooden locker while crushing double-kick metal leaks through his headphones. He offers you one earbud without breaking eye contact.",
+      "choices": [
+        {
+          "id": "take_earbud",
+          "label": "Take the earbud and nod like you're entering battle",
+          "stat": "stamina",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Volume is at 100%. You leave ringing like a church bell during tactics.",
+              "deltas": { "form": -3, "morale": -2 },
+              "log": "Temporarily deafened by a center-back's metal playlist."
+            },
+            "fail": {
+              "text": "Heart rate spikes nicely, slightly jumpy touch afterward.",
+              "deltas": { "stamina": 2, "form": -1 },
+              "log": "Got wired listening to double-kick locker metal."
+            },
+            "success": {
+              "text": "Instant tunnel vision. You win three headers in a row straight after.",
+              "deltas": { "stamina": 3, "morale": 3, "approval": 2 },
+              "log": "Bonded with the center-back over crushing riffs."
+            },
+            "critical_success": {
+              "text": "Unstoppable adrenaline. He nods once—you're officially in the backline circle.",
+              "deltas": { "stamina": 4, "pace": 1, "morale": 4, "approval": 4 },
+              "log": "Passed the center-back's metal warm-up ritual."
+            }
+          }
+        },
+        {
+          "id": "respect_the_silence",
+          "label": "Salute politely and stretch in the corner",
+          "stat": "form",
+          "dc": 11,
+          "outcomes": {
+            "critical_fail": {
+              "text": "You accidentally bump his locker door and freeze for five solid seconds.",
+              "deltas": { "morale": -2 },
+              "log": "Interrupted a sacred pre-session metal ritual."
+            },
+            "fail": {
+              "text": "Tense but quiet warm-up.",
+              "deltas": { "stamina": 1 },
+              "log": "Kept a safe distance during loud warm-ups."
+            },
+            "success": {
+              "text": "Calm nerves next to controlled chaos. Nice balance.",
+              "deltas": { "form": 2, "stamina": 2, "morale": 2 },
+              "log": "Kept laser calm beside a headbanging teammate."
+            },
+            "critical_success": {
+              "text": "The contrast sharpens your touch to a razor edge.",
+              "deltas": { "form": 4, "passing": 1, "stamina": 2 },
+              "log": "Stayed serene through heavy-metal locker room chaos."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_indie_boots",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "The Leather-Booted Winger",
+      "illustration_placeholder": "ART: 640×360 · LEATHER_BOOTS",
+      "placeholder_color": "#E5E5E0",
+      "description": "A moody winger leans against the goalpost in beat-up classic leather boots, squinting at a muddy puddle. \"Is this it?\" he sighs. \"Crosses all morning?\"",
+      "choices": [
+        {
+          "id": "feed_one_two",
+          "label": "Fire a crisp one-two right into his feet",
+          "stat": "passing",
+          "dc": 12,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Bounces straight off a divot into the puddle, soaking his vintage boots.",
+              "deltas": { "morale": -3, "approval": -1 },
+              "log": "Splashed the moody winger's prized leather boots."
+            },
+            "fail": {
+              "text": "He traps it without comment and stares back at the clouds.",
+              "deltas": { "morale": 0 },
+              "log": "Failed to impress the aloof winger."
+            },
+            "success": {
+              "text": "Instant flick back. A tiny smirk confirms you've got taste.",
+              "deltas": { "passing": 2, "morale": 3, "form": 2 },
+              "log": "Clicked effortlessly with the moody winger."
+            },
+            "critical_success": {
+              "text": "Ten slick touches in a row without speaking a word. Pure chemistry.",
+              "deltas": { "passing": 2, "shooting": 1, "form": 4, "morale": 4 },
+              "log": "Unlocked wordless indie-cool wing chemistry."
+            }
+          }
+        },
+        {
+          "id": "volleys_competition",
+          "label": "Challenge him to first-time volleys off the bar",
+          "stat": "shooting",
+          "dc": 13,
+          "outcomes": {
+            "critical_fail": {
+              "text": "Slices clean into the bushes beside the coach's hatchback.",
+              "deltas": { "morale": -2, "approval": -2 },
+              "log": "Shanked a volley near the coaching staff's car."
+            },
+            "fail": {
+              "text": "He effortlessly pings the crossbar and walks off unbothered.",
+              "deltas": { "morale": -1 },
+              "log": "Lost a casual volley duel to leather boots."
+            },
+            "success": {
+              "text": "Sweet connection! Even he raises two fingers in respect.",
+              "deltas": { "shooting": 2, "morale": 3, "form": 2 },
+              "log": "Matched the cool winger volley for volley."
+            },
+            "critical_success": {
+              "text": "Back-to-back top-corner strikes. He mutters \"not bad\"—highest praise on Earth.",
+              "deltas": { "shooting": 3, "morale": 5, "form": 4, "approval": 2 },
+              "log": "Earned rare respect from the moody winger."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "match_two_footed_revenge",
+      "category": "in_pitch",
+      "subtype": "match",
+      "title": "The Grudge-Match Loose Ball",
+      "illustration_placeholder": "ART: 640×360 · CRUNCHING_TACKLE",
+      "placeholder_color": "#E5E5E0",
+      "description": "A heavy touch leaves a 50-50 bouncing right beside your most annoying rival. Both stands inhale at once waiting to see who blinks.",
+      "choices": [
+        {
+          "id": "shepherd_safe",
+          "label": "Back off cleanly and block the passing lane",
+          "stat": "stamina",
+          "dc": 11,
+          "riskTag": "SAFE",
+          "outcomes": {
+            "critical_fail": {
+              "text": "You step aside too politely and he curls a shot straight past the post.",
+              "deltas": { "morale": -2, "form": -1 },
+              "log": "Backed out of a soft 50-50 duel."
+            },
+            "fail": {
+              "text": "He pinches possession, though your back four recovers calmly.",
+              "deltas": { "form": -1 },
+              "log": "Played it safe on a loose ball."
+            },
+            "success": {
+              "text": "Tidy spacing forces him backward to his own keeper.",
+              "deltas": { "stamina": 1, "form": 2, "approval": 1 },
+              "log": "Shut down a counter without risking a card."
+            },
+            "critical_success": {
+              "text": "Effortless interception—he fumes while you jog away untouched.",
+              "deltas": { "passing": 1, "form": 3, "morale": 2, "rival": -1 },
+              "log": "Outsmarted a rival with zero contact."
+            }
+          }
+        },
+        {
+          "id": "firm_shoulder",
+          "label": "Meet him shoulder-to-shoulder at full sprint",
+          "stat": "pace",
+          "dc": 13,
+          "riskTag": "BALANCED",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Clipped knee and awkward landing. The physio sprints onto the grass.",
+              "deltas": { "stamina": -2, "form": -2, "injuryDays": 3 },
+              "log": "Picked up a 3-day knock in a heavy shoulder duel."
+            },
+            "fail": {
+              "text": "Bounces you wide into touch. Stings the pride mostly.",
+              "deltas": { "stamina": -1, "morale": -1 },
+              "log": "Shrugged off the ball near halfway."
+            },
+            "success": {
+              "text": "Thunderous fair challenge—possession yours and the crowd explodes.",
+              "deltas": { "pace": 1, "form": 3, "morale": 3, "approval": 2 },
+              "log": "Won a thunderous fair 50-50 tackle."
+            },
+            "critical_success": {
+              "text": "Sends him sliding into the advertising board cleanly, then sparks a killer break.",
+              "deltas": { "pace": 2, "form": 4, "morale": 4, "assists": 1, "rival": -2 },
+              "log": "Clean shoulder win triggered an electric assist."
+            }
+          }
+        },
+        {
+          "id": "reckless_lunge",
+          "label": "Launch a wild two-footed slide like a 1998 cult hero",
+          "stat": "stamina",
+          "dc": 16,
+          "reckless": true,
+          "riskTag": "WILDCARD",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Misses the ball by a postal code. Ref flashes a card before you stand up.",
+              "deltas": { "morale": -4, "approval": -5, "yellowCards": 2, "rival": -2 },
+              "log": "Sent off after a cartoonish reckless lunge!"
+            },
+            "fail": {
+              "text": "Mostly grass, slightly shin. Instant booking and furious pointing.",
+              "deltas": { "morale": -2, "approval": -2, "yellowCards": 1, "rival": -1 },
+              "log": "Booked for a late crunching slide tackle."
+            },
+            "success": {
+              "text": "Somehow all leather, zero whistle. Even the away dugout stares speechless.",
+              "deltas": { "stamina": 2, "form": 4, "morale": 5, "approval": 3, "buddy": 1 },
+              "log": "Pulled off an absurdly clean recovery slide."
+            },
+            "critical_success": {
+              "text": "Instant folklore! Ball rockets straight to your winger for a breakaway goal.",
+              "deltas": { "pace": 1, "stamina": 2, "form": 6, "morale": 6, "assists": 1, "approval": 5, "buddy": 2 },
+              "log": "Broke the internet with a legendary clean lunge."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "match_penalty_area_dive",
+      "category": "in_pitch",
+      "subtype": "match",
+      "title": "Contact in the Penalty Box",
+      "illustration_placeholder": "ART: 640×360 · PENALTY_APPEAL",
+      "placeholder_color": "#E5E5E0",
+      "description": "A defender's boot grazes your sock lace right inside the eighteen-yard box. Time slows down enough for a theatrical opera pose.",
+      "choices": [
+        {
+          "id": "stay_on_feet",
+          "label": "Stay upright and snap a quick low shot",
+          "stat": "shooting",
+          "dc": 13,
+          "riskTag": "SAFE",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Stubs the turf and rolls gently into the keeper's palms.",
+              "deltas": { "form": -2, "morale": -2 },
+              "log": "Wasted a clean look trying to stay upright."
+            },
+            "fail": {
+              "text": "Deflected behind for a corner. Honest effort.",
+              "deltas": { "form": 0 },
+              "log": "Shot deflected wide in the box."
+            },
+            "success": {
+              "text": "Pure balance—squeezes under the diving keeper into the bottom corner.",
+              "deltas": { "shooting": 1, "form": 3, "morale": 3, "goals": 1, "approval": 2 },
+              "log": "Refused to dive and buried a gritty goal."
+            },
+            "critical_success": {
+              "text": "Shrugs off the tug and buries top bins. Pundits weep about 'proper football.'",
+              "deltas": { "shooting": 2, "form": 5, "morale": 5, "goals": 1, "approval": 4 },
+              "log": "Unbothered thunderbolt after staying on feet."
+            }
+          }
+        },
+        {
+          "id": "cutback_calm",
+          "label": "Chop back and feed your teammate arriving late",
+          "stat": "passing",
+          "dc": 13,
+          "riskTag": "BALANCED",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Passes blindly straight to their counter-attacking winger.",
+              "deltas": { "form": -3, "morale": -2 },
+              "log": "Overthought a box cutback and turned it over."
+            },
+            "fail": {
+              "text": "Blocked out cleanly before the runner arrives.",
+              "deltas": { "form": -1 },
+              "log": "Box cutback intercepted."
+            },
+            "success": {
+              "text": "Cool as ice. Your squad buddy sweeps it home effortlessly.",
+              "deltas": { "passing": 1, "form": 3, "morale": 3, "assists": 1, "buddy": 1 },
+              "log": "Disguised cutback set up a buddy tap-in."
+            },
+            "critical_success": {
+              "text": "Freezes three defenders solid before the net ripples.",
+              "deltas": { "passing": 2, "form": 5, "morale": 5, "assists": 2, "buddy": 2 },
+              "log": "Carved open the box with ruthless vision."
+            }
+          }
+        },
+        {
+          "id": "theatrical_dive",
+          "label": "Throw both arms skyward in a dramatic JoJo collapse",
+          "stat": "morale",
+          "dc": 15,
+          "reckless": true,
+          "riskTag": "WILDCARD",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Zero contact on the replay. Instant yellow for simulation and endless GIFs.",
+              "deltas": { "morale": -4, "approval": -4, "yellowCards": 1, "rival": -1 },
+              "log": "Booked for a painfully theatrical penalty dive."
+            },
+            "fail": {
+              "text": "Ref waves play on with a deadpan smirk. Away fans chant your name sarcastically.",
+              "deltas": { "morale": -2, "yellowCards": 1 },
+              "log": "Carded for dramatic penalty theatrics."
+            },
+            "success": {
+              "text": "Whistle blows! You calmly tuck the spot-kick bottom corner.",
+              "deltas": { "goals": 1, "form": 3, "morale": 4, "approval": 2 },
+              "log": "Won and buried a cheeky penalty."
+            },
+            "critical_success": {
+              "text": "Sold it like an Oscar winner and chipped a Panenka straight down the middle.",
+              "deltas": { "goals": 1, "shooting": 1, "form": 5, "morale": 6, "approval": 4, "rival": -2 },
+              "log": "Outrageous dive followed by a cold Panenka."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_casiopea_bus",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "Team Bus Fusion Hijack",
+      "illustration_placeholder": "ART: 640×360 · TEAM_BUS_SYNTH",
+      "placeholder_color": "#E5E5E0",
+      "description": "Half the bus argues over awful drill remixes until Kenji plugs in a battered tape deck blasting sunny Japanese slap-bass fusion. Nobody remembers how to frown.",
+      "choices": [
+        {
+          "id": "nod_quietly",
+          "label": "Close your eyes and soak in the breeze",
+          "stat": "stamina",
+          "dc": 10,
+          "riskTag": "SAFE",
+          "outcomes": {
+            "critical_fail": {
+              "text": "You doze off against the cold window and wake up with a crick in your neck.",
+              "deltas": { "stamina": -1 },
+              "log": "Slept awkwardly during the fusion bus ride."
+            },
+            "fail": {
+              "text": "Mildly relaxing ride despite the rattling luggage rack.",
+              "deltas": { "stamina": 1, "morale": 1 },
+              "log": "Rode quietly to the away hotel."
+            },
+            "success": {
+              "text": "Crystal-clear headspace. Even your calves feel lighter getting off the coach.",
+              "deltas": { "stamina": 2, "morale": 3, "form": 1, "buddy": 1 },
+              "log": "Relaxed deeply to sunny 1980s guitar fusion."
+            },
+            "critical_success": {
+              "text": "Pure Zen flow state—you step off the bus seeing triangles nobody else can.",
+              "deltas": { "passing": 2, "stamina": 3, "morale": 4, "form": 2, "buddy": 1 },
+              "log": "Unlocked razor-sharp rhythm on the team bus."
+            }
+          }
+        },
+        {
+          "id": "air_bass_aisle",
+          "label": "Trade air-slap-bass solos down the bus aisle",
+          "stat": "passing",
+          "dc": 12,
+          "riskTag": "BALANCED",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Driver brakes hard and you slide straight into the manager's biscuit tin.",
+              "deltas": { "morale": -2, "approval": -2 },
+              "log": "Crashed into the gaffer's tea tray air-bassing."
+            },
+            "fail": {
+              "text": "Off-beat clapping, decent laughs from the back row.",
+              "deltas": { "morale": 2, "buddy": 1 },
+              "log": "Amused teammates with questionable air-bass."
+            },
+            "success": {
+              "text": "Impeccable groove! The whole squad claps on two and four.",
+              "deltas": { "passing": 1, "morale": 4, "form": 2, "buddy": 2 },
+              "log": "Bonded with the squad over slap-bass grooves."
+            },
+            "critical_success": {
+              "text": "Even the assistant coach starts bobbing his head furiously. Pure chemistry.",
+              "deltas": { "passing": 2, "morale": 6, "form": 3, "approval": 3, "buddy": 2 },
+              "log": "Became the undisputed DJ of the away coach."
+            }
+          }
+        },
+        {
+          "id": "blast_guitar_solo",
+          "label": "Crank the volume to 11 past the sleeping strikers",
+          "stat": "morale",
+          "dc": 15,
+          "riskTag": "WILDCARD",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Veteran striker throws a rolled-up newspaper at your ear. Ice cold glare.",
+              "deltas": { "morale": -3, "approval": -3, "buddy": -1 },
+              "log": "Got banned from the team bus aux cord."
+            },
+            "fail": {
+              "text": "Slightly too loud for a 7 AM trip. Driver turns it down swiftly.",
+              "deltas": { "morale": 0 },
+              "log": "Overdid the morning guitar fusion volume."
+            },
+            "success": {
+              "text": "Instant wake-up blast! Everyone walks into the warm-up grinning.",
+              "deltas": { "morale": 5, "pace": 1, "form": 3, "approval": 2, "buddy": 1 },
+              "log": "Turned a sleepy coach ride into a concert."
+            },
+            "critical_success": {
+              "text": "Full rainbow-goblins energy—the entire squad hits a sprint PB before kickoff.",
+              "deltas": { "passing": 2, "pace": 1, "morale": 7, "form": 4, "approval": 4, "buddy": 2 },
+              "log": "Inspired peak squad vibes with Takanaka-grade solos."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_karaoke_encore",
+      "category": "off_pitch",
+      "subtype": "party",
+      "title": "Midnight Karaoke Encore",
+      "illustration_placeholder": "ART: 640×360 · MIC_ENCORE",
+      "placeholder_color": "#E5E5E0",
+      "description": "The private karaoke room hits 1 AM and the captain demands one final dramatic duet before anyone pays the bill. A suspiciously serious tambourine appears.",
+      "choices": [
+        {
+          "id": "tambourine_duty",
+          "label": "Keep tidy rhythm on tambourine in the corner",
+          "stat": "form",
+          "dc": 11,
+          "riskTag": "SAFE",
+          "outcomes": {
+            "critical_fail": {
+              "text": "You clip the backup keeper's chin on a backswing.",
+              "deltas": { "morale": -2, "buddy": -1 },
+              "log": "Mild tambourine friendly-fire incident."
+            },
+            "fail": {
+              "text": "Harmless background shaking. Home in bed on time.",
+              "deltas": { "stamina": 1, "morale": 1 },
+              "log": "Played it safe on karaoke tambourine."
+            },
+            "success": {
+              "text": "Tight pocket, happy teammates, zero voice damage.",
+              "deltas": { "morale": 3, "approval": 2, "buddy": 1 },
+              "log": "Nailed quiet support duty at karaoke."
+            },
+            "critical_success": {
+              "text": "Captain buys your cab and praises your 'selfless locker-room presence.'",
+              "deltas": { "morale": 4, "approval": 4, "form": 2, "buddy": 2 },
+              "log": "Won veteran respect via crisp tambourine work."
+            }
+          }
+        },
+        {
+          "id": "duet_ballad",
+          "label": "Belt the soaring chorus arm-in-arm with your buddy",
+          "stat": "morale",
+          "dc": 13,
+          "riskTag": "BALANCED",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Voice cracks so hard the screen automatically docks 20 points.",
+              "deltas": { "morale": -3, "form": -1 },
+              "log": "Tanked a dramatic karaoke chorus."
+            },
+            "fail": {
+              "text": "Two keys sharp, still heartwarming.",
+              "deltas": { "morale": 2, "buddy": 1 },
+              "log": "Sang off-key with full commitment."
+            },
+            "success": {
+              "text": "Absolute tearjerker. Instant squad legend status.",
+              "deltas": { "morale": 5, "approval": 3, "form": 2, "buddy": 2 },
+              "log": "Brought the house down with a karaoke duet."
+            },
+            "critical_success": {
+              "text": "Ninety-eight score! The room erupts like a late derby winner.",
+              "deltas": { "morale": 7, "approval": 5, "form": 3, "buddy": 3 },
+              "log": "Hit 98/100 on a legendary midnight duet."
+            }
+          }
+        },
+        {
+          "id": "shirtless_finale",
+          "label": "Rip off the hoodie and perform the full rain-anthem finale",
+          "stat": "stamina",
+          "dc": 15,
+          "riskTag": "WILDCARD",
+          "outcomes": {
+            "critical_fail": {
+              "text": "You slip off the booth sofa and tweak your calf before Monday training.",
+              "deltas": { "morale": -3, "injuryDays": 3, "approval": -3 },
+              "log": "Pulled a muscle during a theatrical karaoke jump."
+            },
+            "fail": {
+              "text": "Hoarse voice and mild embarrassment, huge laughs though.",
+              "deltas": { "stamina": -1, "morale": 2, "buddy": 1 },
+              "log": "Lost your voice belting an underground classic."
+            },
+            "success": {
+              "text": "Pure boss-fight charisma. Even the bar staff stops clearing glasses.",
+              "deltas": { "morale": 6, "stamina": 1, "approval": 4, "buddy": 2 },
+              "log": "Delivered an unforgettable shirtless karaoke encore."
+            },
+            "critical_success": {
+              "text": "Squad swears loyalty for the entire season. Unmatched locker-room aura.",
+              "deltas": { "morale": 8, "form": 4, "approval": 6, "buddy": 3 },
+              "log": "Crowned Karaoke Captain in a blaze of glory."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_strokes_tunnel",
+      "category": "off_pitch",
+      "subtype": "explore",
+      "title": "Rainy Vinyl Shop After Dark",
+      "illustration_placeholder": "ART: 640×360 · VINYL_CRATES",
+      "placeholder_color": "#E5E5E0",
+      "description": "Walking home through drizzle, you duck into a cramped record shop playing crunchy New York garage guitars. The grumpy clerk slides a rare 2001 LP across the counter.",
+      "choices": [
+        {
+          "id": "browse_calmly",
+          "label": "Sip weak black coffee and flick through football books",
+          "stat": "passing",
+          "dc": 11,
+          "riskTag": "SAFE",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Spills coffee across a mint-condition programme. Costly glare.",
+              "deltas": { "morale": -2 },
+              "log": "Ruined a vintage match programme with coffee."
+            },
+            "fail": {
+              "text": "Calm half hour out of the rain.",
+              "deltas": { "stamina": 1, "morale": 1 },
+              "log": "Browsed records quietly in the rain."
+            },
+            "success": {
+              "text": "Leaves dry, sharp, and oddly inspired about timing your runs.",
+              "deltas": { "passing": 1, "morale": 3, "form": 2 },
+              "log": "Reset headspace in a rainy vinyl shop."
+            },
+            "critical_success": {
+              "text": "Spots an old coaching manual tucked between LPs—instant tactical lightbulb.",
+              "deltas": { "passing": 2, "form": 3, "morale": 3 },
+              "log": "Found a hidden gem tactical book between records."
+            }
+          }
+        },
+        {
+          "id": "buy_leather_lp",
+          "label": "Grab the record and trade deadpan nods with the clerk",
+          "stat": "morale",
+          "dc": 13,
+          "riskTag": "BALANCED",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Wrong sleeve inside—it's actually a novelty Christmas brass album.",
+              "deltas": { "morale": -2 },
+              "log": "Got finessed buying a mystery vinyl LP."
+            },
+            "fail": {
+              "text": "Decent background noise for stretching at home.",
+              "deltas": { "morale": 2 },
+              "log": "Picked up a scratched indie LP."
+            },
+            "success": {
+              "text": "Effortless swagger. You walk into morning training utterly unbothered.",
+              "deltas": { "morale": 4, "form": 3, "approval": 1 },
+              "log": "Picked up an iconic indie record for pre-match prep."
+            },
+            "critical_success": {
+              "text": "Turns out the moody clerk is friends with your winger. Instant street cred.",
+              "deltas": { "morale": 5, "passing": 1, "form": 4, "buddy": 2 },
+              "log": "Unlocked peak cool points with the record shop crew."
+            }
+          }
+        },
+        {
+          "id": "late_basement_gig",
+          "label": "Follow the bass drum into a tiny basement gig",
+          "stat": "stamina",
+          "dc": 15,
+          "riskTag": "WILDCARD",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Tabloid phone snap near midnight and ringing ears at 9 AM sprints.",
+              "deltas": { "stamina": -3, "form": -3, "approval": -3 },
+              "log": "Caught on camera sneaking out of a basement gig."
+            },
+            "fail": {
+              "text": "Great set, noticeably sleepy quads the next morning.",
+              "deltas": { "stamina": -2, "morale": 3 },
+              "log": "Paid for a late basement gig in tired legs."
+            },
+            "success": {
+              "text": "Electric crowd, zero cameras, clean escape home before midnight.",
+              "deltas": { "morale": 6, "form": 3, "pace": 1 },
+              "log": "Caught a legendary secret gig unnoticed."
+            },
+            "critical_success": {
+              "text": "The band dedicates the closer to your club! Instant cult hero energy.",
+              "deltas": { "morale": 7, "form": 5, "approval": 3, "buddy": 1 },
+              "log": "Became an underground gig legend overnight."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_physio_hamstring",
+      "category": "off_pitch",
+      "subtype": "home",
+      "title": "The Haunted Physio Table",
+      "illustration_placeholder": "ART: 640×360 · PHYSIO_TABLE",
+      "placeholder_color": "#E5E5E0",
+      "description": "The club physio taps your hamstring with a rubber mallet and sighs dramatically. \"Could be three days, could be a legend—depends how brave you feel about the ice tub.\"",
+      "choices": [
+        {
+          "id": "strict_rehab",
+          "label": "Follow the boring band exercises faithfully",
+          "stat": "stamina",
+          "dc": 10,
+          "riskTag": "SAFE",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Resistance band snaps straight onto your knee. Tears silently.",
+              "deltas": { "morale": -2, "stamina": -1 },
+              "log": "Lost a fight against a rubber rehab band."
+            },
+            "fail": {
+              "text": "Tedious stretching, modest healing.",
+              "deltas": { "stamina": 1, "injuryDays": -1 },
+              "log": "Did basic rehab drills on the table."
+            },
+            "success": {
+              "text": "Clean blood flow—knock shrinks faster than expected.",
+              "deltas": { "stamina": 3, "injuryDays": -2, "approval": 1 },
+              "log": "Smashed rehab cleanly and shaved injury time."
+            },
+            "critical_success": {
+              "text": "Physio calls you 'remarkably compliant'—high praise in this building.",
+              "deltas": { "stamina": 4, "injuryDays": -3, "approval": 2, "form": 2 },
+              "log": "Sped through physio with freakish recovery."
+            }
+          }
+        },
+        {
+          "id": "ice_tub_challenge",
+          "label": "Submerge neck-deep in ice for a full ten minutes",
+          "stat": "morale",
+          "dc": 13,
+          "riskTag": "BALANCED",
+          "outcomes": {
+            "critical_fail": {
+              "text": "You jump out screaming after 40 seconds and slip on a towel.",
+              "deltas": { "morale": -3, "injuryDays": 1 },
+              "log": "Panicked out of the club ice bath."
+            },
+            "fail": {
+              "text": "Teeth chattering nonstop, slightly looser quads.",
+              "deltas": { "stamina": 2, "injuryDays": -1 },
+              "log": "Barely survived the brutal ice tub."
+            },
+            "success": {
+              "text": "Complete numbness followed by superhero lightness.",
+              "deltas": { "stamina": 4, "morale": 3, "injuryDays": -2 },
+              "log": "Conquered the ice bath like a stoic warrior."
+            },
+            "critical_success": {
+              "text": "Walks out steaming into winter air. The youth players look terrified.",
+              "deltas": { "stamina": 5, "morale": 4, "form": 3, "injuryDays": -3 },
+              "log": "Brutalized the ice tub and cleared swelling fast."
+            }
+          }
+        },
+        {
+          "id": "mystery_alley_gel",
+          "label": "Try the physio's glowing vending-machine muscle tonic",
+          "stat": "form",
+          "dc": 15,
+          "riskTag": "WILDCARD",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Tastes like battery acid and regret. Extra two days watching from the sofa.",
+              "deltas": { "stamina": -2, "morale": -3, "injuryDays": 2 },
+              "log": "Mystery physio tonic backfired spectacularly."
+            },
+            "fail": {
+              "text": "Zero healing, weirdly buzzing fingertips for an hour.",
+              "deltas": { "morale": -1 },
+              "log": "Gambled on a dubious glowing energy can."
+            },
+            "success": {
+              "text": "Whatever illegal citrus is inside works wonders immediately.",
+              "deltas": { "stamina": 4, "pace": 1, "injuryDays": -3 },
+              "log": "Glow-can miracle cut injury recovery way down."
+            },
+            "critical_success": {
+              "text": "Instant miracle cure! You jog straight out to training yelling like a manga hero.",
+              "deltas": { "stamina": 5, "pace": 2, "form": 4, "injuryDays": -5, "approval": 3 },
+              "log": "Recovered overnight thanks to mystery alley tonic."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "match_cold_rain_touchline",
+      "category": "in_pitch",
+      "subtype": "match",
+      "title": "Horizontal Rain & Long Throw",
+      "illustration_placeholder": "ART: 640×360 · RAIN_CORNER",
+      "placeholder_color": "#E5E5E0",
+      "description": "Sideways drizzle batters your face while their giant center-back wipes the ball dry with a towel for a ridiculous long throw. True English football heritage.",
+      "choices": [
+        {
+          "id": "attack_near_post",
+          "label": "Attack the near post and clear it sky-high",
+          "stat": "stamina",
+          "dc": 13,
+          "riskTag": "BALANCED",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Skims backwards off your forehead straight onto their striker's boot.",
+              "deltas": { "form": -3, "morale": -3 },
+              "log": "Botched a near-post defensive header in the rain."
+            },
+            "fail": {
+              "text": "Half-clearance bounces awkwardly, forcing a frantic scramble.",
+              "deltas": { "stamina": -1, "form": -1 },
+              "log": "Scuffed a wet long-throw clearance."
+            },
+            "success": {
+              "text": "Massive thumping header! Crowd roars like you just scored.",
+              "deltas": { "stamina": 2, "morale": 3, "form": 3, "approval": 2 },
+              "log": "Commanded the box against a brutal long throw."
+            },
+            "critical_success": {
+              "text": "Heads it straight onto your winger's stride to launch a deadly break!",
+              "deltas": { "stamina": 2, "passing": 1, "form": 5, "assists": 1, "approval": 4 },
+              "log": "Turned a rainy long throw into a counter assist."
+            }
+          }
+        },
+        {
+          "id": "cheat_on_counter",
+          "label": "Cheat upfield on halfway waiting for the clearance",
+          "stat": "pace",
+          "dc": 14,
+          "riskTag": "WILDCARD",
+          "outcomes": {
+            "critical_fail": {
+              "text": "They score while you stand hands-on-hips near halfway. Manager turns purple.",
+              "deltas": { "approval": -4, "morale": -3, "form": -2 },
+              "log": "Caught lazily high up on a long throw."
+            },
+            "fail": {
+              "text": "Clearance drifts past you into the soggy advertising hoardings.",
+              "deltas": { "form": -1 },
+              "log": "Gambled on a counter break that never arrived."
+            },
+            "success": {
+              "text": "Boom! Ball drops into open grass and you burn past their last man to score.",
+              "deltas": { "pace": 1, "goals": 1, "form": 4, "morale": 4 },
+              "log": "Punished a long throw with a blistering break goal."
+            },
+            "critical_success": {
+              "text": "Coldest cherry-pick of the decade—dusts both defenders and rounds the keeper.",
+              "deltas": { "pace": 2, "goals": 1, "form": 6, "morale": 5, "approval": 4 },
+              "log": "Scored a coast-to-coast break in sideways rain."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "goofy_metal_tourbus",
+      "category": "off_pitch",
+      "subtype": "goofy",
+      "title": "Metal Soundcheck Next Door",
+      "illustration_placeholder": "ART: 640×360 · AMP_STACK",
+      "placeholder_color": "#E5E5E0",
+      "description": "A touring thrash band checks double-kick drums directly beneath your away-hotel room during afternoon nap time. Your bedside lamp slowly migrates toward the edge.",
+      "choices": [
+        {
+          "id": "earplugs_nap",
+          "label": "Jam foam earplugs in and protect your recovery",
+          "stat": "stamina",
+          "dc": 11,
+          "riskTag": "SAFE",
+          "outcomes": {
+            "critical_fail": {
+              "text": "Drops one earplug inside your pillow and stares at the ceiling till dusk.",
+              "deltas": { "stamina": -2, "morale": -1 },
+              "log": "Lost afternoon sleep to relentless double-kick drums."
+            },
+            "fail": {
+              "text": "Light doze, mild bass ringing in your teeth.",
+              "deltas": { "stamina": 1 },
+              "log": "Snagged a restless nap above a soundcheck."
+            },
+            "success": {
+              "text": "Out cold through three guitar solos. Wake up completely fresh.",
+              "deltas": { "stamina": 3, "morale": 2, "form": 1 },
+              "log": "Slept like a rock straight through thrash soundcheck."
+            },
+            "critical_success": {
+              "text": "Wakes up feeling like a coiled spring—zero nerves for kickoff.",
+              "deltas": { "stamina": 4, "pace": 1, "form": 3 },
+              "log": "Peak pre-match nap despite thunderous guitars."
+            }
+          }
+        },
+        {
+          "id": "headbang_corridor",
+          "label": "Knock on their door wearing full club tracksuit to headbang",
+          "stat": "morale",
+          "dc": 13,
+          "riskTag": "WILDCARD",
+          "outcomes": {
+            "critical_fail": {
+              "text": "You tweak your neck nodding too aggressively at a breakdown.",
+              "deltas": { "stamina": -1, "morale": -2, "injuryDays": 2 },
+              "log": "Slightly strained neck headbanging pre-match."
+            },
+            "fail": {
+              "text": "Security politely herds you back toward the pasta buffet.",
+              "deltas": { "morale": 1 },
+              "log": "Got turned away from a hotel soundcheck."
+            },
+            "success": {
+              "text": "Drummer signs your shin pad and gives you a roaring adrenaline boost.",
+              "deltas": { "morale": 5, "form": 2, "stamina": 1, "buddy": 1 },
+              "log": "Hyped up pre-match with a touring metal band."
+            },
+            "critical_success": {
+              "text": "They promise to dedicate a song if you score. Pure unhinged energy.",
+              "deltas": { "morale": 7, "form": 4, "shooting": 1, "approval": 2 },
+              "log": "Walked into matchday fueled by live thrash riffs."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

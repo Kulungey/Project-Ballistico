@@ -1,0 +1,27 @@
+; Engine configuration file.
+; Project Ballistico — Godot 4.x Placeholder Prototype
+; Generated for 1280x720 desktop layout. Swap ColorRect placeholders with Aseprite PNG TextureRect nodes later.
+
+config_version=5
+
+[application]
+
+config/name="Project Ballistico"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.2", "Forward Plus")
+
+[autoload]
+
+GameManager="*res://scripts/GameManager.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0

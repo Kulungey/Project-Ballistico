@@ -1,0 +1,94 @@
+{
+  "clubs": [
+    {
+      "id": "manchest_unite",
+      "name": "Manchest Unite",
+      "code": "MCU",
+      "attack": 80,
+      "defense": 76,
+      "reputation": 92,
+      "placeholder_color": "#8E1B24"
+    },
+    {
+      "id": "manchest_shity",
+      "name": "Manchest Shity",
+      "code": "MCS",
+      "attack": 90,
+      "defense": 85,
+      "reputation": 94,
+      "placeholder_color": "#3A79A8"
+    },
+    {
+      "id": "livepool",
+      "name": "Livepool",
+      "code": "LIV",
+      "attack": 88,
+      "defense": 82,
+      "reputation": 93,
+      "placeholder_color": "#A3222B"
+    },
+    {
+      "id": "arsnal",
+      "name": "Arsnal",
+      "code": "ARS",
+      "attack": 86,
+      "defense": 84,
+      "reputation": 90,
+      "placeholder_color": "#B32B2E"
+    },
+    {
+      "id": "chelsee",
+      "name": "Chelsee",
+      "code": "CHE",
+      "attack": 81,
+      "defense": 78,
+      "reputation": 87,
+      "placeholder_color": "#1E468A"
+    },
+    {
+      "id": "totnum",
+      "name": "Totnum Hotspud",
+      "code": "TOT",
+      "attack": 82,
+      "defense": 75,
+      "reputation": 84,
+      "placeholder_color": "#28395C"
+    },
+    {
+      "id": "newcastl",
+      "name": "Newcastl Unitd",
+      "code": "NEW",
+      "attack": 79,
+      "defense": 79,
+      "reputation": 80,
+      "placeholder_color": "#2B2F33"
+    },
+    {
+      "id": "astn_villa",
+      "name": "Astn Villa",
+      "code": "AVL",
+      "attack": 78,
+      "defense": 76,
+      "reputation": 78,
+      "placeholder_color": "#5C2137"
+    },
+    {
+      "id": "brighon",
+      "name": "Brighon & Hove",
+      "code": "BHA",
+      "attack": 76,
+      "defense": 74,
+      "reputation": 72,
+      "placeholder_color": "#1D5E96"
+    },
+    {
+      "id": "west_ham",
+      "name": "West Ham Unitd",
+      "code": "WHU",
+      "attack": 74,
+      "defense": 73,
+      "reputation": 74,
+      "placeholder_color": "#6B263B"
+    }
+  ]
+}
