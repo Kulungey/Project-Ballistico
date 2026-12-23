@@ -8,6 +8,7 @@ extends Node
 ##         status_changed(status_id: String, active: bool)
 ##         loan_resolved(loan_id: String, paid: bool)
 ##         wire_updated(headline: String)
+##         match_finished(result: Dictionary)
 ##     - Expected autoload path: /root/GameManager (configured in project.godot).
 ## ---------------------------------------------------------------------------
 ## Mirrors the TypeScript v0.2.1 simulation core:
@@ -29,6 +30,7 @@ signal state_updated
 signal status_changed(status_id: String, active: bool)
 signal loan_resolved(loan_id: String, paid: bool)
 signal wire_updated(headline: String)
+signal match_finished(result: Dictionary)
 
 const CLUBS_PATH := "res://data/clubs.json"
 const EVENTS_PATH := "res://data/events.json"
@@ -43,6 +45,9 @@ const CONTINENTAL_FROZEN_BADGE := "[CONTINENTAL — FROZEN]"
 const CARD_FLOOR := 0
 const EMERGENCY_BUFFER := -25
 const MAX_ACTIVE_STATUSES := 6
+const EVENT_COOLDOWN_WEEKS := 6
+const PRE_MATCH_HEADSPACE_POOL_COUNT := 18
+const POST_MATCH_OPTIONS_POOL_COUNT := 20
 const MAX_LENDER_LOAN := 100
 const LENDER_MIN_INTEREST := 0.15
 const LENDER_MAX_INTEREST := 0.25
@@ -1001,10 +1006,12 @@ func finish_fixture(
 		player["injured"] = false
 		player["injury_severity"] = ""
 		if int(player["age"]) >= RETIREMENT_AGE:
+			emit_signal("match_finished", { "home_goals": hg, "away_goals": ag, "rating": rating, "retired": true })
 			emit_signal("state_updated")
 			return true
 		fixtures = generate_season_fixtures(player["club_id"])
 		league = _init_league()
+	emit_signal("match_finished", { "home_goals": hg, "away_goals": ag, "rating": rating, "retired": false })
 	emit_signal("state_updated")
 	return false
 
@@ -1039,6 +1046,9 @@ func migrate_save(raw: Dictionary) -> Dictionary:
 	if not p.has("heavy_legs_immune_used_week"): p["heavy_legs_immune_used_week"] = -1
 	if not p.has("teammates"): p["teammates"] = build_club_teammates("Kenji Sato", int(p.get("age", 18)), str(p.get("origin_trait_id", "")))
 	if not out.has("club_states"): out["club_states"] = create_initial_club_states()
+	if not out.has("last_seen_week"): out["last_seen_week"] = {}
+	if not out.has("last_headspace_ids"): out["last_headspace_ids"] = []
+	if not out.has("last_post_match_option_ids"): out["last_post_match_option_ids"] = []
 	out["player"] = p
 	out["schema_version"] = SAVE_SCHEMA_VERSION
 	return out

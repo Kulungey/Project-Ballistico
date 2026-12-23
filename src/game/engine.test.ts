@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import {
+  CASINO_LOANS_ALLOWED,
+  applyCasinoHandToPlayer,
+  applyRpsResultToPlayer,
+  blackjackStand,
+  canPlaceCasinoBet,
+  createCard,
+  createRpsMatch,
+  evaluateHand,
+  playRpsRound,
+  startBlackjackHand,
+} from './minigames';
+import {
   ALL_CLUBS,
   ALL_EVENTS,
   ALL_ITEMS,
@@ -16,7 +28,6 @@ import {
   SCHOLAR_BASE_WAGE,
   SCHOLAR_BUS_KIT,
   SCHOLAR_DIGS_RENT,
-  TRAINING_SKIP_FINE,
   addTraitToPlayer,
   advanceWeekAndCheckSeason,
   applyDeltasToPlayer,
@@ -79,6 +90,16 @@ import {
 } from './statuses';
 import { SAVE_SCHEMA_VERSION, migrateSave, pickFromCooldownBag } from './migration';
 import { getDynamicPostMatchActions } from './postMatch';
+import {
+  EVENT_COOLDOWN_WEEKS,
+  POST_MATCH_OPTIONS_DRAW_COUNT,
+  POST_MATCH_OPTIONS_POOL,
+  PRE_MATCH_HEADSPACE_DRAW_COUNT,
+  PRE_MATCH_HEADSPACE_POOL,
+  drawHeadspaceOptions,
+  drawPostMatchOptions,
+  pickEventWithWeekCooldown,
+} from './matchOptions';
 import {
   getEffectiveClubOvr,
   getRivalryTier,
@@ -504,51 +525,33 @@ test('buddy and rival last names never collide with player last name', () => {
   }
 });
 
-test('morning training boosts cohesion/trust while skip fines -30 unless buddy cover-up waives once at 70+', () => {
+test('morning training boosts cohesion/trust while skip saves stamina with -3 trust, -2 sharpness, and 25% wire friction', () => {
   const career = createNewCareer('BeatTester', 'MID', 'arsnal', () => 0.6);
-  const startTrust = career.player.approval;
+  const startTrust = career.player.gafferTrust ?? career.player.approval;
   const startCohesion = career.player.teamCohesion;
+  const startSharpness = career.player.matchSharpness ?? 54;
+  const startStamina = career.player.stats.stamina;
   const attended = performMorningTraining(career, () => 0.6);
   assert.equal(attended.save.player.morningDone, true);
   assert.ok(attended.save.player.approval > startTrust);
   assert.ok(attended.save.player.teamCohesion > startCohesion);
 
-  // Skip without high buddy affinity -> -£30 fine
-  const lowAffinityCareer = {
-    ...career,
-    player: {
-      ...career.player,
-      cash: 50,
-      buddy: { ...career.player.buddy!, affinityScore: 40 },
-    },
-  };
-  const skipped = performSkipMorningTraining(lowAffinityCareer);
-  assert.equal(skipped.fined, TRAINING_SKIP_FINE);
-  assert.equal(skipped.coverUpUsed, false);
-  assert.equal(skipped.save.player.cash, 50 - TRAINING_SKIP_FINE);
-  assert.ok(skipped.save.player.approval < startTrust);
-  assert.ok(skipped.save.player.teamCohesion < startCohesion);
+  // Skip without wire friction (rng >= 0.25) -> no cash fine, saves stamina, -3 trust, -2 sharpness
+  const quietSkip = performSkipMorningTraining(career, () => 0.9);
+  assert.equal(quietSkip.fined, 0);
+  assert.equal(quietSkip.coverUpUsed, false);
+  assert.equal(quietSkip.save.player.cash, career.player.cash);
+  assert.equal(quietSkip.save.player.stats.stamina, startStamina);
+  assert.equal(quietSkip.save.player.gafferTrust, startTrust - 3);
+  assert.equal(quietSkip.save.player.matchSharpness, startSharpness - 2);
+  assert.equal(quietSkip.save.player.morningDone, true);
+  assert.equal(quietSkip.frictionHeadline, undefined);
 
-  // Skip with buddy affinity >= 70 -> waived once, second skip fines normally
-  const highAffinityCareer = {
-    ...career,
-    player: {
-      ...career.player,
-      cash: 50,
-      buddy: { ...career.player.buddy!, affinityScore: 75 },
-    },
-  };
-  const waived = performSkipMorningTraining(highAffinityCareer);
-  assert.equal(waived.fined, 0);
-  assert.equal(waived.coverUpUsed, true);
-  assert.equal(waived.save.player.cash, 50);
-
-  const secondSkip = performSkipMorningTraining({
-    ...waived.save,
-    player: { ...waived.save.player, morningDone: false },
-  });
-  assert.equal(secondSkip.fined, TRAINING_SKIP_FINE);
-  assert.equal(secondSkip.coverUpUsed, false);
+  // Skip with wire friction (rng < 0.25) -> drops a headline on NEWS / WIRE
+  const wireSkip = performSkipMorningTraining(career, () => 0.1);
+  assert.equal(wireSkip.fined, 0);
+  assert.ok(wireSkip.frictionHeadline && wireSkip.frictionHeadline.length > 0);
+  assert.equal(wireSkip.save.leagueWire?.[0]?.headline, wireSkip.frictionHeadline);
 });
 
 test('scholar payslip deductions, UK U18 £0 card floor / -£25 buffer, and shop/equipped item modifiers work', () => {
@@ -1125,4 +1128,255 @@ test('v0.2.1 all 5 Origin Traits, U19 age bias, Grafter immunity, Maverick loan 
   assert.equal(typeof healed.player.squadRespect, 'number');
   assert.equal(healed.player.teammates?.length, 5);
 });
+
+test('v0.2.1 Blackjack: soft/hard Ace 1/11 math, dealer stands on 17, £0 cap, no loans, and leaks', () => {
+  // No loans allowed inside casino
+  assert.equal(CASINO_LOANS_ALLOWED, false);
+
+  // Ace 11 -> 1 soft/hard conversion
+  const soft17 = evaluateHand([createCard('A', 'S'), createCard('6', 'H')]);
+  assert.equal(soft17.total, 17);
+  assert.equal(soft17.soft, true);
+  assert.equal(soft17.isBust, false);
+
+  const hard13 = evaluateHand([createCard('A', 'S'), createCard('6', 'H'), createCard('6', 'D')]);
+  assert.equal(hard13.total, 13);
+  assert.equal(hard13.soft, false);
+
+  const bj = evaluateHand([createCard('A', 'S'), createCard('K', 'H')]);
+  assert.equal(bj.total, 21);
+  assert.equal(bj.isBlackjack, true);
+
+  // UK U18 £0 bet floor strictly enforced
+  assert.equal(canPlaceCasinoBet({ cash: 5, financialDistress: false }, 10).ok, false);
+  assert.equal(canPlaceCasinoBet({ cash: 50, financialDistress: true }, 10).ok, false);
+  assert.equal(canPlaceCasinoBet({ cash: 20, financialDistress: false }, 20).ok, true);
+
+  // Dealer stands on 17 (even soft 17)
+  const start = startBlackjackHand(50, 10, () => 0.5, [
+    createCard('10', 'S'), // p1
+    createCard('A', 'H'),  // d1
+    createCard('8', 'C'),  // p2 => 18
+    createCard('6', 'D'),  // d2 => soft 17
+    createCard('K', 'S'),  // would bust dealer if it hit!
+  ]);
+  assert.equal(start.ok, true);
+  const stood = blackjackStand(start.state);
+  assert.equal(stood.phase, 'FINISHED');
+  assert.equal(stood.dealerHand.length, 2); // stood on 17!
+  assert.equal(stood.result, 'WIN');
+  assert.equal(stood.payoutDelta, 10);
+
+  // Hot hand (2+ streak), Tilted (£40+ loss), and Bitter Rivals leak + HARD_LEADER friction
+  const career = createNewCareer('Card Shark', 'MID', 'arsnal', () => 0.5, 'grafter');
+  const hardBefore = career.player.teammates!.find((t) => t.personality === 'HARD_LEADER')!.approval;
+  const leakRes = applyCasinoHandToPlayer(career.player, -40, 2, 40, 'BITTER');
+  assert.equal(hasStatus(leakRes.player, 'hot_hand'), true);
+  assert.equal(hasStatus(leakRes.player, 'tilted'), true);
+  assert.equal(hasStatus(leakRes.player, 'tabloid_heat'), true);
+  assert.ok(leakRes.tabloidHeadline && leakRes.tabloidHeadline.includes('DERBY WEEK SHOCK'));
+  const hardAfter = leakRes.player.teammates!.find((t) => t.personality === 'HARD_LEADER')!.approval;
+  assert.equal(hardAfter, hardBefore - 8);
+});
+
+test('v0.2.1 Street RPS: best-of-3 win/loss, £0 pride-only cap, Sharp & Hustled statuses', () => {
+  // Broke player gets pride-only match
+  const broke = createRpsMatch(5);
+  assert.equal(broke.isPrideOnly, true);
+  assert.equal(broke.stake, 0);
+
+  // Funded player plays £10 best-of-3 and wins 2-0
+  let m = createRpsMatch(25);
+  assert.equal(m.stake, 10);
+  m = playRpsRound(m, 'ROCK', false, () => 0.5, 'SCISSORS');
+  assert.equal(m.finished, false);
+  m = playRpsRound(m, 'PAPER', false, () => 0.5, 'ROCK');
+  assert.equal(m.finished, true);
+  assert.equal(m.winner, 'PLAYER');
+
+  const career = createNewCareer('Alley Ace', 'ST', 'arsnal', () => 0.5, 'street_cage_baller');
+  const winRes = applyRpsResultToPlayer({ ...career.player, cash: 25 }, 'PLAYER', 10);
+  assert.equal(winRes.player.cash, 35);
+  assert.equal(hasStatus(winRes.player, 'sharp'), true);
+
+  // Loss respects £0 floor
+  const loseRes = applyRpsResultToPlayer({ ...career.player, cash: 4 }, 'HUSTLER', 10);
+  assert.equal(loseRes.player.cash, 0);
+  assert.equal(hasStatus(loseRes.player, 'hustled'), true);
+});
+
+test('v0.2.2 Tunnel Headspace (18-pool) and After the Whistle (20-pool) never repeat previous match draws', () => {
+  assert.equal(PRE_MATCH_HEADSPACE_POOL.length, 18);
+  assert.equal(new Set(PRE_MATCH_HEADSPACE_POOL.map((h) => h.id)).size, 18);
+  assert.equal(POST_MATCH_OPTIONS_POOL.length, 20);
+  assert.equal(new Set(POST_MATCH_OPTIONS_POOL.map((p) => p.id)).size, 20);
+
+  let prevHeadspaceIds: string[] = [];
+  let prevPostIds: string[] = [];
+  let seed = 1337;
+  const rng = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let week = 1; week <= 10; week++) {
+    const hs = drawHeadspaceOptions(
+      {
+        rivalryTier: week % 3 === 0 ? 'BITTER' : 'NEUTRAL',
+        weather: week % 2 === 0 ? 'DRIZZLE' : 'DRY',
+        isAway: week % 2 === 1,
+        activeStatusIds: week === 4 ? ['tilted'] : [],
+        oppIsMeltdown: week === 5,
+        isUnderdog: week === 2,
+      },
+      prevHeadspaceIds,
+      rng,
+    );
+    assert.equal(hs.length, PRE_MATCH_HEADSPACE_DRAW_COUNT);
+    assert.equal(new Set(hs.map((h) => h.id)).size, PRE_MATCH_HEADSPACE_DRAW_COUNT);
+    for (const opt of hs) {
+      assert.equal(prevHeadspaceIds.includes(opt.id), false, `Headspace repeated on week ${week}: ${opt.id}`);
+    }
+    prevHeadspaceIds = hs.map((h) => h.id);
+
+    const pm = drawPostMatchOptions(
+      {
+        won: week % 3 === 1,
+        drew: week % 3 === 2,
+        rating: 6.5 + (week % 3),
+        rivalryTier: week % 4 === 0 ? 'MODERATE' : 'NEUTRAL',
+        cash: week === 6 ? 5 : 60,
+        isInjured: week === 7,
+        hasTabloidHeat: week === 8,
+        hasTilted: week === 4,
+        financialDistress: false,
+      },
+      prevPostIds,
+      rng,
+    );
+    assert.equal(pm.length, POST_MATCH_OPTIONS_DRAW_COUNT);
+    assert.equal(new Set(pm.map((p) => p.id)).size, POST_MATCH_OPTIONS_DRAW_COUNT);
+    for (const opt of pm) {
+      assert.equal(prevPostIds.includes(opt.id), false, `Post-match option repeated on week ${week}: ${opt.id}`);
+    }
+    prevPostIds = pm.map((p) => p.id);
+  }
+});
+
+test('v0.2.2 pickEventWithWeekCooldown enforces 6-week cooldown across 10 simulated matchweeks', () => {
+  assert.equal(EVENT_COOLDOWN_WEEKS, 6);
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 48271) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Goofy pool (20 events) -> zero repeats inside 6-week cooldown window across 10 matchweeks
+  let lastSeenGoofy: Record<string, number> = {};
+  for (let week = 1; week <= 10; week++) {
+    const res = pickEventWithWeekCooldown({
+      allEvents: ALL_EVENTS,
+      subtypes: ['goofy'],
+      lastSeenWeek: lastSeenGoofy,
+      currentWeek: week,
+      rng,
+    });
+    const prevWeek = lastSeenGoofy[res.event.id];
+    if (prevWeek !== undefined) {
+      assert.ok(
+        week - prevWeek >= EVENT_COOLDOWN_WEEKS,
+        `Goofy event ${res.event.id} repeated too soon: ${week - prevWeek}w`,
+      );
+    }
+    lastSeenGoofy = res.nextLastSeenWeek;
+  }
+
+  // Pre-match pool (7 events) -> zero repeats inside 6-week cooldown window across 10 matchweeks
+  let lastSeenPre: Record<string, number> = {};
+  for (let week = 1; week <= 10; week++) {
+    const res = pickEventWithWeekCooldown({
+      allEvents: ALL_EVENTS,
+      subtypes: ['pre_match'],
+      predicate: (ev) => !ev.quiet,
+      lastSeenWeek: lastSeenPre,
+      currentWeek: week,
+      rng,
+    });
+    const prevWeek = lastSeenPre[res.event.id];
+    if (prevWeek !== undefined) {
+      assert.ok(week - prevWeek >= EVENT_COOLDOWN_WEEKS, `Pre-match event ${res.event.id} repeated too soon: ${week - prevWeek}w`);
+    }
+    lastSeenPre = res.nextLastSeenWeek;
+  }
+
+  // Post-match pool (3 events) -> cycles through all 3 unique events before recycling oldest
+  let lastSeenPost: Record<string, number> = {};
+  const firstCycle: string[] = [];
+  for (let week = 1; week <= 3; week++) {
+    const res = pickEventWithWeekCooldown({
+      allEvents: ALL_EVENTS,
+      subtypes: ['post_match'],
+      predicate: (ev) => !ev.quiet,
+      lastSeenWeek: lastSeenPost,
+      currentWeek: week,
+      rng,
+    });
+    firstCycle.push(res.event.id);
+    lastSeenPost = res.nextLastSeenWeek;
+  }
+  assert.equal(new Set(firstCycle).size, 3);
+  const fourth = pickEventWithWeekCooldown({
+    allEvents: ALL_EVENTS,
+    subtypes: ['post_match'],
+    predicate: (ev) => !ev.quiet,
+    lastSeenWeek: lastSeenPost,
+    currentWeek: 4,
+    rng,
+  });
+  assert.equal(fourth.event.id, firstCycle[0]);
+});
+
+test('pre-demo hotfix: originTrait persists across creation, legacy migration aliases, and Maverick loan bonus at high trust', () => {
+  const created = createNewCareer('Origin Tester', 'MID', 'arsnal', () => 0.5, 'old_head');
+  assert.equal(created.player.originTraitId, 'old_head');
+  assert.equal(created.schemaVersion, 2);
+  assert.ok(ORIGIN_TRAITS[created.player.originTraitId!].name === 'Old Head');
+
+  // Legacy aliases survive migrateSave safely
+  const withAliasCamel = {
+    ...created,
+    player: {
+      ...created.player,
+      originTraitId: undefined,
+      originTrait: 'street_cage_baller',
+    } as typeof created.player,
+  };
+  const migratedCamel = migrateSave(withAliasCamel, ALL_CLUBS, created.league);
+  assert.equal(migratedCamel.player.originTraitId, 'street_cage_baller');
+
+  const withAliasSnake = {
+    ...created,
+    player: {
+      ...created.player,
+      originTraitId: undefined,
+      origin_trait_id: 'grafter',
+    } as typeof created.player,
+  };
+  const migratedSnake = migrateSave(withAliasSnake, ALL_CLUBS, created.league);
+  assert.equal(migratedSnake.player.originTraitId, 'grafter');
+
+  // Silver-Tongued Maverick +2 loan bonus is NOT lost when buddyTrust is already 95
+  const mav = createNewCareer('High Trust Mav', 'MID', 'arsnal', () => 0.5, 'silver_tongued_maverick');
+  mav.player.buddyTrust = 95;
+  mav.player.squadRespect = 50; // respectMod = 0
+  const baseLoan = askBuddyForLoan(
+    { ...mav, player: { ...mav.player, originTraitId: 'grafter' } },
+    40,
+    8,
+  );
+  const mavLoan = askBuddyForLoan(mav, 40, 8);
+  assert.equal(mavLoan.total, baseLoan.total + 2);
+  assert.equal(mavLoan.save.player.buddyTrust, 95);
+});
+
 

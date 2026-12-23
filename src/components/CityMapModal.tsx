@@ -11,7 +11,15 @@ import {
   getItemById,
   getItemSellPrice,
 } from '../game/engine';
-import { playOverdraftBuzz, playStampThud, playWireTick } from '../game/sound';
+import {
+  playCash,
+  playClick,
+  playCloseModal,
+  playDecline,
+  playOpenModal,
+  playStamp,
+  playWireTick,
+} from '../game/sound';
 import type { CityLocationId, PlayerState, PressTone } from '../game/types';
 import { PlaceholderArtBox } from './PlaceholderArtBox';
 
@@ -27,6 +35,7 @@ interface CityMapModalProps {
   onTakeLenderAdvance: (amount: number, interestPct: number) => { ok: boolean; message: string };
   onRepayLoan: (loanId: string) => { ok: boolean; message: string };
   onLeakQuote: (tone: PressTone) => { headline: string };
+  onOpenCasino: () => void;
 }
 
 /**
@@ -45,21 +54,32 @@ export function CityMapModal({
   onTakeLenderAdvance,
   onRepayLoan,
   onLeakQuote,
+  onOpenCasino,
 }: CityMapModalProps) {
   const [tab, setTab] = useState<'map' | 'shop' | 'bank'>('map');
   const [feedback, setFeedback] = useState('');
   const [buddyAmount, setBuddyAmount] = useState(40);
   const [lenderAmount, setLenderAmount] = useState(50);
+  const [shaking, setShaking] = useState(false);
+
+  const triggerShake = () => {
+    setShaking(true);
+    window.setTimeout(() => setShaking(false), 200);
+  };
 
   useEffect(() => {
     if (!open) return;
+    playOpenModal(sfxEnabled);
     setFeedback('');
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        playCloseModal(sfxEnabled);
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, onClose, sfxEnabled]);
 
   if (!open) return null;
 
@@ -71,12 +91,16 @@ export function CityMapModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="city-map-title"
     >
-      <div className="zine-modal w-full max-w-[880px] max-h-[90vh] overflow-y-auto text-[#111111] animate-reveal-up">
+      <div
+        className={`zine-modal w-full max-w-[900px] max-h-[90vh] overflow-y-auto text-[#111111] animate-reveal-up ${
+          shaking ? 'animate-micro-shake' : ''
+        }`}
+      >
         <header className="px-5 py-3 bg-[#111111] text-[#F4F3EE] flex items-center justify-between gap-3">
           <div>
             <div className="font-mono text-[10px] text-[#E6E4DC]">
@@ -127,12 +151,25 @@ export function CityMapModal({
           </button>
           <button
             type="button"
-            onClick={() => setTab('bank')}
+            onClick={() => {
+              playClick(sfxEnabled);
+              setTab('bank');
+            }}
             className={`px-4 py-2 border-r border-[#111111] ${
               tab === 'bank' ? 'bg-[#111111] text-[#F4F3EE]' : 'text-[#111111]'
             }`}
           >
             [ U18 BANK &amp; LOANS ]
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playClick(sfxEnabled);
+              onOpenCasino();
+            }}
+            className="px-4 py-2 border-r border-[#111111] bg-[#F4F3EE] text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EE] transition-colors"
+          >
+            [ CASINO / BLACKJACK ]
           </button>
           {equipped && (
             <span className="ml-auto pr-4 text-[10px] text-[#111111] hidden sm:inline">
@@ -270,8 +307,12 @@ export function CityMapModal({
                         disabled={isEquipped || cantAfford}
                         onClick={() => {
                           const res = onPurchaseOrEquip(item.id);
-                          if (!res.ok) playOverdraftBuzz(sfxEnabled);
-                          else playStampThud(sfxEnabled);
+                          if (!res.ok) {
+                            playDecline(sfxEnabled);
+                            triggerShake();
+                          } else {
+                            playStamp(sfxEnabled);
+                          }
                           setFeedback(res.message);
                         }}
                         className={`flex-1 py-1.5 font-mono text-[10px] font-bold ${
@@ -293,7 +334,7 @@ export function CityMapModal({
                           type="button"
                           onClick={() => {
                             const res = onPawnItem(item.id);
-                            playStampThud(sfxEnabled);
+                            playCash(sfxEnabled);
                             setFeedback(res.message);
                           }}
                           className="zine-btn px-2.5 py-1.5 font-mono text-[10px] font-bold shrink-0"
@@ -339,8 +380,11 @@ export function CityMapModal({
                   type="button"
                   onClick={() => {
                     const res = onAskBuddyLoan(buddyAmount);
-                    if (res.ok) playStampThud(sfxEnabled);
-                    else playOverdraftBuzz(sfxEnabled);
+                    if (res.ok) playCash(sfxEnabled);
+                    else {
+                      playDecline(sfxEnabled);
+                      triggerShake();
+                    }
                     setFeedback(`[D20 ${res.roll} -> ${res.total} vs DC ${res.dc}] ${res.message}`);
                   }}
                   className="zine-btn-ink py-2 font-mono text-[10px] font-bold"
@@ -361,7 +405,7 @@ export function CityMapModal({
                   Guaranteed cash up to £{MAX_LENDER_LOAN} cap. Compounds 20% weekly; default triggers late fee, Debt Stress, and tabloid leaks.
                 </p>
                 <div className="flex items-center gap-2 font-mono text-xs">
-                  <span>£{lenderAmount}</span>
+                  <span>£{Math.min(lenderAmount, Math.max(20, MAX_LENDER_LOAN - lenderPrincipal))}</span>
                   <input
                     type="range"
                     min={20}
@@ -377,14 +421,18 @@ export function CityMapModal({
                   type="button"
                   disabled={lenderPrincipal >= MAX_LENDER_LOAN}
                   onClick={() => {
-                    const res = onTakeLenderAdvance(lenderAmount, 0.2);
-                    if (res.ok) playStampThud(sfxEnabled);
-                    else playOverdraftBuzz(sfxEnabled);
+                    const effectiveAmt = Math.min(lenderAmount, Math.max(20, MAX_LENDER_LOAN - lenderPrincipal));
+                    const res = onTakeLenderAdvance(effectiveAmt, 0.2);
+                    if (res.ok) playCash(sfxEnabled);
+                    else {
+                      playDecline(sfxEnabled);
+                      triggerShake();
+                    }
                     setFeedback(res.message);
                   }}
                   className="zine-btn-ink py-2 font-mono text-[10px] font-bold"
                 >
-                  ▸ TAKE £{lenderAmount} ADVANCE
+                  ▸ TAKE £{Math.min(lenderAmount, Math.max(20, MAX_LENDER_LOAN - lenderPrincipal))} ADVANCE
                 </button>
               </div>
             </div>
@@ -416,8 +464,11 @@ export function CityMapModal({
                           disabled={player.cash < loan.balance}
                           onClick={() => {
                             const res = onRepayLoan(loan.id);
-                            if (res.ok) playStampThud(sfxEnabled);
-                            else playOverdraftBuzz(sfxEnabled);
+                            if (res.ok) playCash(sfxEnabled);
+                            else {
+                              playDecline(sfxEnabled);
+                              triggerShake();
+                            }
                             setFeedback(res.message);
                           }}
                           className="zine-btn px-2.5 py-1 text-[10px] font-bold"

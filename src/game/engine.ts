@@ -27,7 +27,6 @@ import {
   SCHOLAR_BASE_WAGE,
   SCHOLAR_BUS_KIT,
   SCHOLAR_DIGS_RENT,
-  TRAINING_SKIP_FINE,
   addTraitToPlayer,
   affinityToScore,
   buildScholarPayslip,
@@ -1448,14 +1447,20 @@ export function performMorningTraining(
 }
 
 /**
- * Beat 1 (Morning Mandatory): Skip Club Training (sneak out early).
- * Injury waives penalty. Buddy cover-up waives fine once if affinity >= 70.
+ * v0.2.2 Free Training Choice: Skip Morning Training.
+ * Saves Stamina and unlocks Explore/Rest/City immediately.
+ * Trade-off: -3 gafferTrust, -2 matchSharpness, and 25% chance a HARD_LEADER or COMPANY_MAN
+ * notices and drops a friction line on NEWS / WIRE.
  */
-export function performSkipMorningTraining(data: SaveData): {
+export function performSkipMorningTraining(
+  data: SaveData,
+  rng: () => number = Math.random,
+): {
   save: SaveData;
   summary: string;
   fined: number;
   coverUpUsed: boolean;
+  frictionHeadline?: string;
 } {
   if ((data.player.injuryDays ?? 0) > 0) {
     return {
@@ -1465,35 +1470,51 @@ export function performSkipMorningTraining(data: SaveData): {
     };
   }
 
-  const buddyAffinity = getBuddyAffinityScore(data.player.buddy);
-  const canCoverUp = buddyAffinity >= 70 && !data.player.buddyCoverUpUsed;
+  const nextTrust = clamp((data.player.gafferTrust ?? data.player.approval) - 3, 0, 100);
+  const nextSharpness = clamp((data.player.matchSharpness ?? 54) - 2, 20, 100);
 
-  const fine = canCoverUp ? 0 : TRAINING_SKIP_FINE;
-  const trustDrop = canCoverUp ? -2 : -7;
-  const cohesionDrop = canCoverUp ? -2 : -6;
-  const moraleDrop = -2;
+  const noticed = rng() < 0.25;
+  const snitch = noticed
+    ? (data.player.teammates ?? []).find(
+        (tm) => tm.personality === 'HARD_LEADER' || tm.personality === 'COMPANY_MAN',
+      )
+    : undefined;
+  const surname = data.player.name.trim().split(/\s+/).pop()?.toUpperCase() || 'PROSPECT';
+  const frictionHeadline = noticed
+    ? snitch
+      ? `TRAINING GROUND: ${snitch.name.toUpperCase()} (${snitch.personality}) UNIMPRESSED AS ${surname} SKIPS MORNING SESSION`
+      : `WHISPER ON PITCH 3: SENIOR PROS NOTICE ${surname} SKIPPING MORNING DRILLS`
+    : undefined;
 
-  const updated = applyDeltasToPlayer(data.player, {
-    approval: trustDrop,
-    cohesion: cohesionDrop,
-    morale: moraleDrop,
-    cash: -fine,
-  });
+  const nextWire = frictionHeadline
+    ? [
+        {
+          id: `wire_skip_${data.player.dayIndex}_${Math.floor(rng() * 1000)}`,
+          dayLabel: formatCalendarDate(data.player.dayIndex),
+          matchweek: data.player.week,
+          tag: 'PRESS' as const,
+          headline: frictionHeadline,
+        },
+        ...(data.leagueWire ?? []),
+      ].slice(0, 12)
+    : data.leagueWire ?? [];
 
-  const summary = canCoverUp
-    ? `Skipped training — ${data.player.buddy?.name ?? 'Buddy'} covered for you once. Fine waived (${trustDrop} Trust, ${cohesionDrop} Cohesion).`
-    : `Skipped training: ${trustDrop} Trust, ${cohesionDrop} Cohesion, -£${fine} club fine${updated.cash < 0 ? ' (Overdraft)' : ''}.`;
+  const summary = frictionHeadline
+    ? `Skipped training: saved Stamina (-3 Trust, -2 Sharpness). Senior pro noticed — check NEWS / WIRE.`
+    : `Skipped training: saved Stamina, unlocked City & Rest (-3 Trust, -2 Sharpness).`;
 
   return {
     save: {
       ...data,
+      leagueWire: nextWire,
       player: {
-        ...updated,
+        ...data.player,
+        approval: nextTrust,
+        gafferTrust: nextTrust,
+        matchSharpness: nextSharpness,
         morningDone: true,
-        morningSkippedCount: (data.player.morningSkippedCount ?? 0) + (canCoverUp ? 0 : 1),
-        buddyCoverUpUsed: data.player.buddyCoverUpUsed || canCoverUp,
-        squadRespect: clamp((updated.squadRespect ?? 42) - (canCoverUp ? 2 : 5), 0, 100),
-        teammates: reactTeammatesToEvent(updated.teammates ?? [], 'SKIP_TRAINING'),
+        morningSkippedCount: (data.player.morningSkippedCount ?? 0) + 1,
+        teammates: reactTeammatesToEvent(data.player.teammates ?? [], 'SKIP_TRAINING'),
       },
       log: [
         {
@@ -1508,8 +1529,9 @@ export function performSkipMorningTraining(data: SaveData): {
       ],
     },
     summary,
-    fined: fine,
-    coverUpUsed: canCoverUp,
+    fined: 0,
+    coverUpUsed: false,
+    frictionHeadline,
   };
 }
 
@@ -2601,17 +2623,12 @@ export function askBuddyForLoan(
   const respectMod = getRespectLoanModifier(data.player.squadRespect ?? 42);
   const originMod = data.player.originTraitId === 'silver_tongued_maverick' ? 2 : 0;
   const res = requestBuddyLoan(
-    {
-      ...data.player,
-      buddyTrust: clamp((data.player.buddyTrust ?? 55) + (respectMod + originMod) * 10, 0, 100),
-    },
+    data.player,
     amount,
     forcedRoll,
     rng,
+    respectMod + originMod,
   );
-  // Restore real buddyTrust delta cleanly without keeping temporary modifier inflation
-  const realTrustDelta = res.ok ? 0 : -5;
-  res.player.buddyTrust = clamp((data.player.buddyTrust ?? 55) + realTrustDelta, 0, 100);
   const nextSave: SaveData = {
     ...data,
     player: syncNpcMeters(res.player),

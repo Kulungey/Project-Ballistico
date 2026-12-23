@@ -24,7 +24,6 @@ export const SCHOLAR_DIGS_RENT = 95;
 export const SCHOLAR_BUS_KIT = 25;
 export const GOAL_BONUS_AMOUNT = 20;
 export const OVERDRAFT_FLOOR = -25;
-export const TRAINING_SKIP_FINE = 30;
 export const GROCERIES_COST = 15;
 export const NIGHT_TRAINER_COST = 25;
 

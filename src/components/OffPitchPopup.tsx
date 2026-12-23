@@ -61,6 +61,15 @@ export function OffPitchPopup({
         isPresser: event.id.includes('presser') || event.id.includes('press'),
         isLinkUp: event.id.includes('buddy') || event.id === 'sol_chips_with_buddy',
         isSocial: event.subtype === 'party' || event.subtype === 'explore',
+        isChaosEvent: event.subtype === 'goofy' || event.subtype === 'party' || Boolean(event.awayOnly),
+        isAuthorityCheck:
+          event.id.includes('gaffer') ||
+          event.id.includes('presser') ||
+          event.id.includes('hard_leader') ||
+          event.id.includes('fines'),
+        isFlairCheck:
+          choice.stat === 'passing' &&
+          (event.id.includes('flair') || event.id.includes('free_kick') || event.id.includes('skill')),
         isDecision: true,
       });
       const outcome = choice.outcomes[dice.tier];
@@ -203,6 +212,15 @@ export function OffPitchPopup({
                       isPresser: event.id.includes('presser') || event.id.includes('press'),
                       isLinkUp: event.id.includes('buddy') || event.id === 'sol_chips_with_buddy',
                       isSocial: event.subtype === 'party' || event.subtype === 'explore',
+                      isChaosEvent: event.subtype === 'goofy' || event.subtype === 'party' || Boolean(event.awayOnly),
+                      isAuthorityCheck:
+                        event.id.includes('gaffer') ||
+                        event.id.includes('presser') ||
+                        event.id.includes('hard_leader') ||
+                        event.id.includes('fines'),
+                      isFlairCheck:
+                        choice.stat === 'passing' &&
+                        (event.id.includes('flair') || event.id.includes('free_kick') || event.id.includes('skill')),
                       isDecision: true,
                     }}
                     onSelect={handlePick}

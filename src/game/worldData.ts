@@ -174,7 +174,7 @@ export function generateTeamSheet(
   const home = buildClubSquad(homeClub, 0);
   const away = buildClubSquad(awayClub, 17);
 
-  // If the player has skipped mandatory training multiple times, visibly slip status down the sheet
+  // If the player has skipped morning training multiple times, visibly slip status down the sheet
   const playerStamp: 'STARTING' | 'BENCH' | 'DROPPED' =
     selectionStatus === 'starter' && player.morningSkippedCount >= 2
       ? 'BENCH'

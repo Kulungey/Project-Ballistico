@@ -114,6 +114,7 @@ export function requestBuddyLoan(
   amount: number,
   forcedRoll?: number,
   rng: () => number = Math.random,
+  extraMod = 0,
 ): {
   player: PlayerState;
   ok: boolean;
@@ -137,7 +138,7 @@ export function requestBuddyLoan(
 
   const mod = getBuddyLoanModifier(player);
   const roll = forcedRoll !== undefined ? forcedRoll : Math.floor(rng() * 20) + 1;
-  const total = roll + mod.totalMod;
+  const total = roll + mod.totalMod + extraMod;
   const ok = roll === 20 || (roll !== 1 && total >= mod.dc);
 
   if (ok) {

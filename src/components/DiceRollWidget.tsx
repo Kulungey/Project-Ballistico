@@ -6,7 +6,7 @@ import {
   getRollProbabilities,
   getTotalModifier,
 } from '../game/engine';
-import { playDiceClick } from '../game/sound';
+import { playDiceCrit, playDiceFail, playDiceTick } from '../game/sound';
 import type { DiceBreakdown, EventChoice, PlayerState, RollContext } from '../game/types';
 
 export function checkMinStatLocked(
@@ -148,14 +148,16 @@ export function AnimatedDieBox({
   useEffect(() => {
     if (!rolling) {
       setDisplayNum(finalRoll);
+      if (finalRoll === 20) playDiceCrit(sfxEnabled);
+      else if (finalRoll === 1) playDiceFail(sfxEnabled);
       return;
     }
     let tick = 0;
     const id = window.setInterval(() => {
       tick += 1;
       setDisplayNum(Math.floor(Math.random() * 20) + 1);
-      playDiceClick(sfxEnabled, tick % 4);
-    }, 55);
+      playDiceTick(sfxEnabled, tick % 4);
+    }, 50);
     return () => window.clearInterval(id);
   }, [rolling, finalRoll, sfxEnabled]);
 
@@ -166,11 +168,20 @@ export function AnimatedDieBox({
         ? 'SCUFFED'
         : stampLabel;
 
+  const isCrit = !rolling && finalRoll === 20;
+  const isFail = !rolling && finalRoll === 1;
+
   return (
     <div className="flex items-center gap-3">
       <div
-        className={`w-14 h-14 border border-[#111111] bg-[#F4F3EE] flex flex-col items-center justify-center shrink-0 ${
-          rolling ? 'animate-zine-shake' : ''
+        className={`w-14 h-14 border-2 border-[#111111] bg-[#F4F3EE] flex flex-col items-center justify-center shrink-0 ${
+          rolling
+            ? 'animate-zine-shake'
+            : isCrit
+              ? 'animate-dice-flash'
+              : isFail
+                ? 'animate-micro-shake animate-dice-flash'
+                : ''
         }`}
         aria-live="polite"
       >
@@ -181,7 +192,7 @@ export function AnimatedDieBox({
       </div>
 
       {!rolling && resolvedStamp && (
-        <span className="animate-zine-stamp border border-[#111111] bg-[#111111] text-[#F4F3EE] px-2.5 py-1 font-display text-lg font-bold tracking-wider">
+        <span className="animate-stamp-slam border border-[#111111] bg-[#111111] text-[#F4F3EE] px-2.5 py-1 font-display text-lg font-bold tracking-wider">
           {resolvedStamp}
         </span>
       )}
@@ -212,5 +223,5 @@ export function formatDiceFormula(dice: DiceBreakdown): string {
 
 export function useAnimatedRollDelay(): number {
   if (typeof window === 'undefined') return 0;
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 520;
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 350;
 }

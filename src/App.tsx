@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CareerHub } from './components/CareerHub';
+import { CasinoModal } from './components/CasinoModal';
 import { CityMapModal } from './components/CityMapModal';
 import { ColdOpenScreen } from './components/ColdOpenScreen';
 import { FixturesScreen } from './components/FixturesScreen';
@@ -16,9 +17,11 @@ import { OffPitchPopup } from './components/OffPitchPopup';
 import { OptionsModal } from './components/OptionsModal';
 import { PlayerCreation } from './components/PlayerCreation';
 import { RetirementScreen } from './components/RetirementScreen';
+import { RpsModal } from './components/RpsModal';
 import { TransferWindowModal } from './components/TransferWindowModal';
 import { VerdictScreen } from './components/VerdictScreen';
 import {
+  ALL_EVENTS,
   RECOVERY_LOG_LINE,
   WEEKS_PER_SEASON,
   applyDeltasToPlayer,
@@ -50,7 +53,13 @@ import {
   takeLenderAdvance,
 } from './game/engine';
 import { formatCalendarDate, getFixtureOnDay, getNextUpcomingFixture } from './game/fixtures';
-import { playPaperTick, playPencilTap, playStampThud } from './game/sound';
+import { pickEventWithWeekCooldown } from './game/matchOptions';
+import {
+  applyCasinoHandToPlayer,
+  applyRpsResultToPlayer,
+  shouldTriggerRpsChallenge,
+} from './game/minigames';
+import { playPaperTick, playPencilTap, playStampThud, unlockAudio } from './game/sound';
 import type {
   CityLocationId,
   DiceBreakdown,
@@ -77,11 +86,23 @@ export default function App() {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [godotModalOpen, setGodotModalOpen] = useState(false);
   const [cityMapOpen, setCityMapOpen] = useState(false);
+  const [casinoOpen, setCasinoOpen] = useState(false);
+  const [rpsOpen, setRpsOpen] = useState(false);
   const [statusBanner, setStatusBanner] = useState('');
   const [savedFlash, setSavedFlash] = useState(false);
   const [popupEvent, setPopupEvent] = useState<GameEvent | null>(null);
   const [popupAdvancesDay, setPopupAdvancesDay] = useState(false);
   const flashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onFirstGesture = () => unlockAudio();
+    window.addEventListener('pointerdown', onFirstGesture, { once: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+    };
+  }, []);
 
   const sfxEnabled = Boolean(options.sfxEnabled);
 
@@ -265,9 +286,98 @@ export default function App() {
     if (!save) return;
     setCityMapOpen(false);
     playPaperTick(sfxEnabled);
-    const ev = pickEventForLocation(locationId, save.lastEventIds);
+    // 25% chance during Explore to meet a Street RPS hustler
+    if (shouldTriggerRpsChallenge()) {
+      setRpsOpen(true);
+      setStatusBanner('Alley hustler blocks the pavement — best-of-3 RPS challenge.');
+      return;
+    }
+    const picked = pickEventWithWeekCooldown({
+      allEvents: ALL_EVENTS,
+      predicate: (ev) => ev.location === locationId && !ev.awayOnly && !ev.followUpOnly,
+      lastSeenWeek: save.lastSeenWeek ?? {},
+      currentWeek: save.player.week,
+    });
+    commitSave({ ...save, lastSeenWeek: picked.nextLastSeenWeek });
     setPopupAdvancesDay(true);
-    setPopupEvent(ev);
+    setPopupEvent(picked.event);
+  };
+
+  const handleCasinoHandSettled = (payload: {
+    payoutDelta: number;
+    winStreak: number;
+    sessionLoss: number;
+  }): { notes: string[]; tabloidHeadline?: string } => {
+    if (!save) return { notes: [] };
+    const nextFix = getNextUpcomingFixture(save.fixtures, save.player.dayIndex);
+    const rivalryTier = nextFix?.rivalryTier ?? 'NEUTRAL';
+    const res = applyCasinoHandToPlayer(
+      save.player,
+      payload.payoutDelta,
+      payload.winStreak,
+      payload.sessionLoss,
+      rivalryTier,
+    );
+    const nextWire = res.tabloidHeadline
+      ? [
+          {
+            id: `wire_casino_${save.player.dayIndex}_${Date.now()}`,
+            dayLabel: formatCalendarDate(save.player.dayIndex),
+            matchweek: save.player.week,
+            tag: 'PRESS' as const,
+            headline: res.tabloidHeadline,
+          },
+          ...(save.leagueWire ?? []),
+        ].slice(0, 12)
+      : save.leagueWire ?? [];
+    commitSave({
+      ...save,
+      player: res.player,
+      leagueWire: nextWire,
+      log:
+        res.notes.length > 0
+          ? [
+              {
+                season: save.player.season,
+                week: save.player.week,
+                dayLabel: formatCalendarDate(save.player.dayIndex),
+                age: save.player.age,
+                kind: 'event',
+                summary: res.notes[0],
+              },
+              ...save.log,
+            ]
+          : save.log,
+    });
+    if (res.notes.length > 0) setStatusBanner(res.notes[0]);
+    return { notes: res.notes, tabloidHeadline: res.tabloidHeadline };
+  };
+
+  const handleCompleteRps = (winner: 'PLAYER' | 'HUSTLER', stake: number) => {
+    if (!save) return;
+    setRpsOpen(false);
+    const res = applyRpsResultToPlayer(save.player, winner, stake);
+    commitSave({
+      ...save,
+      player: {
+        ...res.player,
+        morningDone: false,
+        dayIndex: save.player.dayIndex + 1,
+        week: Math.min(WEEKS_PER_SEASON, Math.floor((save.player.dayIndex + 1) / 7) + 1),
+      },
+      log: [
+        {
+          season: save.player.season,
+          week: save.player.week,
+          dayLabel: formatCalendarDate(save.player.dayIndex),
+          age: save.player.age,
+          kind: 'event',
+          summary: res.summary,
+        },
+        ...save.log,
+      ],
+    });
+    setStatusBanner(res.summary);
   };
 
   const handlePurchaseOrEquip = (itemId: string): { ok: boolean; message: string } => {
@@ -334,10 +444,19 @@ export default function App() {
 
     let cursor = save.player.dayIndex;
     let triggeredPopup: GameEvent | null = null;
+    let nextLastSeenWeek = { ...(save.lastSeenWeek ?? {}) };
     while (cursor < nextFix.dayIndex) {
       cursor += 1;
       if (cursor < nextFix.dayIndex && Math.random() * 100 < options.offPitchChancePct * 0.5) {
-        triggeredPopup = pickEventBySubtypes(['goofy', 'home', 'party', 'explore'], save.lastEventIds);
+        const picked = pickEventWithWeekCooldown({
+          allEvents: ALL_EVENTS,
+          subtypes: ['goofy', 'home', 'party', 'explore'],
+          predicate: (ev) => !ev.quiet && !ev.awayOnly && !ev.followUpOnly,
+          lastSeenWeek: nextLastSeenWeek,
+          currentWeek: Math.min(WEEKS_PER_SEASON, Math.floor(cursor / 7) + 1),
+        });
+        triggeredPopup = picked.event;
+        nextLastSeenWeek = picked.nextLastSeenWeek;
         break;
       }
     }
@@ -347,6 +466,7 @@ export default function App() {
     const nextWeek = Math.min(WEEKS_PER_SEASON, Math.floor(cursor / 7) + 1);
     let nextSave: SaveData = refreshDailyNews({
       ...save,
+      lastSeenWeek: nextLastSeenWeek,
       player: {
         ...injRes.player,
         dayIndex: cursor,
@@ -437,6 +557,10 @@ export default function App() {
     headlineOverride?: string;
     preMatchStatuses?: StatusId[];
     teamMoraleDelta?: number;
+    lastSeenWeekUpdates?: Record<string, number>;
+    usedHeadspaceIds?: string[];
+    usedPostMatchOptionIds?: string[];
+    openCasinoAfter?: boolean;
   }) => {
     if (!save) return;
     const fixture = getFixtureOnDay(save.fixtures, save.player.dayIndex);
@@ -463,7 +587,16 @@ export default function App() {
         teamMoraleDelta: payload.teamMoraleDelta,
       },
     );
-    commitSave(res.save);
+    const savedWithPools: SaveData = {
+      ...res.save,
+      lastSeenWeek: {
+        ...(save.lastSeenWeek ?? {}),
+        ...(payload.lastSeenWeekUpdates ?? {}),
+      },
+      lastHeadspaceIds: payload.usedHeadspaceIds ?? save.lastHeadspaceIds ?? [],
+      lastPostMatchOptionIds: payload.usedPostMatchOptionIds ?? save.lastPostMatchOptionIds ?? [],
+    };
+    commitSave(savedWithPools);
     playStampThud(sfxEnabled);
 
     if (res.seasonFinished) {
@@ -480,6 +613,9 @@ export default function App() {
     } else {
       setStatusBanner(`Full time (${payload.homeGoals}-${payload.awayGoals}) — matchday logged.`);
       setScreen(res.retired ? 'RETIREMENT' : 'HUB');
+      if (!res.retired && payload.openCasinoAfter) {
+        setCasinoOpen(true);
+      }
     }
   };
 
@@ -572,7 +708,11 @@ export default function App() {
       )}
 
       {screen === 'CREATION' && (
-        <PlayerCreation onBack={() => setScreen('MAIN_MENU')} onCreate={handleCreateCareer} />
+        <PlayerCreation
+          onBack={() => setScreen('MAIN_MENU')}
+          onCreate={handleCreateCareer}
+          sfxEnabled={sfxEnabled}
+        />
       )}
 
       {screen === 'COLD_OPEN' && save && (
@@ -652,6 +792,32 @@ export default function App() {
           onTakeLenderAdvance={handleTakeLenderAdvance}
           onRepayLoan={handleRepayLoan}
           onLeakQuote={handleLeakQuote}
+          onOpenCasino={() => {
+            setCityMapOpen(false);
+            setCasinoOpen(true);
+          }}
+        />
+      )}
+
+      {casinoOpen && save && (
+        <CasinoModal
+          open={casinoOpen}
+          player={save.player}
+          rivalryTier={
+            getNextUpcomingFixture(save.fixtures, save.player.dayIndex)?.rivalryTier ?? 'NEUTRAL'
+          }
+          sfxEnabled={sfxEnabled}
+          onClose={() => setCasinoOpen(false)}
+          onHandSettled={handleCasinoHandSettled}
+        />
+      )}
+
+      {rpsOpen && save && (
+        <RpsModal
+          open={rpsOpen}
+          player={save.player}
+          sfxEnabled={sfxEnabled}
+          onComplete={handleCompleteRps}
         />
       )}
 

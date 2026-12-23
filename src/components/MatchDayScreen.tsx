@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ALL_CLUBS,
+  ALL_EVENTS,
   BITTER_RIVALRY_CHAOS_LINES,
   BUS_RIDE_HOME_SENTENCES,
   GENERIC_COMMENTARY,
@@ -14,7 +15,6 @@ import {
   formatSigned,
   generateTabloidHeadline,
   getClubById,
-  getDynamicPostMatchActions,
   getEffectiveClubOvr,
   getInjurySeverity,
   getMoodMatchCommentary,
@@ -29,6 +29,12 @@ import {
   shouldTriggerStepUp,
   type StepUpResolution,
 } from '../game/engine';
+import {
+  drawHeadspaceOptions,
+  drawPostMatchOptions,
+  pickEventWithWeekCooldown,
+  type HeadspaceOption,
+} from '../game/matchOptions';
 import { playCritFanfare, playInjurySnap, playPencilTap, playStampThud, playWhistle } from '../game/sound';
 import type {
   DiceBreakdown,
@@ -74,6 +80,10 @@ interface MatchDayScreenProps {
     headlineOverride?: string;
     preMatchStatuses?: StatusId[];
     teamMoraleDelta?: number;
+    lastSeenWeekUpdates?: Record<string, number>;
+    usedHeadspaceIds?: string[];
+    usedPostMatchOptionIds?: string[];
+    openCasinoAfter?: boolean;
   }) => void;
 }
 
@@ -82,42 +92,6 @@ interface CommentaryLine {
   text: string;
   highlight?: 'event' | 'goal' | 'system';
 }
-
-type HeadspaceOption = {
-  id: 'steady' | 'fired' | 'sharp';
-  label: string;
-  note: string;
-  deltas: StatDeltas;
-  bonusLabel: string;
-  bonusValue: number;
-};
-
-const HEADSPACE_OPTIONS: HeadspaceOption[] = [
-  {
-    id: 'steady',
-    label: 'Keep breathing slow',
-    note: 'Steady hands on the first whistle (+1 roll bonus today).',
-    deltas: { morale: 1 },
-    bonusLabel: 'HEADSPACE STEADY',
-    bonusValue: 1,
-  },
-  {
-    id: 'fired',
-    label: 'Stare at the tunnel floor',
-    note: 'Tighter focus for duels and challenges (+1 roll bonus, -1 Stamina).',
-    deltas: { form: 2, stamina: -1 },
-    bonusLabel: 'HEADSPACE LOCKED',
-    bonusValue: 1,
-  },
-  {
-    id: 'sharp',
-    label: 'Nod once at the marker',
-    note: 'Rival edge — calm confidence before kickoff (+1 Trust).',
-    deltas: { approval: 1 },
-    bonusLabel: 'HEADSPACE EDGE',
-    bonusValue: 1,
-  },
-];
 
 function getTempoState(
   homeGoals: number,
@@ -342,10 +316,34 @@ export function MatchDayScreen({
   );
   const triggeredMinutesRef = useRef<Set<number>>(new Set());
   const usedEventIdsRef = useRef<string[]>([...save.lastEventIds]);
+  const lastSeenWeekRef = useRef<Record<string, number>>({ ...(save.lastSeenWeek ?? {}) });
 
-  const [preEvent] = useState<GameEvent>(() =>
-    pickEventBySubtypes(['pre_match'], usedEventIdsRef.current),
+  const [headspaceChoices] = useState<HeadspaceOption[]>(() =>
+    drawHeadspaceOptions(
+      {
+        rivalryTier,
+        weather: fixture.weather ?? 'DRY',
+        isAway: !playerIsHome,
+        originTraitId: save.player.originTraitId,
+        activeStatusIds: (save.player.activeStatuses ?? []).map((s) => s.id),
+        oppIsMeltdown: oppEff.isMeltdown,
+        isUnderdog: oppEff.effectiveOvr - playerEff.effectiveOvr >= 8,
+      },
+      save.lastHeadspaceIds ?? [],
+    ),
   );
+
+  const [preEvent] = useState<GameEvent>(() => {
+    const picked = pickEventWithWeekCooldown({
+      allEvents: ALL_EVENTS,
+      subtypes: ['pre_match'],
+      predicate: (ev) => !ev.quiet,
+      lastSeenWeek: lastSeenWeekRef.current,
+      currentWeek: fixture.matchweek,
+    });
+    lastSeenWeekRef.current = picked.nextLastSeenWeek;
+    return picked.event;
+  });
   const [preResolved, setPreResolved] = useState<{
     dice: DiceBreakdown;
     outcome: EventOutcome;
@@ -358,9 +356,17 @@ export function MatchDayScreen({
     traitNote?: string;
   } | null>(null);
 
-  const [postEvent] = useState<GameEvent>(() =>
-    pickEventBySubtypes(['post_match'], usedEventIdsRef.current),
-  );
+  const [postEvent] = useState<GameEvent>(() => {
+    const picked = pickEventWithWeekCooldown({
+      allEvents: ALL_EVENTS,
+      subtypes: ['post_match'],
+      predicate: (ev) => !ev.quiet,
+      lastSeenWeek: lastSeenWeekRef.current,
+      currentWeek: fixture.matchweek,
+    });
+    lastSeenWeekRef.current = picked.nextLastSeenWeek;
+    return picked.event;
+  });
   const [postResolved, setPostResolved] = useState<{
     dice: DiceBreakdown;
     outcome: EventOutcome;
@@ -894,12 +900,33 @@ export function MatchDayScreen({
     return `${bName} sits next to you on the back row and shares the spare headphones.`;
   }, [save.player.buddy?.name, playerGoals, gotRed, won, drew]);
 
+  const postMatchChoices = useMemo(() => {
+    if (phase !== 'POST_MATCH') return [];
+    return drawPostMatchOptions(
+      {
+        won,
+        drew,
+        rating: playerRating,
+        rivalryTier,
+        cash: save.player.cash,
+        isInjured: save.player.injuryDays > 0 || (eventStatDeltas.injuryDays ?? 0) > 0,
+        hasTabloidHeat: hasStatus(save.player, 'tabloid_heat'),
+        hasTilted: hasStatus(save.player, 'tilted'),
+        financialDistress: Boolean(save.player.financialDistress),
+      },
+      save.lastPostMatchOptionIds ?? [],
+    );
+    // Intentionally lock choices when entering POST_MATCH so selection never re-shuffles them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
   const handleFinish = useCallback(() => {
     playPencilTap(sfxEnabled);
     const preMatchStatuses: StatusId[] = [];
     if (bitterChaos?.status) preMatchStatuses.push(bitterChaos.status);
     if (stepUpResult?.statusGrant) preMatchStatuses.push(stepUpResult.statusGrant);
     if (stepUpResult?.bonusStatus) preMatchStatuses.push(stepUpResult.bonusStatus);
+    if (headspace?.statusGrant) preMatchStatuses.push(headspace.statusGrant);
     onCompleteMatchday({
       homeGoals,
       awayGoals,
@@ -916,6 +943,10 @@ export function MatchDayScreen({
       headlineOverride: stepUpResult?.headline ?? previewHeadline,
       preMatchStatuses,
       teamMoraleDelta: stepUpResult?.moraleDelta ?? 0,
+      lastSeenWeekUpdates: lastSeenWeekRef.current,
+      usedHeadspaceIds: headspaceChoices.map((h) => h.id),
+      usedPostMatchOptionIds: postMatchChoices.map((p) => p.id),
+      openCasinoAfter: Boolean(selectedDest?.shortcutCasino),
     });
   }, [
     sfxEnabled,
@@ -937,6 +968,9 @@ export function MatchDayScreen({
     previewHeadline,
     bitterChaos,
     stepUpResult,
+    headspace,
+    headspaceChoices,
+    postMatchChoices,
   ]);
 
   // Keyboard shortcuts: 1/2/3 pick choice, Enter/Space advance/resume, Esc closes Team Sheet
@@ -950,9 +984,9 @@ export function MatchDayScreen({
 
       if (phase === 'PRE_MATCH') {
         if (!headspace && selection.status !== 'reserve') {
-          if (e.key === '1') handlePickHeadspace(HEADSPACE_OPTIONS[0]);
-          if (e.key === '2') handlePickHeadspace(HEADSPACE_OPTIONS[1]);
-          if (e.key === '3') handlePickHeadspace(HEADSPACE_OPTIONS[2]);
+          if (e.key === '1' && headspaceChoices[0]) handlePickHeadspace(headspaceChoices[0]);
+          if (e.key === '2' && headspaceChoices[1]) handlePickHeadspace(headspaceChoices[1]);
+          if (e.key === '3' && headspaceChoices[2]) handlePickHeadspace(headspaceChoices[2]);
           return;
         }
         if (selection.status !== 'reserve' && !preResolved) {
@@ -1245,19 +1279,22 @@ export function MatchDayScreen({
             {selection.status !== 'reserve' && !headspace && (
               <div className="flex flex-col gap-2">
                 <div className="font-mono text-[10px] font-bold text-[#9A9890]">
-                  TUNNEL HEADSPACE — PICK ONE [1/2/3]
+                  TUNNEL HEADSPACE — 3 OF 18 DRAWN [1/2/3]
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                  {HEADSPACE_OPTIONS.map((opt, idx) => (
+                  {headspaceChoices.map((opt, idx) => (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => handlePickHeadspace(opt)}
                       className="zine-btn p-3 text-left flex flex-col gap-1"
                     >
-                      <span className="font-mono text-[10px] font-bold text-[#9A9890]">[{idx + 1}]</span>
-                      <span className="text-sm font-semibold">{opt.label}</span>
-                      <span className="text-[11px] text-[#9A9890]">{opt.note}</span>
+                      <div className="flex items-center justify-between font-mono text-[10px] font-bold text-[#9A9890]">
+                        <span>[{idx + 1}] {opt.tag}</span>
+                        <span>+{opt.bonusValue}</span>
+                      </div>
+                      <span className="text-sm font-semibold leading-snug">{opt.label}</span>
+                      <span className="text-[11px] opacity-80 leading-snug">{opt.note}</span>
                     </button>
                   ))}
                 </div>
@@ -1698,22 +1735,10 @@ export function MatchDayScreen({
 
             <section className="flex flex-col gap-2">
               <h2 className="text-[10px] font-mono font-bold text-[#9A9890]">
-                AFTER THE WHISTLE (CONTEXT-AWARE)
+                AFTER THE WHISTLE — 4 OF 20 DRAWN (NON-REPEATING)
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {getDynamicPostMatchActions({
-                  won,
-                  drew,
-                  goalDiff: Math.abs(homeGoals - awayGoals),
-                  rating: playerRating,
-                  isDerby,
-                  gotRed,
-                  isInjured: save.player.injuryDays > 0 || (eventStatDeltas.injuryDays ?? 0) > 0,
-                  playerGoals,
-                  hasDebtStress: hasStatus(save.player, 'debt_stress') || Boolean(save.player.financialDistress),
-                  hasTabloidHeat: hasStatus(save.player, 'tabloid_heat'),
-                  rivalMatch: isRivalMatch,
-                }).map((dest) => {
+                {postMatchChoices.map((dest) => {
                   const active = selectedDest?.id === dest.id;
                   return (
                     <button

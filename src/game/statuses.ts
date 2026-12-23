@@ -172,6 +172,42 @@ export const STATUS_CATALOG: Record<
     statDelta: -1,
     defaultDays: 1,
   },
+  hot_hand: {
+    id: 'hot_hand',
+    label: 'Hot Hand',
+    kind: 'buff',
+    effectText: '+1 Composure',
+    statKey: 'morale',
+    statDelta: 1,
+    defaultDays: 1,
+  },
+  sharp: {
+    id: 'sharp',
+    label: 'Sharp',
+    kind: 'buff',
+    effectText: '+1 Pace & Finishing',
+    statKey: 'shooting',
+    statDelta: 1,
+    defaultDays: 1,
+  },
+  tilted: {
+    id: 'tilted',
+    label: 'Tilted',
+    kind: 'debuff',
+    effectText: '-1 Composure',
+    statKey: 'morale',
+    statDelta: -1,
+    defaultDays: 1,
+  },
+  hustled: {
+    id: 'hustled',
+    label: 'Hustled',
+    kind: 'debuff',
+    effectText: '-1 Composure',
+    statKey: 'morale',
+    statDelta: -1,
+    defaultDays: 1,
+  },
 };
 
 export function createStatus(id: StatusId, daysOverride?: number): ActiveStatus {
@@ -289,6 +325,8 @@ export function getStatusRollModifier(
       } else {
         val -= 1;
       }
+    } else if (s.id === 'sharp') {
+      if (statKey === 'pace' || statKey === 'shooting') val += 1;
     } else if (s.id === 'financial_distress') {
       val -= 2;
     } else {

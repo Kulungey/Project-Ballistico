@@ -1,9 +1,10 @@
-import type { Club, SaveData } from './types';
+import type { Club, OriginTraitId, SaveData } from './types';
 import { affinityToScore, generateBuddyAndRival, normalizeInjuryState } from './systems';
 import { getDressingRoomMood, getInjurySeverity } from './statuses';
 import { syncDebtTotal } from './economy';
 import { generateDailyNewsFeed, NEWS_FEED_SIZE } from './newsPool';
 import {
+  ORIGIN_TRAITS,
   buildClubTeammates,
   computeInitialSquadRespect,
   createInitialClubStates,
@@ -98,6 +99,16 @@ export function migrateSave(
       ? Math.max(20, Math.min(100, rawPlayer.matchSharpness))
       : Math.max(30, Math.min(90, rawPlayer.stats?.form ?? 52));
 
+  const rawRecord = rawPlayer as unknown as Record<string, unknown>;
+  const rawOriginCandidate =
+    rawPlayer.originTraitId ??
+    (typeof rawRecord.originTrait === 'string' ? rawRecord.originTrait : undefined) ??
+    (typeof rawRecord.origin_trait_id === 'string' ? rawRecord.origin_trait_id : undefined);
+  const resolvedOriginTraitId =
+    rawOriginCandidate && rawOriginCandidate in ORIGIN_TRAITS
+      ? (rawOriginCandidate as OriginTraitId)
+      : undefined;
+
   const player: SaveData['player'] = {
     ...normalizedInjury,
     approval: gafferTrust,
@@ -141,16 +152,16 @@ export function migrateSave(
     derbyPoints: rawPlayer.derbyPoints ?? 0,
     ratingSum: rawPlayer.ratingSum ?? 0,
     ratedApps: rawPlayer.ratedApps ?? 0,
-    originTraitId: rawPlayer.originTraitId,
+    originTraitId: resolvedOriginTraitId,
     squadRespect:
       typeof rawPlayer.squadRespect === 'number'
         ? Math.max(0, Math.min(100, rawPlayer.squadRespect))
-        : computeInitialSquadRespect(rawPlayer.age ?? 18, rawPlayer.originTraitId),
+        : computeInitialSquadRespect(rawPlayer.age ?? 18, resolvedOriginTraitId),
     heavyLegsImmuneUsedWeek: rawPlayer.heavyLegsImmuneUsedWeek ?? 0,
     teammates:
       Array.isArray(rawPlayer.teammates) && rawPlayer.teammates.length > 0
         ? rawPlayer.teammates
-        : buildClubTeammates(buddy.name, rawPlayer.age ?? 18, rawPlayer.originTraitId),
+        : buildClubTeammates(buddy.name, rawPlayer.age ?? 18, resolvedOriginTraitId),
   };
   player.debt = syncDebtTotal(player);
 

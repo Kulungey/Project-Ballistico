@@ -51,7 +51,11 @@ export type StatusId =
   | 'sugar_crash'
   | 'rallied'
   | 'giant_killer'
-  | 'flat_speech';
+  | 'flat_speech'
+  | 'hot_hand'
+  | 'sharp'
+  | 'tilted'
+  | 'hustled';
 
 export interface ActiveStatus {
   id: StatusId;
@@ -566,6 +570,9 @@ export interface SaveData {
   seasonHistory: SeasonRecord[];
   lastEventIds: string[];
   eventCooldowns: Record<string, number>;
+  lastSeenWeek?: Record<string, number>;
+  lastHeadspaceIds?: string[];
+  lastPostMatchOptionIds?: string[];
   newsCooldowns: Record<string, number>;
   followUpQueue: FollowUpEntry[];
   euroCompetition: Competition | null;
@@ -626,6 +633,7 @@ export interface PostMatchDestination {
   quoteTemplate?: string;
   outcomeText: string;
   log: string;
+  shortcutCasino?: boolean;
 }
 
 export type Screen =
