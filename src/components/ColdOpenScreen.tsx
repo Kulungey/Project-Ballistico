@@ -1,40 +1,85 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   SCHOLAR_BASE_WAGE,
   SCHOLAR_BUS_KIT,
   SCHOLAR_DIGS_RENT,
+  getAttributeModifier,
   getClubById,
 } from '../game/engine';
+import { playCritFanfare, playStampThud } from '../game/sound';
 import type { SaveData, StatDeltas } from '../game/types';
+import { AnimatedDieBox } from './DiceRollWidget';
 import { PlaceholderArtBox } from './PlaceholderArtBox';
 
 interface ColdOpenScreenProps {
   save: SaveData;
+  sfxEnabled?: boolean;
   onComplete: (deltas: StatDeltas, note: string) => void;
 }
 
-export function ColdOpenScreen({ save, onComplete }: ColdOpenScreenProps) {
+export function ColdOpenScreen({ save, sfxEnabled = false, onComplete }: ColdOpenScreenProps) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
-  const [trialResult, setTrialResult] = useState<{ label: string; deltas: StatDeltas; note: string } | null>(null);
+  const [rolling, setRolling] = useState(false);
+  const [trialResult, setTrialResult] = useState<{
+    roll: number;
+    total: number;
+    dc: number;
+    stamp: string;
+    headline: string;
+    deltas: StatDeltas;
+    note: string;
+  } | null>(null);
   const club = getClubById(save.player.clubId);
   const buddy = save.player.buddy;
+  const surname = save.player.name.trim().split(/\s+/).pop()?.toUpperCase() || 'TRIALIST';
   const netWage = SCHOLAR_BASE_WAGE - SCHOLAR_DIGS_RENT - SCHOLAR_BUS_KIT;
+
+  const runTrialRoll = useCallback(
+    (mode: 'composure' | 'graft') => {
+      const statVal = mode === 'composure' ? save.player.stats.passing : save.player.stats.stamina;
+      const mod = getAttributeModifier(statVal) + 1;
+      const roll = Math.floor(Math.random() * 20) + 1;
+      const dc = 10;
+      const total = roll + mod;
+      const clean = roll === 20 || total >= dc;
+      const stamp = roll === 20 ? 'NAT 20!' : clean ? 'CLEAN' : 'SCUFFED';
+
+      setRolling(true);
+      setTrialResult({
+        roll,
+        total,
+        dc,
+        stamp,
+        headline: clean
+          ? `${surname} STUNS ${club.code} TRIAL IN DRIZZLE`
+          : `${surname} SCRAPS THROUGH WET ${club.code} TRIAL`,
+        deltas: clean
+          ? mode === 'composure'
+            ? { form: 3, morale: 2, cohesion: 2 }
+            : { stamina: 2, approval: 3, cohesion: 3 }
+          : { stamina: 1, morale: -1, approval: 1 },
+        note: clean
+          ? mode === 'composure'
+            ? 'Two clean touches through the mist. The coach underlines your name twice.'
+            : 'Chased every loose bounce flat out. Earned an immediate nod from the dugout.'
+          : 'Heavy bounce under your studs, but you kept running and earned a scholar sheet.',
+      });
+      window.setTimeout(() => {
+        setRolling(false);
+        if (roll === 20 || total >= dc + 5) playCritFanfare(sfxEnabled);
+        else playStampThud(sfxEnabled);
+      }, 420);
+    },
+    [save.player.stats.passing, save.player.stats.stamina, surname, club.code, sfxEnabled],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === '1' && step === 0 && !trialResult) {
-        setTrialResult({
-          label: 'SHARP FIRST TOUCH',
-          deltas: { form: 3, morale: 2, cohesion: 2 },
-          note: 'Two clean passes through the drizzle set an earnest early tone.',
-        });
+        runTrialRoll('composure');
       } else if (e.key === '2' && step === 0 && !trialResult) {
-        setTrialResult({
-          label: 'HEAD-DOWN WORK RATE',
-          deltas: { stamina: 2, approval: 2, cohesion: 3 },
-          note: 'You chased every lost bounce. The gaffer ticked your name once in biro.',
-        });
-      } else if ((e.key === 'Enter' || e.key === ' ') && (step > 0 || trialResult)) {
+        runTrialRoll('graft');
+      } else if ((e.key === 'Enter' || e.key === ' ') && !rolling && (step > 0 || trialResult)) {
         e.preventDefault();
         if (step === 0 && trialResult) setStep(1);
         else if (step === 1) setStep(2);
@@ -43,7 +88,7 @@ export function ColdOpenScreen({ save, onComplete }: ColdOpenScreenProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, trialResult, onComplete]);
+  }, [step, trialResult, rolling, runTrialRoll, onComplete]);
 
   return (
     <div className="min-h-screen w-full pitch-backdrop px-4 py-6 flex flex-col items-center justify-center">
@@ -58,11 +103,10 @@ export function ColdOpenScreen({ save, onComplete }: ColdOpenScreenProps) {
             <PlaceholderArtBox label="FIG. 01 / DAMP TRIAL PITCH" className="h-36" />
             <div>
               <h1 className="font-display text-3xl font-bold tracking-tight">
-                TRIAL MORNING ON A DAMP PITCH
+                TRIAL ROLL IN THE DRIZZLE
               </h1>
               <p className="text-sm text-[#111111] mt-1 leading-relaxed">
-                White mist sits low behind the cage while the youth coach holds a wet clipboard.
-                One touch decides the mood you carry into the building.
+                White mist sits behind Pitch Three. One real D20 trial check sets your first press headline.
               </p>
             </div>
 
@@ -70,50 +114,52 @@ export function ColdOpenScreen({ save, onComplete }: ColdOpenScreenProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    setTrialResult({
-                      label: 'SHARP FIRST TOUCH',
-                      deltas: { form: 3, morale: 2, cohesion: 2 },
-                      note: 'Two clean passes through the drizzle set an earnest early tone.',
-                    })
-                  }
+                  onClick={() => runTrialRoll('composure')}
                   className="zine-btn p-3.5 text-left"
                 >
-                  <div className="font-mono text-[10px] text-[#9A9890]">[1] COMPOSURE</div>
+                  <div className="font-mono text-[10px] text-[#9A9890]">[1] D20 TECHNIQUE / DC 10</div>
                   <div className="text-sm font-semibold mt-0.5">Kill the high ball cleanly</div>
-                  <div className="font-mono text-[10px] text-[#111111] mt-1">+3 FORM / +2 MORALE</div>
+                  <div className="font-mono text-[10px] text-[#111111] mt-1">
+                    MOD {getAttributeModifier(save.player.stats.passing) + 1 >= 0 ? `+${getAttributeModifier(save.player.stats.passing) + 1}` : getAttributeModifier(save.player.stats.passing) + 1} / +3 FORM
+                  </div>
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setTrialResult({
-                      label: 'HEAD-DOWN WORK RATE',
-                      deltas: { stamina: 2, approval: 2, cohesion: 3 },
-                      note: 'You chased every lost bounce. The gaffer ticked your name once in biro.',
-                    })
-                  }
+                  onClick={() => runTrialRoll('graft')}
                   className="zine-btn p-3.5 text-left"
                 >
-                  <div className="font-mono text-[10px] text-[#9A9890]">[2] GRAFT</div>
+                  <div className="font-mono text-[10px] text-[#9A9890]">[2] D20 FITNESS / DC 10</div>
                   <div className="text-sm font-semibold mt-0.5">Press every second ball flat out</div>
-                  <div className="font-mono text-[10px] text-[#111111] mt-1">+2 TRUST / +3 COHESION</div>
+                  <div className="font-mono text-[10px] text-[#111111] mt-1">
+                    MOD {getAttributeModifier(save.player.stats.stamina) + 1 >= 0 ? `+${getAttributeModifier(save.player.stats.stamina) + 1}` : getAttributeModifier(save.player.stats.stamina) + 1} / +3 TRUST
+                  </div>
                 </button>
               </div>
             ) : (
-              <div className="zine-inset p-4 flex flex-col gap-2 animate-stamp-settle">
-                <div className="inline-block w-fit border border-[#111111] bg-[#111111] text-[#F4F3EE] px-2 py-0.5 font-mono text-[10px] font-bold">
-                  {trialResult.label}
-                </div>
-                <p className="text-sm">{trialResult.note}</p>
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="zine-btn-ink px-5 py-2 font-mono text-xs font-bold"
-                  >
-                    ▸ SIGN SCHOLAR FORM
-                  </button>
-                </div>
+              <div className="zine-inset p-4 flex flex-col gap-2.5 animate-stamp-settle">
+                <AnimatedDieBox
+                  finalRoll={trialResult.roll}
+                  rolling={rolling}
+                  stampLabel={trialResult.stamp}
+                  sfxEnabled={sfxEnabled}
+                />
+                {!rolling && (
+                  <>
+                    <div className="border-t border-[#111111] pt-2 font-mono text-[11px] font-bold">
+                      FIRST WIRE HEADLINE: &ldquo;{trialResult.headline}&rdquo;
+                    </div>
+                    <p className="text-sm">{trialResult.note}</p>
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setStep(1)}
+                        className="zine-btn-ink px-5 py-2 font-mono text-xs font-bold"
+                      >
+                        ▸ SIGN SCHOLAR FORM
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -127,8 +173,7 @@ export function ColdOpenScreen({ save, onComplete }: ColdOpenScreenProps) {
                 SIGNING THE SCHOLAR FORM
               </h1>
               <p className="text-sm mt-1">
-                A plain carbon sheet beside a chipped mug. The secretary stamps the corner once
-                and underlines the weekly deductions in neat red ink.
+                A plain carbon sheet beside a chipped mug. UK U18 card rules apply: £0 purchase floor, -£25 emergency fine buffer only.
               </p>
             </div>
 
@@ -186,7 +231,7 @@ export function ColdOpenScreen({ save, onComplete }: ColdOpenScreenProps) {
                 </div>
                 <div className="text-[#111111]">{buddy.quirk}</div>
                 <div className="text-[10px] text-[#9A9890] pt-1">
-                  AFFINITY 55/100 / AT 70+ GRANTS +1 LINK-UP &amp; 1-TIME SKIP COVER-UP
+                  TRUST 55/100 / AT 70+ RIDE-OR-DIE (+1 LINK-UP, 0% LOANS, SKIP COVER-UP)
                 </div>
               </div>
             )}

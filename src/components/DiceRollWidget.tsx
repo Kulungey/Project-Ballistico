@@ -6,7 +6,26 @@ import {
   getRollProbabilities,
   getTotalModifier,
 } from '../game/engine';
+import { playDiceClick } from '../game/sound';
 import type { DiceBreakdown, EventChoice, PlayerState, RollContext } from '../game/types';
+
+export function checkMinStatLocked(
+  player: PlayerState,
+  choice: EventChoice,
+): { locked: boolean; label?: string; current?: number; required?: number } {
+  if (!choice.minStat) return { locked: false };
+  const current = player.stats[choice.minStat.stat];
+  const required = choice.minStat.value;
+  if (current < required) {
+    return {
+      locked: true,
+      label: choice.minStat.label ?? `${STAT_LABELS[choice.minStat.stat]} ${required}+`,
+      current,
+      required,
+    };
+  }
+  return { locked: false, label: choice.minStat.label, current, required };
+}
 
 interface ChoiceButtonWithOddsProps {
   choice: EventChoice;
@@ -18,8 +37,8 @@ interface ChoiceButtonWithOddsProps {
 }
 
 /**
- * Newsprint receipt-style choice button showing exact % ({crit}% CRIT),
- * thin segmented bar (fail=#F4F3EE, clean=#9A9890, crit=#111111), and key hint.
+ * Newsprint receipt-style choice button showing exact +X modifier, minStat gate lock,
+ * exact % ({crit}% CRIT), thin segmented bar, and key hint.
  */
 export function ChoiceButtonWithOdds({
   choice,
@@ -33,16 +52,20 @@ export function ChoiceButtonWithOdds({
   const mod = getTotalModifier(player, choice.stat, ctx);
   const probs = getRollProbabilities(player, choice, ctx);
   const failTotalPct = probs.critFailPct + probs.failPct;
+  const gate = checkMinStatLocked(player, choice);
+  const isDisabled = Boolean(disabled || gate.locked);
 
   return (
     <button
       type="button"
-      disabled={disabled}
+      disabled={isDisabled}
       onClick={() => onSelect(choice)}
-      className="zine-btn w-full px-3.5 py-2.5 text-left flex flex-col gap-1.5"
+      className={`zine-btn w-full px-3.5 py-2.5 text-left flex flex-col gap-1.5 ${
+        gate.locked ? 'opacity-65 cursor-not-allowed' : ''
+      }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
           {index !== undefined && (
             <span className="shrink-0 font-mono text-[10px] font-bold text-[#9A9890]">
               [{index + 1}]
@@ -59,11 +82,22 @@ export function ChoiceButtonWithOdds({
               {choice.riskTag}
             </span>
           )}
+          {gate.label && (
+            <span
+              className={`shrink-0 border border-[#111111] px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                gate.locked
+                  ? 'bg-[#E6E4DC] text-[#111111]'
+                  : 'bg-[#111111] text-[#F4F3EE]'
+              }`}
+            >
+              {gate.locked ? `LOCKED: ${gate.label.toUpperCase()}` : `STAT OK: ${gate.label.toUpperCase()}`}
+            </span>
+          )}
           <span className="text-sm font-medium leading-snug">{choice.label}</span>
         </div>
 
         <span className="font-mono text-[11px] font-bold tabular-nums shrink-0 text-[#111111]">
-          {STAT_LABELS[choice.stat].toUpperCase()} {formatSigned(mod.totalMod)} / DC {dc}
+          {STAT_LABELS[choice.stat].toUpperCase()} {formatSigned(mod.attributeMod)} (NET {formatSigned(mod.totalMod)}) / DC {dc}
         </span>
       </div>
 
@@ -87,7 +121,9 @@ export function ChoiceButtonWithOdds({
           />
         </div>
         <span className="shrink-0 font-bold text-[#111111]">
-          {probs.totalSuccessPct}% ({probs.critSuccessPct}% CRIT)
+          {gate.locked
+            ? `${gate.current}/${gate.required}`
+            : `${probs.totalSuccessPct}% (${probs.critSuccessPct}% CRIT)`}
         </span>
       </div>
     </button>
@@ -98,9 +134,15 @@ interface AnimatedDieBoxProps {
   finalRoll: number;
   rolling: boolean;
   stampLabel?: string;
+  sfxEnabled?: boolean;
 }
 
-export function AnimatedDieBox({ finalRoll, rolling, stampLabel }: AnimatedDieBoxProps) {
+export function AnimatedDieBox({
+  finalRoll,
+  rolling,
+  stampLabel,
+  sfxEnabled = false,
+}: AnimatedDieBoxProps) {
   const [displayNum, setDisplayNum] = useState(finalRoll);
 
   useEffect(() => {
@@ -108,11 +150,21 @@ export function AnimatedDieBox({ finalRoll, rolling, stampLabel }: AnimatedDieBo
       setDisplayNum(finalRoll);
       return;
     }
+    let tick = 0;
     const id = window.setInterval(() => {
+      tick += 1;
       setDisplayNum(Math.floor(Math.random() * 20) + 1);
+      playDiceClick(sfxEnabled, tick % 4);
     }, 55);
     return () => window.clearInterval(id);
-  }, [rolling, finalRoll]);
+  }, [rolling, finalRoll, sfxEnabled]);
+
+  const resolvedStamp =
+    stampLabel === 'PASS'
+      ? 'CLEAN'
+      : stampLabel === 'FLOP'
+        ? 'SCUFFED'
+        : stampLabel;
 
   return (
     <div className="flex items-center gap-3">
@@ -128,9 +180,9 @@ export function AnimatedDieBox({ finalRoll, rolling, stampLabel }: AnimatedDieBo
         </span>
       </div>
 
-      {!rolling && stampLabel && (
+      {!rolling && resolvedStamp && (
         <span className="animate-zine-stamp border border-[#111111] bg-[#111111] text-[#F4F3EE] px-2.5 py-1 font-display text-lg font-bold tracking-wider">
-          {stampLabel}
+          {resolvedStamp}
         </span>
       )}
       {rolling && (
@@ -141,7 +193,7 @@ export function AnimatedDieBox({ finalRoll, rolling, stampLabel }: AnimatedDieBo
 }
 
 /**
- * Monospace receipt breakdown line naming active Trait / Mood / Item bonuses.
+ * Monospace receipt breakdown line naming active Stat / Status / Trait / Mood / Item bonuses.
  */
 export function formatDiceReceipt(dice: DiceBreakdown): string {
   const parts: string[] = [
@@ -160,5 +212,5 @@ export function formatDiceFormula(dice: DiceBreakdown): string {
 
 export function useAnimatedRollDelay(): number {
   if (typeof window === 'undefined') return 0;
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 480;
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 520;
 }

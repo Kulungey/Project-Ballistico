@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
 import type { Fixture, PlayerState, SelectionStatus } from '../game/types';
-import { generateTeamSheet, getClubById } from '../game/engine';
+import {
+  PERSONALITY_LABELS,
+  RESPECT_TIER_BADGES,
+  generateTeamSheet,
+  getClubById,
+  getSquadRespectTier,
+} from '../game/engine';
 
 interface TeamSheetDrawerProps {
   open: boolean;
@@ -81,6 +87,20 @@ export function TeamSheetDrawer({
                     </span>
                   )}
                 </div>
+                {p.personality && p.approval !== undefined && (
+                  <div className="flex items-center justify-between gap-2 font-mono text-[9px]">
+                    <span className="font-bold">{PERSONALITY_LABELS[p.personality]}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-14 h-1.5 border border-current inline-block relative overflow-hidden">
+                        <span
+                          className="h-full bg-current block"
+                          style={{ width: `${Math.max(4, Math.min(100, p.approval))}%` }}
+                        />
+                      </span>
+                      <span className="tabular-nums">{p.approval}</span>
+                    </span>
+                  </div>
+                )}
                 {p.scoutNote && (
                   <div className={`font-mono text-[9px] ${isPlayer ? 'text-[#E6E4DC]' : 'text-[#9A9890]'}`}>
                     {p.scoutNote}
@@ -151,6 +171,20 @@ export function TeamSheetDrawer({
             </button>
           </div>
         </header>
+
+        <div className="px-5 py-2 border-b border-[#111111] bg-[#E6E4DC] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+          <span>
+            GAFFER TRUST: <strong>{player.gafferTrust ?? player.approval}</strong> / RESPECT: <strong>{player.squadRespect ?? 42} {RESPECT_TIER_BADGES[getSquadRespectTier(player.squadRespect ?? 42)]}</strong> / SHARPNESS: <strong>{player.matchSharpness ?? 54}%</strong>
+          </span>
+          <span>
+            ROOM: <strong>{player.dressingRoomMood ?? 'TENSE'}</strong>
+            {(player.injuryDays ?? 0) > 0 && (
+              <span className="ml-2 bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 font-bold">
+                {player.injurySeverity ?? 'KNOCK'} — {player.injuryDays}D
+              </span>
+            )}
+          </span>
+        </div>
 
         <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 bg-[#F4F3EE]">
           {renderColumn(homeClub.name, homeClub.code, sheet.homeXI, sheet.homeBench)}

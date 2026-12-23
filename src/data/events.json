@@ -53,7 +53,23 @@
               },
               "log": "Masterminded the pre-match tactical plan."
             }
-          }
+          },
+          "minStat": {
+            "stat": "shooting",
+            "value": 56,
+            "label": "Finishing 56+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "heavy_legs",
+            "days": 1
+          },
+          "followUpEventId": "followup_press_ambush",
+          "followUpDelayDays": 2,
+          "followUpReason": "Word got back to the clubhouse"
         },
         {
           "id": "suggest_short_combo",
@@ -195,7 +211,23 @@
               },
               "log": "Turned a squad spat into a karaoke pact."
             }
-          }
+          },
+          "minStat": {
+            "stat": "morale",
+            "value": 56,
+            "label": "Composure 56+"
+          },
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "tabloid_heat",
+            "days": 1
+          },
+          "followUpEventId": "followup_locker_intervention",
+          "followUpDelayDays": 3,
+          "followUpReason": "Word got back to the clubhouse"
         },
         {
           "id": "stay_locked_in",
@@ -291,7 +323,23 @@
               },
               "log": "Pulled off the iconic tape-and-grit look."
             }
-          }
+          },
+          "minStat": {
+            "stat": "passing",
+            "value": 56,
+            "label": "Technique 56+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "heavy_legs",
+            "days": 1
+          },
+          "followUpEventId": "followup_press_ambush",
+          "followUpDelayDays": 2,
+          "followUpReason": "Word got back to the clubhouse"
         },
         {
           "id": "blame_pitch_sun",
@@ -386,6 +434,19 @@
               },
               "log": "Buried a brace sparked by a stunning 1v1 curl."
             }
+          },
+          "minStat": {
+            "stat": "shooting",
+            "value": 60,
+            "label": "Finishing 60+"
+          },
+          "statusOnSuccess": {
+            "id": "hot_streak",
+            "days": 2
+          },
+          "statusOnFail": {
+            "id": "tabloid_heat",
+            "days": 1
           }
         },
         {
@@ -432,6 +493,15 @@
               },
               "log": "Highlight-reel round-the-keeper goal."
             }
+          },
+          "minStat": {
+            "stat": "passing",
+            "value": 58,
+            "label": "Technique 58+"
+          },
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 2
           }
         },
         {
@@ -530,6 +600,15 @@
               },
               "log": "Scored a coast-to-coast counter-attack stunner."
             }
+          },
+          "minStat": {
+            "stat": "pace",
+            "value": 62,
+            "label": "Pace 62+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 2
           }
         },
         {
@@ -631,6 +710,19 @@
               },
               "log": "Heroic recovery tackle triggered an assist."
             }
+          },
+          "minStat": {
+            "stat": "stamina",
+            "value": 58,
+            "label": "Fitness 58+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "heavy_legs",
+            "days": 1
           }
         },
         {
@@ -729,6 +821,15 @@
               },
               "log": "Scored an iconic postage-stamp free kick."
             }
+          },
+          "minStat": {
+            "stat": "passing",
+            "value": 60,
+            "label": "Technique 60+"
+          },
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 2
           }
         },
         {
@@ -826,7 +927,23 @@
               },
               "log": "Turned VAR chaos into an instant assist."
             }
-          }
+          },
+          "minStat": {
+            "stat": "pace",
+            "value": 56,
+            "label": "Pace 56+"
+          },
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "tabloid_heat",
+            "days": 1
+          },
+          "followUpEventId": "followup_locker_intervention",
+          "followUpDelayDays": 3,
+          "followUpReason": "Word got back to the clubhouse"
         },
         {
           "id": "appeal_dramatically",
@@ -921,7 +1038,23 @@
               },
               "log": "Delivered a legendary post-match soundbite."
             }
-          }
+          },
+          "minStat": {
+            "stat": "stamina",
+            "value": 56,
+            "label": "Fitness 56+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "heavy_legs",
+            "days": 1
+          },
+          "followUpEventId": "followup_press_ambush",
+          "followUpDelayDays": 2,
+          "followUpReason": "Word got back to the clubhouse"
         },
         {
           "id": "classic_cliche",
@@ -1017,6 +1150,19 @@
               },
               "log": "Turned a 5/10 headline into a hot streak."
             }
+          },
+          "minStat": {
+            "stat": "form",
+            "value": 56,
+            "label": "Form 56+"
+          },
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "tabloid_heat",
+            "days": 1
           }
         },
         {
@@ -1407,7 +1553,19 @@
               },
               "log": "Became an instant karaoke legend with the captain."
             }
-          }
+          },
+          "minStat": {
+            "stat": "stamina",
+            "value": 60,
+            "label": "Fitness 60+"
+          },
+          "statusOnFail": {
+            "id": "sleep_deprived",
+            "days": 2
+          },
+          "followUpEventId": "followup_locker_intervention",
+          "followUpDelayDays": 2,
+          "followUpReason": "Late-night karaoke footage surfaced in the group chat"
         },
         {
           "id": "chat_veterans",
@@ -2168,6 +2326,15 @@
               },
               "log": "Sweep-won the corridor ambush challenge."
             }
+          },
+          "minStat": {
+            "stat": "pace",
+            "value": 60,
+            "label": "Pace 60+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 2
           }
         },
         {
@@ -2263,6 +2430,15 @@
               },
               "log": "Mastered the dawn-delivery balance test."
             }
+          },
+          "minStat": {
+            "stat": "pace",
+            "value": 58,
+            "label": "Pace 58+"
+          },
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 2
           }
         },
         {
@@ -2360,6 +2536,15 @@
               },
               "log": "Achieved peak groove inside the physio room."
             }
+          },
+          "minStat": {
+            "stat": "passing",
+            "value": 56,
+            "label": "Technique 56+"
+          },
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 2
           }
         },
         {
@@ -2551,6 +2736,15 @@
               },
               "log": "Unlocked wordless indie-cool wing chemistry."
             }
+          },
+          "minStat": {
+            "stat": "form",
+            "value": 54,
+            "label": "Form 54+"
+          },
+          "statusOnSuccess": {
+            "id": "lucky_boots",
+            "days": 2
           }
         },
         {
@@ -2958,6 +3152,15 @@
               },
               "log": "Unlocked razor-sharp rhythm on the team bus."
             }
+          },
+          "minStat": {
+            "stat": "form",
+            "value": 56,
+            "label": "Form 56+"
+          },
+          "statusOnSuccess": {
+            "id": "well_rested",
+            "days": 1
           }
         },
         {
@@ -3108,6 +3311,15 @@
               },
               "log": "Won veteran respect via crisp tambourine work."
             }
+          },
+          "minStat": {
+            "stat": "morale",
+            "value": 55,
+            "label": "Composure 55+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 2
           }
         },
         {
@@ -3254,6 +3466,15 @@
               },
               "log": "Found a hidden gem tactical book between records."
             }
+          },
+          "minStat": {
+            "stat": "morale",
+            "value": 55,
+            "label": "Composure 55+"
+          },
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 1
           }
         },
         {
@@ -6627,6 +6848,19 @@
               },
               "log": "Defeated the laundry-bin ambush cleanly."
             }
+          },
+          "minStat": {
+            "stat": "stamina",
+            "value": 56,
+            "label": "Fitness 56+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 2
+          },
+          "statusOnFail": {
+            "id": "heavy_legs",
+            "days": 1
           }
         },
         {
@@ -6721,6 +6955,15 @@
               },
               "log": "Harmonized perfectly with the stoic captain."
             }
+          },
+          "minStat": {
+            "stat": "morale",
+            "value": 58,
+            "label": "Composure 58+"
+          },
+          "statusOnSuccess": {
+            "id": "media_darling",
+            "days": 1
           }
         },
         {
@@ -7334,6 +7577,761 @@
                 "approval": 3
               },
               "log": "Gained deadpan composure from the trialist."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "away_hotel_fireworks",
+      "category": "off_pitch",
+      "subtype": "home",
+      "awayOnly": true,
+      "counteredByItemId": "noise_headphones",
+      "title": "2 AM Hotel Fireworks",
+      "prompt": "At 02:11 sharp, someone in tracksuits lights a crate of Roman candles beneath the away hotel window. The curtains strobe white. The kettle rattles.",
+      "choices": [
+        {
+          "label": "Tough it out & stare at the ceiling",
+          "stat": "stamina",
+          "dc": 12,
+          "minStat": {
+            "stat": "stamina",
+            "value": 58,
+            "label": "Fitness 58+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "sleep_deprived",
+            "days": 2
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "You sleep through the finale like a radiator. Morning warm-up feels electric.",
+              "deltas": {
+                "stamina": 1,
+                "morale": 2,
+                "form": 1
+              }
+            },
+            "success": {
+              "text": "Two hours of decent rest beat zero. You blink awake angry enough to run.",
+              "deltas": {
+                "stamina": 0,
+                "morale": 1
+              }
+            },
+            "failure": {
+              "text": "Eyes like gravel at breakfast. The gaffer asks if you were reading poetry all night.",
+              "deltas": {
+                "stamina": -2,
+                "morale": -1,
+                "form": -1
+              }
+            },
+            "critical_failure": {
+              "text": "You march down in socks to lecture them and step in a wet puddle. Zero sleep.",
+              "deltas": {
+                "stamina": -3,
+                "morale": -2,
+                "approval": -2
+              }
+            }
+          }
+        },
+        {
+          "label": "Plug in earphones & play 1982 jazz fusion",
+          "stat": "morale",
+          "dc": 10,
+          "statusOnSuccess": {
+            "id": "well_rested",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "sleep_deprived",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Mint Jams drowns every rocket. You wake up humming the bass solo.",
+              "deltas": {
+                "morale": 2,
+                "form": 1
+              }
+            },
+            "success": {
+              "text": "Muffled thumps turn into a mild snare track. You manage five solid hours.",
+              "deltas": {
+                "morale": 1
+              }
+            },
+            "failure": {
+              "text": "One earbud dies at 02:40. You lie awake doing long division.",
+              "deltas": {
+                "stamina": -1,
+                "morale": -1
+              }
+            },
+            "critical_failure": {
+              "text": "Your phone hits 2% and blasts the alarm right as the rockets stop.",
+              "deltas": {
+                "stamina": -2,
+                "morale": -2
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "away_hotel_buffet",
+      "category": "off_pitch",
+      "subtype": "home",
+      "awayOnly": true,
+      "title": "Suspicious Prawn Buffet",
+      "prompt": "The hotel lobby buffet features beige lasagna, tepid rice, and a metal tray of prawns shimmering under a flickering heat lamp.",
+      "choices": [
+        {
+          "label": "Stick to plain toast & weak tea",
+          "stat": "morale",
+          "dc": 9,
+          "statusOnSuccess": {
+            "id": "well_rested",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Textbook pre-match fuel. Your stomach signs a peace treaty.",
+              "deltas": {
+                "stamina": 1,
+                "form": 1
+              }
+            },
+            "success": {
+              "text": "Dry, boring, completely reliable.",
+              "deltas": {
+                "stamina": 1
+              }
+            },
+            "failure": {
+              "text": "The toaster pops cold bread. You eat it silently.",
+              "deltas": {
+                "morale": -1
+              }
+            },
+            "critical_failure": {
+              "text": "You accidentally grab salty butter and glare at the urn.",
+              "deltas": {
+                "morale": -1,
+                "stamina": -1
+              }
+            }
+          }
+        },
+        {
+          "label": "Risk the buffet prawns",
+          "stat": "stamina",
+          "dc": 13,
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "heavy_legs",
+            "days": 2
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Iron stomach. Everyone else stares in quiet respect.",
+              "deltas": {
+                "stamina": 2,
+                "morale": 2
+              }
+            },
+            "success": {
+              "text": "Surprisingly fine. Extra protein acquired.",
+              "deltas": {
+                "stamina": 1
+              }
+            },
+            "failure": {
+              "text": "By 10am your boots feel filled with wet cement.",
+              "deltas": {
+                "stamina": -2,
+                "form": -1
+              }
+            },
+            "critical_failure": {
+              "text": "You spend the pre-match talk studying the ceiling tiles near the sickbay.",
+              "deltas": {
+                "stamina": -3,
+                "morale": -2,
+                "approval": -2
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "away_bus_breakdown",
+      "category": "off_pitch",
+      "subtype": "pre_match",
+      "awayOnly": true,
+      "title": "M6 Coach Breakdown",
+      "prompt": "The team coach coughs gray smoke outside a service station smelling of wet gravel and fried onions. Kickoff is in 75 minutes.",
+      "choices": [
+        {
+          "label": "Lead a brisk stretch beside the bollards",
+          "stat": "stamina",
+          "dc": 11,
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Passing lorry drivers beep twice. The squad arrives wired and loose.",
+              "deltas": {
+                "morale": 2,
+                "approval": 3,
+                "stamina": 1
+              }
+            },
+            "success": {
+              "text": "Legs stay warm while the backup minibus arrives.",
+              "deltas": {
+                "approval": 2,
+                "stamina": 1
+              }
+            },
+            "failure": {
+              "text": "Drizzle starts halfway through lunges. Everyone glares at you.",
+              "deltas": {
+                "morale": -1,
+                "stamina": -1
+              }
+            },
+            "critical_failure": {
+              "text": "You slip on diesel oil and tear your spare tracksuit seam.",
+              "deltas": {
+                "morale": -2,
+                "approval": -2,
+                "cash": -15
+              }
+            }
+          }
+        },
+        {
+          "label": "Buy emergency coffee for the captain",
+          "stat": "morale",
+          "dc": 10,
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Burnt vending espresso earns total trust in the aisle.",
+              "deltas": {
+                "cash": -10,
+                "approval": 3,
+                "morale": 2
+              }
+            },
+            "success": {
+              "text": "Warm paper cup, steady nod from the skipper.",
+              "deltas": {
+                "cash": -10,
+                "morale": 1
+              }
+            },
+            "failure": {
+              "text": "Machine swallows a pound and gives hot milk.",
+              "deltas": {
+                "cash": -10,
+                "morale": -1
+              }
+            },
+            "critical_failure": {
+              "text": "You spill half on your away collar before the cameras see you.",
+              "deltas": {
+                "cash": -10,
+                "morale": -2,
+                "approval": -1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "away_tunnel_glare",
+      "category": "off_pitch",
+      "subtype": "pre_match",
+      "awayOnly": true,
+      "title": "Away Tunnel Stare-Off",
+      "prompt": "The host center-back stands two inches from your shoulder in the narrow concrete tunnel, whistling the same three-note tune.",
+      "choices": [
+        {
+          "label": "Hold a completely deadpan stare",
+          "stat": "morale",
+          "dc": 11,
+          "minStat": {
+            "stat": "morale",
+            "value": 55,
+            "label": "Composure 55+"
+          },
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 2
+          },
+          "statusOnFail": {
+            "id": "tabloid_heat",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "He blinks first, drops his eyes, and mutters an apology to the linesman.",
+              "deltas": {
+                "morale": 2,
+                "form": 1,
+                "rivalHeat": 6
+              }
+            },
+            "success": {
+              "text": "You out-wait him until the referee blows to walk out.",
+              "deltas": {
+                "morale": 1,
+                "rivalHeat": 4
+              }
+            },
+            "failure": {
+              "text": "He notices your eyebrow twitch and smiles wider.",
+              "deltas": {
+                "morale": -1,
+                "rivalHeat": 5
+              }
+            },
+            "critical_failure": {
+              "text": "You bump his elbow past the camera lens. The steward writes your number down.",
+              "deltas": {
+                "morale": -2,
+                "approval": -3,
+                "rivalHeat": 8
+              }
+            }
+          }
+        },
+        {
+          "label": "Ask politely where he bought his boots",
+          "stat": "passing",
+          "dc": 10,
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Completely derails his headgame. He starts explaining arch support.",
+              "deltas": {
+                "morale": 2,
+                "form": 1
+              }
+            },
+            "success": {
+              "text": "He forgets to whistle and steps back a foot.",
+              "deltas": {
+                "morale": 1
+              }
+            },
+            "failure": {
+              "text": "He ignores you entirely and stares harder.",
+              "deltas": {
+                "morale": -1
+              }
+            },
+            "critical_failure": {
+              "text": "He calls your studs charity-shop specials. Everyone laughs.",
+              "deltas": {
+                "morale": -2
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "away_roommate_snoring",
+      "category": "off_pitch",
+      "subtype": "home",
+      "awayOnly": true,
+      "counteredByItemId": "noise_headphones",
+      "title": "Room 304 Snoring Engine",
+      "prompt": "Your roommate falls asleep instantly and emits a rhythmic diesel idle loud enough to vibrate the bedside Gideon Bible.",
+      "choices": [
+        {
+          "label": "Press a pillow flat over both ears",
+          "stat": "stamina",
+          "dc": 11,
+          "statusOnSuccess": {
+            "id": "well_rested",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "sleep_deprived",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Absolute calm. You wake before the alarm feeling crisp.",
+              "deltas": {
+                "stamina": 1,
+                "morale": 1
+              }
+            },
+            "success": {
+              "text": "Roughly four workable hours before breakfast.",
+              "deltas": {
+                "stamina": 0
+              }
+            },
+            "failure": {
+              "text": "Neck kinked, eyelids heavy during tactical walk-through.",
+              "deltas": {
+                "stamina": -2,
+                "morale": -1
+              }
+            },
+            "critical_failure": {
+              "text": "He rolls over at 4am and switches to a higher gear.",
+              "deltas": {
+                "stamina": -2,
+                "form": -1
+              }
+            }
+          }
+        },
+        {
+          "label": "Relocate to the corridor armchair",
+          "stat": "morale",
+          "dc": 10,
+          "statusOnSuccess": {
+            "id": "well_rested",
+            "days": 1
+          },
+          "statusOnFail": {
+            "id": "heavy_legs",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Surprising lumbar support. The night porter gives you a blanket.",
+              "deltas": {
+                "morale": 2
+              }
+            },
+            "success": {
+              "text": "Chilly, quiet, acceptable.",
+              "deltas": {
+                "morale": 1
+              }
+            },
+            "failure": {
+              "text": "Your calves stiffen by checkout time.",
+              "deltas": {
+                "stamina": -1,
+                "morale": -1
+              }
+            },
+            "critical_failure": {
+              "text": "The assistant coach walks past at 6am and questions your judgment.",
+              "deltas": {
+                "approval": -2,
+                "stamina": -1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "followup_press_ambush",
+      "category": "off_pitch",
+      "subtype": "press",
+      "followUpOnly": true,
+      "title": "FOLLOW-UP: Car Park Press Ambush",
+      "prompt": "The regional reporter from your earlier quote is waiting by the bike rack with a crumpled notepad and a lukewarm flat white.",
+      "choices": [
+        {
+          "label": "Deliver a deadpan clarification",
+          "stat": "morale",
+          "dc": 11,
+          "minStat": {
+            "stat": "morale",
+            "value": 56,
+            "label": "Composure 56+"
+          },
+          "pressToneShift": "HUMILITY",
+          "quoteTemplate": "I said what I said. Now I am going home to eat beans on toast.",
+          "statusOnSuccess": {
+            "id": "media_darling",
+            "days": 2
+          },
+          "statusOnFail": {
+            "id": "tabloid_heat",
+            "days": 2
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "The headline plays warmly across the region. Gaffer nods once.",
+              "deltas": {
+                "approval": 4,
+                "morale": 2
+              }
+            },
+            "success": {
+              "text": "Story cools off cleanly before Friday training.",
+              "deltas": {
+                "approval": 2,
+                "morale": 1
+              }
+            },
+            "failure": {
+              "text": "Your sigh gets printed in bold italics.",
+              "deltas": {
+                "approval": -2,
+                "morale": -1
+              }
+            },
+            "critical_failure": {
+              "text": "A mic catches you muttering under your breath. Back-page sidebar.",
+              "deltas": {
+                "approval": -5,
+                "morale": -2
+              }
+            }
+          }
+        },
+        {
+          "label": "Double down and walk past",
+          "stat": "form",
+          "dc": 13,
+          "pressToneShift": "VILLAIN",
+          "quoteTemplate": "Ask the table if my quote bothered anybody.",
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 2
+          },
+          "statusOnFail": {
+            "id": "tabloid_heat",
+            "days": 3
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Pure ice. Away fans instantly hate you and teammates smirk.",
+              "deltas": {
+                "morale": 2,
+                "form": 2,
+                "rivalHeat": 8
+              }
+            },
+            "success": {
+              "text": "Clips rack up views without upsetting the gaffer.",
+              "deltas": {
+                "morale": 1,
+                "rivalHeat": 4
+              }
+            },
+            "failure": {
+              "text": "The club press officer schedules a twenty-minute lecture.",
+              "deltas": {
+                "approval": -4,
+                "morale": -1
+              }
+            },
+            "critical_failure": {
+              "text": "Club fine docked from next wage packet.",
+              "deltas": {
+                "cash": -25,
+                "approval": -5,
+                "morale": -2
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "followup_loan_rumour",
+      "category": "off_pitch",
+      "subtype": "press",
+      "followUpOnly": true,
+      "title": "FOLLOW-UP: Dressing-Room Cash Whisper",
+      "prompt": "Word of an unpaid balance reaches the boot room. Someone leaves a laminated £1 coin joke taped above your peg.",
+      "choices": [
+        {
+          "label": "Laugh it off and buy tea bags",
+          "stat": "morale",
+          "dc": 10,
+          "statusOnSuccess": {
+            "id": "fired_up",
+            "days": 1
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Everyone respects the straight face. Whisper dies immediately.",
+              "deltas": {
+                "cash": -5,
+                "morale": 2,
+                "approval": 2
+              }
+            },
+            "success": {
+              "text": "Tea kitty restored, tension defused.",
+              "deltas": {
+                "cash": -5,
+                "morale": 1
+              }
+            },
+            "failure": {
+              "text": "Jokes drag through half the rondo.",
+              "deltas": {
+                "morale": -2
+              }
+            },
+            "critical_failure": {
+              "text": "Even the physio asks if you accept installments.",
+              "deltas": {
+                "morale": -3,
+                "approval": -2
+              }
+            }
+          }
+        },
+        {
+          "label": "Keep your head down & clear the debt",
+          "stat": "stamina",
+          "dc": 11,
+          "statusOnFail": {
+            "id": "locker_room_pariah",
+            "days": 2
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "Extra sprints silence the bench before lunch.",
+              "deltas": {
+                "stamina": 1,
+                "approval": 3
+              }
+            },
+            "success": {
+              "text": "Quietly forgotten by afternoon.",
+              "deltas": {
+                "approval": 1
+              }
+            },
+            "failure": {
+              "text": "Cold shoulder on the away coach.",
+              "deltas": {
+                "morale": -2
+              }
+            },
+            "critical_failure": {
+              "text": "Rumour hits the academy secretary desk.",
+              "deltas": {
+                "approval": -4,
+                "morale": -2
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "followup_locker_intervention",
+      "category": "off_pitch",
+      "subtype": "home",
+      "followUpOnly": true,
+      "title": "FOLLOW-UP: Captain Quiet Word",
+      "prompt": "The senior pro pulls you beside the kit dryer after everyone clears out. No shouting — just two folded arms and a slow blink.",
+      "choices": [
+        {
+          "label": "Own it and promise a clean shift",
+          "stat": "morale",
+          "dc": 10,
+          "statusOnSuccess": {
+            "id": "in_the_zone",
+            "days": 2
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "He taps your shoulder twice. Locker room back on your side.",
+              "deltas": {
+                "approval": 4,
+                "morale": 2
+              }
+            },
+            "success": {
+              "text": "Short nod. Case closed.",
+              "deltas": {
+                "approval": 2,
+                "morale": 1
+              }
+            },
+            "failure": {
+              "text": "He doubts it but lets you leave.",
+              "deltas": {
+                "approval": -1
+              }
+            },
+            "critical_failure": {
+              "text": "You accidentally sound sarcastic. Extra cones tomorrow.",
+              "deltas": {
+                "approval": -3,
+                "stamina": -1
+              }
+            }
+          }
+        },
+        {
+          "label": "Shrug and blame the schedule",
+          "stat": "passing",
+          "dc": 13,
+          "statusOnFail": {
+            "id": "locker_room_pariah",
+            "days": 2
+          },
+          "outcomes": {
+            "critical_success": {
+              "text": "To your shock, he actually agrees the fixture list is brutal.",
+              "deltas": {
+                "morale": 2,
+                "approval": 1
+              }
+            },
+            "success": {
+              "text": "Stalemate. Nobody loses face.",
+              "deltas": {
+                "morale": 0
+              }
+            },
+            "failure": {
+              "text": "The room cools by ten degrees.",
+              "deltas": {
+                "approval": -3,
+                "morale": -2
+              }
+            },
+            "critical_failure": {
+              "text": "He drops your peg next to the damp laundry skip.",
+              "deltas": {
+                "approval": -5,
+                "morale": -3
+              }
             }
           }
         }

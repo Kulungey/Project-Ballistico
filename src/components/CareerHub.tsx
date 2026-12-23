@@ -11,9 +11,14 @@ import {
   formatCompactName,
   formatSigned,
   getBuddyAffinityScore,
+  getBuddyTier,
+  getBuddyTierLabel,
   getClubById,
+  getInjurySeverity,
   getItemById,
   getPlayerOverall,
+  getRivalTier,
+  getRivalTierLabel,
   getSelectionInfo,
   getSquadTier,
   getTotalModifier,
@@ -179,11 +184,15 @@ export function CareerHub({
   const alreadyFatigued = (player.moodTags ?? []).some((t) => t.id === 'fatigued');
   const normalizedPlayer = normalizeInjuryState(player).player;
   const isInjured = normalizedPlayer.injuryDays > 0;
-  const injuryLabel = `INJURED — ${normalizedPlayer.injuryDays} ${
-    normalizedPlayer.injuryDays === 1 ? 'DAY' : 'DAYS'
-  } LEFT`;
+  const injSeverity = getInjurySeverity(normalizedPlayer.injuryDays);
+  const injuryLabel = `${injSeverity === 'NONE' ? 'INJURED' : injSeverity} — ${normalizedPlayer.injuryDays}D LEFT`;
   const compactName = formatCompactName(player.name);
-  const buddyAffinityScore = getBuddyAffinityScore(player.buddy);
+  const buddyAffinityScore = player.buddyTrust ?? getBuddyAffinityScore(player.buddy);
+  const buddyTierLabel = getBuddyTierLabel(getBuddyTier(buddyAffinityScore));
+  const rivalHeatScore = player.rivalHeat ?? 35;
+  const rivalTierLabel = getRivalTierLabel(getRivalTier(rivalHeatScore));
+  const activeStatuses = player.activeStatuses ?? [];
+  const totalDebt = player.debt ?? 0;
   const coverUpReady = buddyAffinityScore >= 70 && !player.buddyCoverUpUsed;
 
   const doodleSpeedClass =
@@ -400,36 +409,53 @@ export function CareerHub({
                 </div>
 
                 <div className="grid grid-cols-3 gap-1 font-mono text-[10px] tabular-nums text-center">
-                  <div className={`border border-[#111111] py-0.5 ${player.cash < 0 ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE]'}`}>
-                    <div className="text-[8px] opacity-75">CASH</div>
-                    <strong>{cashDisplay}</strong>
+                  <div className={`border border-[#111111] py-0.5 ${player.cash < 0 || player.financialDistress ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE]'}`}>
+                    <div className="text-[8px] opacity-75">
+                      {player.financialDistress ? '[DISTRESS]' : totalDebt > 0 ? '[DEBT]' : 'CASH'}
+                    </div>
+                    <strong>{cashDisplay}{totalDebt > 0 ? ` / -£${totalDebt}` : ''}</strong>
                   </div>
                   <div className={`border border-[#111111] py-0.5 ${player.pantry === 0 ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE]'}`}>
                     <div className="text-[8px] opacity-75">PANTRY</div>
                     <strong>{player.pantry}/3</strong>
                   </div>
                   <div className="border border-[#111111] bg-[#F4F3EE] py-0.5">
-                    <div className="text-[8px] opacity-75">BOOTS</div>
-                    <strong>{player.bootCondition}</strong>
+                    <div className="text-[8px] opacity-75">FIT / SHP</div>
+                    <strong>{player.stats.stamina}/{player.matchSharpness ?? 54}</strong>
                   </div>
                 </div>
 
-                <div className="border border-[#111111] bg-[#E6E4DC] px-2.5 py-1.5 flex flex-col gap-0.5">
-                  <div className="flex items-center justify-between font-mono text-[10px] font-bold">
-                    <span>TIER: {squadTier}</span>
+                <div className="border border-[#111111] bg-[#E6E4DC] px-2.5 py-1 flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between font-mono text-[9.5px] font-bold">
+                    <span>{squadTier} / {player.dressingRoomMood ?? 'TENSE'}</span>
                     <span>{selection.label.toUpperCase()}</span>
                   </div>
-                  <p className="text-[10px] leading-snug text-[#111111]">{tierFlavor}</p>
+                  <div className="font-mono text-[9px] text-[#111111] truncate">
+                    BUDDY: {buddyTierLabel} / RIVAL: {rivalTierLabel} / TONE: {player.pressTone ?? 'HUMILITY'}
+                  </div>
                 </div>
 
-                <div className="border border-[#111111] bg-[#F4F3EE] px-2 py-1 font-mono text-[10px] flex flex-wrap gap-x-2 gap-y-0.5">
+                <div className="border border-[#111111] bg-[#F4F3EE] px-2 py-1 font-mono text-[9.5px] flex flex-wrap gap-x-1.5 gap-y-0.5">
                   <span className="font-bold">G {player.goals} / A {player.assists}</span>
                   <span>FORM {player.stats.form}</span>
-                  {equippedItem && <span>GEAR: {equippedItem.name.toUpperCase()}</span>}
+                  {equippedItem && <span>[{equippedItem.name.split(' ')[0].toUpperCase()}]</span>}
                   {isInjured && (
                     <span className="bg-[#111111] text-[#F4F3EE] px-1">{injuryLabel}</span>
                   )}
                   {alreadyFatigued && <span className="bg-[#111111] text-[#F4F3EE] px-1">FATIGUED -2</span>}
+                  {activeStatuses.slice(0, 3).map((st) => (
+                    <span
+                      key={st.id}
+                      className={`px-1 border border-[#111111] text-[8.5px] font-bold ${
+                        st.kind === 'buff' ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#E6E4DC] text-[#111111]'
+                      }`}
+                    >
+                      {st.kind === 'buff' ? '[BUFF] ' : ''}{st.label.toUpperCase()} {st.daysLeft}D
+                    </span>
+                  ))}
+                  {activeStatuses.length > 3 && (
+                    <span className="text-[8.5px] text-[#9A9890]">+{activeStatuses.length - 3}</span>
+                  )}
                   {(player.moodTags ?? []).some((t) => t.id === 'hungry') && (
                     <span className="bg-[#111111] text-[#F4F3EE] px-1">HUNGRY</span>
                   )}
@@ -811,6 +837,12 @@ export function CareerHub({
                         <span>+£{payslip.goalBonus}</span>
                       </div>
                     )}
+                    {(payslip.interestCharged ?? 0) > 0 && (
+                      <div className="flex justify-between">
+                        <span>LOAN INTEREST</span>
+                        <span>-£{payslip.interestCharged}</span>
+                      </div>
+                    )}
                     <div className="border-t border-[#111111] pt-1 flex justify-between font-bold">
                       <span>NET / BALANCE</span>
                       <span>
@@ -820,6 +852,30 @@ export function CareerHub({
                   </>
                 ) : (
                   <span>First weekly slip prints Monday morning.</span>
+                )}
+              </div>
+
+              {/* Compact U18 Debt & Loans summary */}
+              <div className="border border-[#111111] bg-[#F4F3EE] p-3 font-mono text-[10px] flex flex-col gap-1">
+                <div className="flex items-center justify-between font-bold border-b border-[#111111] pb-1">
+                  <span>U18 ACCOUNT / DEBT £{totalDebt}</span>
+                  <button
+                    type="button"
+                    onClick={onOpenCityMap}
+                    className="underline underline-offset-2"
+                  >
+                    OPEN BANK
+                  </button>
+                </div>
+                {(player.loans ?? []).length === 0 ? (
+                  <span className="text-[#9A9890]">£0 card floor / -£25 emergency buffer. No active loans.</span>
+                ) : (
+                  (player.loans ?? []).map((l) => (
+                    <div key={l.id} className="flex justify-between">
+                      <span>{l.label}</span>
+                      <strong>£{l.balance} (D{l.dueDayIndex})</strong>
+                    </div>
+                  ))
                 )}
               </div>
             </section>
@@ -878,9 +934,9 @@ export function CareerHub({
 
               <div>
                 <div className="flex items-baseline justify-between border-b border-[#111111] pb-1 mb-2">
-                  <h2 className="text-xs font-mono font-bold">ACTIVE MOOD TAGS &amp; STATUS</h2>
+                  <h2 className="text-xs font-mono font-bold">ACTIVE STATUSES &amp; MOOD TAGS</h2>
                   <span className="text-[10px] font-mono text-[#9A9890]">
-                    {(player.moodTags ?? []).length + (isInjured ? 1 : 0)} active
+                    {activeStatuses.length + (player.moodTags ?? []).length + (isInjured ? 1 : 0)} active
                   </span>
                 </div>
                 {isInjured && (
@@ -889,10 +945,23 @@ export function CareerHub({
                     <span>PHYSIO</span>
                   </div>
                 )}
-                {(player.moodTags ?? []).length === 0 && !isInjured ? (
+                {activeStatuses.length === 0 && (player.moodTags ?? []).length === 0 && !isInjured ? (
                   <p className="text-xs font-mono text-[#9A9890]">Steady week — clear head.</p>
                 ) : (
                   <div className="flex flex-col gap-1">
+                    {activeStatuses.map((st) => (
+                      <div
+                        key={st.id}
+                        className={`border border-[#111111] px-2.5 py-1 text-xs font-mono flex justify-between ${
+                          st.kind === 'buff' ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#E6E4DC] text-[#111111]'
+                        }`}
+                      >
+                        <span>
+                          [{st.kind === 'buff' ? 'BUFF' : 'DEBUFF'}] {st.label}: {st.effectText}
+                        </span>
+                        <span>{st.daysLeft}d</span>
+                      </div>
+                    ))}
                     {(player.moodTags ?? []).map((tag) => (
                       <div
                         key={tag.id}
@@ -917,7 +986,7 @@ export function CareerHub({
               {player.buddy && (
                 <div className="border border-[#111111] bg-[#E6E4DC] p-3">
                   <div className="flex justify-between font-mono text-[10px] font-bold">
-                    <span>BUDDY / {player.buddy.squadStatus ?? 'BENCH'}</span>
+                    <span>BUDDY / {buddyTierLabel}</span>
                     <span>{buddyAffinityScore}/100</span>
                   </div>
                   <div className="font-display text-2xl font-bold">{player.buddy.name}</div>
@@ -926,7 +995,7 @@ export function CareerHub({
                     <AffinityBar pct={buddyAffinityScore} />
                   </div>
                   <div className="font-mono text-[9px] text-[#9A9890] mt-1">
-                    FORM {player.buddy.form ?? 55} / COVER-UP: {player.buddyCoverUpUsed ? 'USED' : buddyAffinityScore >= 70 ? 'READY' : 'LOCKED (70+)'}
+                    STATUS {player.buddy.squadStatus ?? 'BENCH'} / FORM {player.buddy.form ?? 55} / COVER-UP: {player.buddyCoverUpUsed ? 'USED' : buddyAffinityScore >= 70 ? 'READY' : 'LOCKED (70+)'}
                   </div>
                 </div>
               )}
@@ -934,7 +1003,7 @@ export function CareerHub({
               {player.rival && (
                 <div className="border border-[#111111] bg-[#F4F3EE] p-3">
                   <div className="flex justify-between font-mono text-[10px] font-bold">
-                    <span>RIVAL / {getClubById(player.rival.clubId).name.toUpperCase()}</span>
+                    <span>RIVAL / {rivalTierLabel} ({rivalHeatScore})</span>
                     <span>AVG {rivalAvg}</span>
                   </div>
                   <div className="font-display text-2xl font-bold">{player.rival.name}</div>
@@ -946,6 +1015,9 @@ export function CareerHub({
                     <div className="text-right">
                       <strong>YOU</strong>: {player.seasonGoals}G {player.seasonAssists}A ({myAvg})
                     </div>
+                  </div>
+                  <div className="mt-1.5 font-mono text-[9px] text-[#9A9890]">
+                    PRESS TONE: <strong>{player.pressTone ?? 'HUMILITY'}</strong> / ROOM: <strong>{player.dressingRoomMood ?? 'TENSE'}</strong>
                   </div>
                 </div>
               )}

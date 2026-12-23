@@ -1,0 +1,324 @@
+{
+  "entries": [
+    {
+      "id": "wire_title_gap",
+      "category": "TABLE",
+      "template": "{LEADER} sit top while {SECOND_CLUB} hold a quiet video session before training."
+    },
+    {
+      "id": "wire_title_rain",
+      "category": "TABLE",
+      "template": "{LEADER} refuse to talk about the table. {SECOND_CLUB} insist the season starts in March."
+    },
+    {
+      "id": "wire_leader_bus",
+      "category": "TABLE",
+      "template": "The {LEADER} coach arrived twelve minutes early. Nobody on board looked pleased about it."
+    },
+    {
+      "id": "wire_second_cones",
+      "category": "TABLE",
+      "template": "{SECOND_CLUB} spent forty minutes rehearsing long throw-ins into a brisk headwind."
+    },
+    {
+      "id": "wire_bottom_mud",
+      "category": "TABLE",
+      "template": "{BOTTOM_CLUB} deny crisis rumours after cancelling a planned team bowling afternoon."
+    },
+    {
+      "id": "wire_bottom_grass",
+      "category": "TABLE",
+      "template": "The {BOTTOM_CLUB} manager spent his presser measuring the width of a damp touchline."
+    },
+    {
+      "id": "wire_bottom_tea",
+      "category": "TABLE",
+      "template": "Away supporters say {BOTTOM_CLUB} are still offering lukewarm Bovril at half-time."
+    },
+    {
+      "id": "wire_next_opp_wx",
+      "category": "TABLE",
+      "template": "Scouts note {NEXT_OPP} struggle with bouncing crosses in {WEATHER} conditions."
+    },
+    {
+      "id": "wire_next_opp_sheet",
+      "category": "TABLE",
+      "template": "{NEXT_OPP} left two midfielders off yesterday's open session sheet without explanation."
+    },
+    {
+      "id": "wire_next_opp_form",
+      "category": "TABLE",
+      "template": "Analysts expect a tight midfield scrap when {NEXT_OPP} arrive under {WEATHER} skies."
+    },
+    {
+      "id": "wire_rival_stat",
+      "category": "TABLE",
+      "template": "{RIVAL_NAME} ({RIVAL_CLUB}) kept their shirt tucked in for ninety straight minutes again."
+    },
+    {
+      "id": "wire_rival_scout",
+      "category": "TABLE",
+      "template": "Regional scouts logged {RIVAL_NAME} arriving at {RIVAL_CLUB} with polished metal studs."
+    },
+    {
+      "id": "wire_last_result",
+      "category": "TABLE",
+      "template": "Back-page desk still filing quiet notes following {LAST_RESULT}."
+    },
+    {
+      "id": "wire_player_watch",
+      "category": "TABLE",
+      "template": "Academy notebook mentions {PLAYER_SHORT} twice under \"tidy first touch, minimal fuss.\""
+    },
+    {
+      "id": "wire_euro_lisbon",
+      "category": "EUROPE",
+      "template": "Midweek European desk: away fans in Lisbon waited politely under damp station awnings."
+    },
+    {
+      "id": "wire_euro_turin",
+      "category": "EUROPE",
+      "template": "Scouts returning from Turin report fog thick enough to hide both penalty spots."
+    },
+    {
+      "id": "wire_euro_munich",
+      "category": "EUROPE",
+      "template": "Travel wire: Munich away allocation sold out before the clubhouse kettle boiled."
+    },
+    {
+      "id": "wire_euro_milan_madrid",
+      "category": "EUROPE",
+      "template": "Continental column compares damp Tuesday scraps in Milan with late kickoffs in Madrid."
+    },
+    {
+      "id": "rec_mint_jams",
+      "category": "RECORD",
+      "template": "The canal record shop has Mint Jams spinning all afternoon. Do not ask the owner for a discount."
+    },
+    {
+      "id": "rec_seychelles",
+      "category": "RECORD",
+      "template": "Someone left a turquoise guitar pedal humming beside the clubhouse radiator."
+    },
+    {
+      "id": "rec_t_square",
+      "category": "RECORD",
+      "template": "A scuffed T-Square cassette sat on the kit-van dashboard all week without anyone ejecting it."
+    },
+    {
+      "id": "rec_kadomatsu",
+      "category": "RECORD",
+      "template": "Late-night Toshiki Kadomatsu basslines drifted out of a parked hatchback near Pitch Three."
+    },
+    {
+      "id": "rec_may_1982",
+      "category": "RECORD",
+      "template": "Hand-lettered card in the record shop window simply reads: \"LIVE, MAY 21, 1982. ASK QUIETLY.\""
+    },
+    {
+      "id": "rec_july_1976",
+      "category": "RECORD",
+      "template": "Physio room radio picked up a clean 1976 guitar record from nowhere before returning to static."
+    },
+    {
+      "id": "rec_obi_strip",
+      "category": "RECORD",
+      "template": "Winger spent twenty minutes explaining why the paper strip on the sleeve adds GBP 18 to the price."
+    },
+    {
+      "id": "rec_walkman",
+      "category": "RECORD",
+      "template": "Reserve fullback brought two AA batteries and a silver Walkman instead of a phone to away travel."
+    },
+    {
+      "id": "alley_claw_machine",
+      "category": "ODDITY",
+      "template": "A quiet man in a grey suit with a sharp temper was seen politely clearing out the claw machine on the High Street."
+    },
+    {
+      "id": "alley_eyepatch_bowling",
+      "category": "ODDITY",
+      "template": "Local paper reports a man with an eyepatch and a dragon tattoo disputing a bowling tiebreaker at the arcade strip."
+    },
+    {
+      "id": "alley_hatchback_hairpin",
+      "category": "ODDITY",
+      "template": "Residents complain a white boxy hatchback took the backstreet hairpin at 2am with the radio loud enough to rattle milk bottles."
+    },
+    {
+      "id": "alley_pocket_circuit",
+      "category": "ODDITY",
+      "template": "A bald ex-striker in a burgundy jacket was spotted intensely focused on a charity pocket-circuit race outside the chippy."
+    },
+    {
+      "id": "alley_traffic_cone",
+      "category": "ODDITY",
+      "template": "Unconfirmed reports of a massive traffic cone wobbling silently across the arcade car park after closing time."
+    },
+    {
+      "id": "alley_tofu_van",
+      "category": "ODDITY",
+      "template": "Corner shop baker insists the early delivery hatch arrived with cold headlights and zero wasted braking."
+    },
+    {
+      "id": "alley_karaoke_booth",
+      "category": "ODDITY",
+      "template": "Booth Four at the karaoke strip remained booked from 9pm to midnight for a single mournful ballad on repeat."
+    },
+    {
+      "id": "alley_vending_glow",
+      "category": "ODDITY",
+      "template": "Blue vending machine behind the car park dispensed two lukewarm cans for the price of one and dimmed slightly."
+    },
+    {
+      "id": "local_44_bus_swan",
+      "category": "LOCAL",
+      "template": "The 44 bus is running four minutes late because a swan refused to leave the canal bridge."
+    },
+    {
+      "id": "local_tea_kitty",
+      "category": "LOCAL",
+      "template": "Club tea kitty is officially GBP 4 short. Nobody is speaking, but everyone is looking at the assistant coach."
+    },
+    {
+      "id": "local_keeper_radiator",
+      "category": "LOCAL",
+      "template": "Reserve keeper claims his gloves only grip properly after drying over the left radiator."
+    },
+    {
+      "id": "local_physio_lift",
+      "category": "LOCAL",
+      "template": "Lift to the physio room is out of order again — use the back stairs."
+    },
+    {
+      "id": "local_left_floodlight",
+      "category": "LOCAL",
+      "template": "Floodlight tower three flickers every nineteen seconds. Groundsman calls it character."
+    },
+    {
+      "id": "local_chippy_vinegar",
+      "category": "LOCAL",
+      "template": "Chippy opposite the north gate ran out of thick-cut salt before 5pm. Mood remains calm."
+    },
+    {
+      "id": "local_bib_count",
+      "category": "LOCAL",
+      "template": "Kit man counted eleven yellow bibs and one inexplicably damp green sock on the peg."
+    },
+    {
+      "id": "local_cat_dugout",
+      "category": "LOCAL",
+      "template": "A ginger cat slept directly beneath the away dugout heater through two full training blocks."
+    },
+    {
+      "id": "local_programme_typo",
+      "category": "LOCAL",
+      "template": "Match programme printed the goalkeeper's height in centimetres and his age in stone."
+    },
+    {
+      "id": "local_corner_flag",
+      "category": "LOCAL",
+      "template": "Southwest corner flag leans six degrees inland after last week's drizzle."
+    },
+    {
+      "id": "local_laundry_dryer",
+      "category": "LOCAL",
+      "template": "Training ground dryer still thumps once per spin. Nobody remembers where the wrench went."
+    },
+    {
+      "id": "local_baker_nod",
+      "category": "LOCAL",
+      "template": "The corner-shop clerk nodded once at {PLAYER_SHORT} and charged full price for the milk anyway."
+    },
+    {
+      "id": "club_redchester_drain",
+      "category": "RUMOUR",
+      "template": "Redchester Utd deny reports the Old Canal Ground roof leak has been formally registered as a water feature."
+    },
+    {
+      "id": "club_skychester_cones",
+      "category": "RUMOUR",
+      "template": "Skychester City boss J. Ferrer ordered the training pitch painted two shades greener before cameras arrived."
+    },
+    {
+      "id": "club_mersey_ferry",
+      "category": "TABLE",
+      "template": "Mersey Red left Dock Road Park via a delayed ferry while T. Van Dyke calmly signed programmes in horizontal rain."
+    },
+    {
+      "id": "club_northam_lightbulb",
+      "category": "RUMOUR",
+      "template": "Northam manager D. Navarro replaced the dressing-room bulbs with stadium halogen strips to boost passing tempo."
+    },
+    {
+      "id": "club_westbridge_keeper",
+      "category": "RUMOUR",
+      "template": "Westbridge allegedly signed an eighth goalkeeper before checking whether Bridge End Stadium has eight pegs."
+    },
+    {
+      "id": "club_totten_cabinet",
+      "category": "ODDITY",
+      "template": "Totten's groundskeeper politely dusted the White Lane Park trophy shelf after finding two vintage coasters and a bus ticket."
+    },
+    {
+      "id": "club_tynebridge_shorts",
+      "category": "LOCAL",
+      "template": "Tynebridge held a frosty Ironworks Terrace session in shorts while G. Robson wore three coats and a stopwatch."
+    },
+    {
+      "id": "club_villa_setpiece",
+      "category": "TABLE",
+      "template": "Midland Villa's set-piece coach reportedly brought a surveyor's tripod to Villa Moor for corner-kick angles."
+    },
+    {
+      "id": "club_albion_seagull",
+      "category": "ODDITY",
+      "template": "Southcoast Albion paused training at Pier View Ground after a gull stole K. Takahashi's half-time oatcake."
+    },
+    {
+      "id": "club_hullabaloo_soap",
+      "category": "LOCAL",
+      "template": "Hullabaloo confirmed the Humber Tin Dome soap machine was briefly filled with washing-up liquid on Tuesday."
+    },
+    {
+      "id": "club_redchester_vs_skychester",
+      "category": "TABLE",
+      "template": "Canal bookies slashed odds on a Redchester Utd vs Skychester City tunnel stare-off before the coin toss."
+    },
+    {
+      "id": "club_northam_vs_totten",
+      "category": "RUMOUR",
+      "template": "Northam scouts and Totten analysts awkwardly ordered the exact same egg mayo sandwich at the service station."
+    },
+    {
+      "id": "club_mersey_vs_westbridge",
+      "category": "EUROPE",
+      "template": "Pundits argue Mersey Red and Westbridge both forgot how to win on damp Thursdays outside southern Europe."
+    },
+    {
+      "id": "club_tynebridge_villa_bus",
+      "category": "LOCAL",
+      "template": "A Tynebridge kit crate briefly ended up on Midland Villa's coach; both clubs blamed an unmarked cardboard label."
+    },
+    {
+      "id": "club_albion_jungle_scout",
+      "category": "RUMOUR",
+      "template": "Brightone Seagull reportedly bid a used espresso machine and future add-ons for a Notts Jungle reserve fullback."
+    },
+    {
+      "id": "club_u18_overdraft",
+      "category": "RUMOUR",
+      "template": "Academy accountants circulated a crisp memo reminding scholars that contactless declines loudly in front of teammates."
+    },
+    {
+      "id": "club_fireworks_league",
+      "category": "ODDITY",
+      "template": "Three away teams this month lodged quiet complaints about suspiciously coordinated 2am hotel firework displays."
+    },
+    {
+      "id": "club_jazz_scouts",
+      "category": "RECORD",
+      "template": "Two rival scouts left the press box mid-match after disagreeing sharply over the best 1981 fusion snare tone."
+    }
+  ]
+}

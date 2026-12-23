@@ -1,12 +1,21 @@
-import type { Club, Competition, DayOfWeek, Fixture, WeatherTag } from './types';
+import type { Club, Competition, DayOfWeek, Fixture, RivalryTier, WeatherTag } from './types';
+import clubsJson from '../data/clubs.json';
 
 export const DAYS_OF_WEEK: DayOfWeek[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const CUPS_FROZEN_BADGE = '[DOMESTIC CUPS — FROZEN FOR 0.2.1]';
+export const CONTINENTAL_FROZEN_BADGE = '[CONTINENTAL — FROZEN]';
+export const RIVALRY_BADGE: Record<RivalryTier, string | null> = {
+  NEUTRAL: null,
+  MODERATE: '[GRUDGE]',
+  BITTER: '[BITTER RIVALS]',
+};
 
 const MONTH_NAMES = ['Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May'];
 const MONTH_DAYS = [31, 30, 31, 30, 31, 31, 28, 31, 30, 31];
 const SEASON_START_DAY_OF_MONTH = 10; // Starts Monday, Aug 10
 
 const WEATHER_OPTIONS: WeatherTag[] = ['DRY', 'DRIZZLE', 'WINDY', 'HEAVY'];
+const DEFAULT_CLUBS = (clubsJson.clubs ?? []) as Club[];
 
 export function getDayOfWeek(dayIndex: number): DayOfWeek {
   return DAYS_OF_WEEK[((dayIndex % 7) + 7) % 7];
@@ -36,30 +45,62 @@ export function getShortDate(dayIndex: number): string {
   return `May ${remaining + 1}`;
 }
 
-export function getEuropeanCompetition(club: Club): Competition | null {
-  if (club.reputation >= 90) return 'UCL';
-  if (club.reputation >= 80) return 'UEL';
+/**
+ * Frozen for v0.2.1 — domestic cups, UCL, and Europa League are paused while the
+ * 20-club EPL Berger round-robin runs cleanly.
+ */
+export function getEuropeanCompetition(_club: Club): Competition | null {
   return null;
 }
 
+function findClub(idOrCode: string, clubs: Club[]): Club | undefined {
+  const key = idOrCode.trim();
+  const upper = key.toUpperCase();
+  return clubs.find((c) => c.id === key || c.code.toUpperCase() === upper);
+}
+
 /**
- * Broadcast-legal parody rivalry & derby lookup using stable internal club IDs.
+ * Symmetric 3-tier club rivalry lookup using clubs.json `rivalries`.
+ * Accepts either club IDs (`"arsnal"`) or 3-letter codes (`"ARS"`).
  */
+export function getRivalryTier(
+  homeId: string,
+  awayId: string,
+  clubs: Club[] = DEFAULT_CLUBS,
+): RivalryTier {
+  if (!homeId || !awayId || homeId === awayId) return 'NEUTRAL';
+  const home = findClub(homeId, clubs);
+  const away = findClub(awayId, clubs);
+  if (!home || !away || home.id === away.id) return 'NEUTRAL';
+
+  const hCode = home.code.toUpperCase();
+  const aCode = away.code.toUpperCase();
+  const isBitter =
+    (home.rivalries?.bitter ?? []).includes(aCode) ||
+    (away.rivalries?.bitter ?? []).includes(hCode);
+  if (isBitter) return 'BITTER';
+
+  const isModerate =
+    (home.rivalries?.moderate ?? []).includes(aCode) ||
+    (away.rivalries?.moderate ?? []).includes(hCode);
+  if (isModerate) return 'MODERATE';
+
+  return 'NEUTRAL';
+}
+
 export function getDerbyInfo(
   homeClubId: string,
   awayClubId: string,
-): { isDerby: boolean; derbyLabel?: string } {
-  const pair = [homeClubId, awayClubId].sort().join('__');
-  const map: Record<string, string> = {
-    manchest_shity__manchest_unite: 'MANCHESTER DERBY',
-    livepool__manchest_unite: 'NORTH-WEST CLASSIC',
-    arsnal__totnum: 'NORTH LONDON DERBY',
-    arsnal__chelsee: 'WEST LONDON CLASH',
-    chelsee__west_ham: 'EAST-WEST RIVALRY',
-    totnum__west_ham: 'EAST-WEST RIVALRY',
-  };
-  const label = map[pair];
-  return label ? { isDerby: true, derbyLabel: label } : { isDerby: false };
+  clubs: Club[] = DEFAULT_CLUBS,
+): { isDerby: boolean; rivalryTier: RivalryTier; derbyLabel?: string } {
+  const tier = getRivalryTier(homeClubId, awayClubId, clubs);
+  if (tier === 'BITTER') {
+    return { isDerby: true, rivalryTier: 'BITTER', derbyLabel: 'BITTER RIVALS' };
+  }
+  if (tier === 'MODERATE') {
+    return { isDerby: true, rivalryTier: 'MODERATE', derbyLabel: 'GRUDGE' };
+  }
+  return { isDerby: false, rivalryTier: 'NEUTRAL' };
 }
 
 export function pickWeatherTag(rng: () => number = Math.random): WeatherTag {
@@ -88,164 +129,120 @@ export function getWeatherSensoryNote(weather?: WeatherTag): string {
   }
 }
 
-export function generateSeasonFixtures(
-  playerClubId: string,
+/**
+ * Generates a full double round-robin schedule using the Berger/circle method.
+ * For 20 clubs:
+ *   - Half season (`halfOnly: true`): 19 matchweeks, 190 fixtures (zero duplicate pairings)
+ *   - Full season: 38 matchweeks, 380 fixtures (mirrored home/away second half)
+ * Zero self-matches.
+ */
+export function generateLeagueRoundRobin(
   allClubs: Club[],
   rng: () => number = Math.random,
+  options?: { halfOnly?: boolean },
 ): Fixture[] {
-  const playerClub = allClubs.find((c) => c.id === playerClubId) ?? allClubs[0];
-  const euroComp = getEuropeanCompetition(playerClub);
-  const opponents = allClubs.filter((c) => c.id !== playerClub.id);
+  const n = allClubs.length;
+  if (n < 2) return [];
+  const teams: Array<Club | null> = [...allClubs];
+  if (teams.length % 2 === 1) teams.push(null); // bye slot if odd count
+  const m = teams.length;
+  const halfWeeks = m - 1;
+  const totalWeeks = options?.halfOnly ? halfWeeks : halfWeeks * 2;
+  const matchesPerWeek = m / 2;
 
-  const firstHalf = [...opponents].sort(() => rng() - 0.5);
-  const secondHalf = [...opponents].sort(() => rng() - 0.5);
-
-  const euroOpponents = allClubs
-    .filter((c) => c.id !== playerClub.id && c.reputation >= 78)
-    .sort(() => rng() - 0.5);
-
-  const euroWeeks = new Set([2, 4, 6, 8, 11, 14]);
-  const euroDaySet = new Set<number>();
-  if (euroComp !== null) {
-    const euroOffset = euroComp === 'UCL' ? 2 : 3;
-    for (const mw of euroWeeks) {
-      euroDaySet.add((mw - 1) * 7 + euroOffset);
-    }
-  }
-
+  const rotating = [...teams];
   const fixtures: Fixture[] = [];
 
-  for (let mw = 1; mw <= 18; mw++) {
-    const weekStartDay = (mw - 1) * 7;
-    const hasEuroThisWeek = euroComp !== null && euroWeeks.has(mw);
-
-    if (hasEuroThisWeek && euroComp) {
-      const opp = euroOpponents[(mw + 1) % euroOpponents.length] ?? opponents[0];
-      const isHome = mw % 4 === 2;
-      const euroOffset = euroComp === 'UCL' ? 2 : 3;
-      const euroDay = weekStartDay + euroOffset;
-      const homeId = isHome ? playerClub.id : opp.id;
-      const awayId = isHome ? opp.id : playerClub.id;
-      const derby = getDerbyInfo(homeId, awayId);
-      const weather = WEATHER_OPTIONS[Math.floor(rng() * WEATHER_OPTIONS.length) % WEATHER_OPTIONS.length];
-
-      fixtures.push({
-        id: `s_mw${mw}_${euroComp.toLowerCase()}`,
-        matchweek: mw,
-        dayIndex: euroDay,
-        dayOfWeek: getDayOfWeek(euroDay),
-        dateLabel: formatCalendarDate(euroDay),
-        kickoff: euroComp === 'UCL' ? '20:00' : '18:00',
-        competition: euroComp,
-        homeClubId: homeId,
-        awayClubId: awayId,
-        played: false,
-        scheduleNote:
-          euroComp === 'UCL'
-            ? 'Champions League midweek night (Wed)'
-            : 'Europa League midweek night (Thu)',
-        restRuleTag: euroComp === 'UCL' ? 'MIDWEEK UCL (WED)' : 'MIDWEEK UEL (THU)',
-        isDerby: derby.isDerby,
-        derbyLabel: derby.derbyLabel,
-        weather,
-      });
+  // First half via circle method
+  const firstHalfWeeks: Array<Array<{ home: Club; away: Club }>> = [];
+  for (let round = 0; round < halfWeeks; round++) {
+    const pairs: Array<{ home: Club; away: Club }> = [];
+    for (let i = 0; i < matchesPerWeek; i++) {
+      const tA = rotating[i];
+      const tB = rotating[m - 1 - i];
+      if (!tA || !tB) continue;
+      // Alternate home/away for fixed team and interior pairings to keep balance
+      const flip = i === 0 ? round % 2 === 1 : (round + i) % 2 === 1;
+      pairs.push(flip ? { home: tB, away: tA } : { home: tA, away: tB });
     }
+    firstHalfWeeks.push(pairs);
 
-    let eplOffset = 5;
-    let kickoff = '15:00';
-    let scheduleNote = 'Standard Saturday 15:00 kickoff';
-    let restRuleTag = 'STANDARD SAT';
+    // Rotate indices 1..m-1 clockwise keeping index 0 fixed
+    const last = rotating.pop()!;
+    rotating.splice(1, 0, last);
+  }
 
-    if (hasEuroThisWeek && euroComp === 'UEL') {
-      const moveMonday = mw === 8 || mw === 14;
-      eplOffset = moveMonday ? 7 : 6;
-      kickoff = moveMonday ? '20:00' : '14:00';
-      scheduleNote = moveMonday
-        ? 'Moved off Saturday (Thu UEL No-Saturday rule) - Monday Night'
-        : 'Moved off Saturday (Thu UEL No-Saturday rule) - Sunday';
-      restRuleTag = moveMonday ? 'NO-SAT UEL / MON / >=2D REST' : 'NO-SAT UEL / SUN / >=2D REST';
-    } else if (hasEuroThisWeek && euroComp === 'UCL') {
-      if (mw % 2 === 0) {
-        eplOffset = 6;
-        kickoff = '16:30';
-        scheduleNote = 'Shifted to Sunday for post-UCL recovery';
-        restRuleTag = 'POST-UCL / SUN / >=2D REST';
-      } else {
-        eplOffset = 5;
-        kickoff = '17:30';
-        scheduleNote = 'Late Saturday TV slot after Wednesday UCL';
-        restRuleTag = 'POST-UCL / SAT LATE';
-      }
-    } else {
+  for (let mw = 1; mw <= totalWeeks; mw++) {
+    const isSecondHalf = mw > halfWeeks;
+    const basePairs = firstHalfWeeks[(mw - 1) % halfWeeks];
+    const weekStartDay = (mw - 1) * 7;
+
+    basePairs.forEach((pair, idx) => {
+      const home = isSecondHalf ? pair.away : pair.home;
+      const away = isSecondHalf ? pair.home : pair.away;
       const roll = rng();
-      if (roll > 0.84) {
+      let eplOffset = 5; // Saturday
+      let kickoff = '15:00';
+      let scheduleNote = 'Standard Saturday 15:00 kickoff';
+      let restRuleTag = 'STANDARD SAT';
+
+      if (roll > 0.86) {
         eplOffset = 7;
         kickoff = '20:00';
         scheduleNote = 'Monday Night Football TV selection';
         restRuleTag = 'TV SLOT / MON';
-      } else if (roll > 0.6) {
+      } else if (roll > 0.64) {
         eplOffset = 6;
         kickoff = '16:30';
         scheduleNote = 'Sunday Super Broadcast slot';
         restRuleTag = 'TV SLOT / SUN';
       }
-    }
 
-    let eplDay = weekStartDay + eplOffset;
-    const violatesEuroBuffer = (day: number): boolean => {
-      for (const euroDay of euroDaySet) {
-        if (Math.abs(day - euroDay) < 2) return true;
-      }
-      return false;
-    };
+      const dayIndex = weekStartDay + eplOffset;
+      const derby = getDerbyInfo(home.id, away.id, allClubs);
+      const weather = WEATHER_OPTIONS[Math.floor(rng() * WEATHER_OPTIONS.length) % WEATHER_OPTIONS.length];
 
-    if (violatesEuroBuffer(eplDay)) {
-      const sundayDay = weekStartDay + 6;
-      if (!violatesEuroBuffer(sundayDay) && !fixtures.some((f) => f.dayIndex === sundayDay)) {
-        eplDay = sundayDay;
-        kickoff = '14:00';
-        scheduleNote = 'Pulled to Sunday to keep >=2-day buffer before next European tie';
-        restRuleTag = 'EURO BUFFER / >=2D REST';
-      } else {
-        while (fixtures.some((f) => f.dayIndex === eplDay) || violatesEuroBuffer(eplDay)) {
-          eplDay += 1;
-        }
-        restRuleTag = 'SHIFTED / >=2D REST';
-        scheduleNote = `${scheduleNote} (adjusted for >=2-day rest buffer)`;
-      }
-    } else {
-      while (fixtures.some((f) => f.dayIndex === eplDay)) {
-        eplDay += 1;
-      }
-    }
-
-    const opp = mw <= 9 ? firstHalf[mw - 1] : secondHalf[mw - 10];
-    const isHome = mw <= 9 ? mw % 2 === 1 : mw % 2 === 0;
-    const homeId = isHome ? playerClub.id : opp.id;
-    const awayId = isHome ? opp.id : playerClub.id;
-    const derby = getDerbyInfo(homeId, awayId);
-    const weather = pickWeatherTag(rng);
-
-    fixtures.push({
-      id: `s_mw${mw}_epl`,
-      matchweek: mw,
-      dayIndex: eplDay,
-      dayOfWeek: getDayOfWeek(eplDay),
-      dateLabel: formatCalendarDate(eplDay),
-      kickoff,
-      competition: 'EPL',
-      homeClubId: homeId,
-      awayClubId: awayId,
-      played: false,
-      scheduleNote,
-      restRuleTag,
-      isDerby: derby.isDerby,
-      derbyLabel: derby.derbyLabel,
-      weather,
+      fixtures.push({
+        id: `epl_mw${mw}_${idx + 1}_${home.code.toLowerCase()}_${away.code.toLowerCase()}`,
+        matchweek: mw,
+        dayIndex,
+        dayOfWeek: getDayOfWeek(dayIndex),
+        dateLabel: formatCalendarDate(dayIndex),
+        kickoff,
+        competition: 'EPL',
+        homeClubId: home.id,
+        awayClubId: away.id,
+        played: false,
+        scheduleNote,
+        restRuleTag,
+        isDerby: derby.isDerby,
+        derbyLabel: derby.derbyLabel,
+        rivalryTier: derby.rivalryTier,
+        weather,
+      });
     });
   }
 
-  return fixtures.sort((a, b) => a.dayIndex - b.dayIndex);
+  return fixtures.sort((a, b) => a.dayIndex - b.dayIndex || a.id.localeCompare(b.id));
+}
+
+/**
+ * Generates the player club's 38-matchweek EPL season using the 20-club Berger round-robin.
+ * Domestic cups & continental ties are frozen for v0.2.1.
+ */
+export function generateSeasonFixtures(
+  playerClubId: string,
+  allClubs: Club[],
+  rng: () => number = Math.random,
+): Fixture[] {
+  const full = generateLeagueRoundRobin(allClubs, rng);
+  return full
+    .filter((f) => f.homeClubId === playerClubId || f.awayClubId === playerClubId)
+    .map((f) => ({
+      ...f,
+      id: `s_mw${f.matchweek}_epl`,
+    }))
+    .sort((a, b) => a.dayIndex - b.dayIndex);
 }
 
 export function getFixtureOnDay(fixtures: Fixture[], dayIndex: number): Fixture | null {
@@ -258,5 +255,5 @@ export function getNextUpcomingFixture(fixtures: Fixture[], dayIndex: number): F
 
 export function getSeasonEndDay(fixtures: Fixture[]): number {
   const last = fixtures[fixtures.length - 1];
-  return last ? last.dayIndex + 2 : 128;
+  return last ? last.dayIndex + 2 : 268;
 }

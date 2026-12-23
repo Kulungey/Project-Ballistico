@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getClubById } from '../game/engine';
+import { CONTINENTAL_FROZEN_BADGE, CUPS_FROZEN_BADGE } from '../game/fixtures';
 import type { Fixture, GameOptions, SaveData } from '../game/types';
 
 interface FixturesScreenProps {
@@ -30,7 +31,7 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
               SEASON {save.player.season} FIXTURES
             </h1>
             <p className="text-[11px] font-mono text-[#E6E4DC]">
-              {club.name} / {save.euroCompetition ? `${save.euroCompetition} midweek nights` : 'Domestic EPL only'}
+              {club.name} / 38-Week EPL Round-Robin / {CUPS_FROZEN_BADGE}
             </p>
           </div>
           <button
@@ -67,7 +68,7 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
         <div className="max-h-[60vh] overflow-y-auto px-4 sm:px-6 py-3 bg-[#F4F3EE]">
           {filtered.length === 0 ? (
             <p className="py-12 text-center text-xs font-mono text-[#9A9890]">
-              {club.name} has a quiet domestic calendar — no midweek European ties this season.
+              {CONTINENTAL_FROZEN_BADGE} — UCL and Europa League are paused for v0.2.1.
             </p>
           ) : (
             <table className="w-full border-collapse text-left text-sm">
@@ -105,9 +106,14 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
                       <td className="py-2 px-3">
                         <div className="font-semibold flex flex-wrap items-center gap-2">
                           <span>{home.name} vs {away.name}</span>
-                          {fix.isDerby && (
+                          {fix.rivalryTier === 'BITTER' && (
                             <span className="bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 font-mono text-[9px] font-bold">
-                              DERBY
+                              [BITTER RIVALS]
+                            </span>
+                          )}
+                          {fix.rivalryTier === 'MODERATE' && (
+                            <span className="border border-current px-1.5 py-0.5 font-mono text-[9px] font-bold">
+                              [GRUDGE]
                             </span>
                           )}
                         </div>

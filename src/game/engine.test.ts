@@ -60,16 +60,77 @@ import {
   resolveNewsTokens,
   sortLeagueTable,
 } from './engine';
-import { generateSeasonFixtures, getDerbyInfo, getEuropeanCompetition, getWeatherPassingDC } from './fixtures';
+import {
+  MAX_LENDER_LOAN,
+  UK_U18_EMERGENCY_BUFFER,
+  applyMandatoryCharge,
+  compoundWeeklyLoans,
+  pawnOrSellGear,
+  repayLoan,
+  requestBuddyLoan,
+  requestLenderAdvance,
+} from './economy';
+import {
+  MAX_ACTIVE_STATUSES,
+  getInjurySeverity,
+  grantStatus,
+  hasStatus,
+  tickActiveStatuses,
+} from './statuses';
+import { SAVE_SCHEMA_VERSION, migrateSave, pickFromCooldownBag } from './migration';
+import { getDynamicPostMatchActions } from './postMatch';
+import {
+  getEffectiveClubOvr,
+  getRivalryTier,
+  calculateMatchPressure,
+  shouldTriggerStepUp,
+  resolveStepUpSpeech,
+  ORIGIN_TRAITS,
+  computeInitialSquadRespect,
+  buildClubTeammates,
+  askBuddyForLoan,
+  WEEKS_PER_SEASON,
+} from './engine';
+import {
+  CUPS_FROZEN_BADGE,
+  CONTINENTAL_FROZEN_BADGE,
+  generateLeagueRoundRobin,
+  generateSeasonFixtures,
+  getDerbyInfo,
+  getEuropeanCompetition,
+  getWeatherPassingDC,
+} from './fixtures';
 
-test('clubs.json contains 10 parody clubs with required fields', () => {
-  assert.equal(ALL_CLUBS.length, 10);
+test('clubs.json contains all 20 2026-27 parody EPL clubs and excludes West Ham', () => {
+  assert.equal(ALL_CLUBS.length, 20);
+  const ids = ALL_CLUBS.map((c) => c.id);
   const names = ALL_CLUBS.map((c) => c.name);
-  assert.ok(names.includes('Redchester Utd'));
-  assert.ok(names.includes('Skychester City'));
-  assert.ok(names.includes('Mersey Red'));
-  assert.ok(names.includes('Northam'));
-  assert.ok(names.includes('Westbridge'));
+  assert.equal(ids.includes('west_ham'), false);
+  assert.equal(names.some((n) => n.toLowerCase().includes('west ham')), false);
+  for (const expectedName of [
+    'Arsnal',
+    'Aston Vanilla',
+    'Boredmouth',
+    'Breadford',
+    'Brightone Seagull',
+    'Chelski',
+    'Covernery',
+    'Crybaby Palace',
+    'Evertone',
+    'Fullham',
+    'Hullabaloo',
+    'Ipswitch',
+    'Leedz Unite',
+    'Livepool',
+    'Manchest Shity',
+    'Manchest Unite',
+    'Newcassel',
+    'Notts Jungle',
+    'Slumberland',
+    'Tottenjam',
+  ]) {
+    assert.ok(names.includes(expectedName), `Missing club: ${expectedName}`);
+  }
 });
 
 test('events.json covers all in-pitch, off-pitch, and goofy subtypes', () => {
@@ -80,28 +141,17 @@ test('events.json covers all in-pitch, off-pitch, and goofy subtypes', () => {
   assert.ok(ALL_EVENTS.some((e) => e.id === 'goofy_underwear_heist'));
 });
 
-test('UEFA + EPL fixture rules: UCL plays Wed, UEL plays Thu and obeys No-Saturday EPL rule', () => {
-  // Manchest Shity rep 94 -> UCL (Wed)
-  const uclClub = getClubById('manchest_shity');
-  assert.equal(getEuropeanCompetition(uclClub), 'UCL');
-  const uclFixtures = generateSeasonFixtures(uclClub.id, ALL_CLUBS, () => 0.5);
-  const uclGames = uclFixtures.filter((f) => f.competition === 'UCL');
-  assert.equal(uclGames.length, 6);
-  for (const g of uclGames) {
-    assert.equal(g.dayOfWeek, 'Wed');
-  }
+test('domestic cups and continental competitions are frozen for 0.2.1 (38 EPL matches only)', () => {
+  assert.equal(WEEKS_PER_SEASON, 38);
+  assert.ok(CUPS_FROZEN_BADGE.includes('FROZEN'));
+  assert.ok(CONTINENTAL_FROZEN_BADGE.includes('FROZEN'));
 
-  // Chelsee rep 87 -> UEL (Thu) + MUST NOT play EPL on Saturday same week!
-  const uelClub = getClubById('chelsee');
-  assert.equal(getEuropeanCompetition(uelClub), 'UEL');
-  const uelFixtures = generateSeasonFixtures(uelClub.id, ALL_CLUBS, () => 0.5);
-  const uelGames = uelFixtures.filter((f) => f.competition === 'UEL');
-  assert.equal(uelGames.length, 6);
-  for (const g of uelGames) {
-    assert.equal(g.dayOfWeek, 'Thu');
-    const sameWeekEpl = uelFixtures.find((f) => f.competition === 'EPL' && f.matchweek === g.matchweek);
-    assert.ok(sameWeekEpl);
-    assert.ok(sameWeekEpl.dayOfWeek === 'Sun' || sameWeekEpl.dayOfWeek === 'Mon');
+  for (const clubId of ['manchest_shity', 'chelsee', 'livepool', 'arsnal', 'hullabaloo']) {
+    const club = getClubById(clubId);
+    assert.equal(getEuropeanCompetition(club), null);
+    const fx = generateSeasonFixtures(club.id, ALL_CLUBS, () => 0.5);
+    assert.equal(fx.length, 38);
+    assert.ok(fx.every((f) => f.competition === 'EPL'));
   }
 });
 
@@ -163,7 +213,7 @@ test('modifier math and all 4 d20 outcome tiers work correctly', () => {
 });
 
 test('completing final fixture of age 35 season triggers auto-retirement at age 36', () => {
-  const career = createNewCareer('Vet', 'ST', 'west_ham', () => 0.5);
+  const career = createNewCareer('Vet', 'ST', 'hullabaloo', () => 0.5);
   career.player.age = RETIREMENT_AGE - 1;
   // Mark all except last fixture as played
   career.fixtures = career.fixtures.map((f, idx, arr) =>
@@ -281,30 +331,19 @@ test('mood tags apply to dice rolls and off-pitch popup results', () => {
   assert.equal(mod.totalMod, baseMod.totalMod - 2);
 });
 
-test('every EPL fixture stays at least 2 days away from any European fixture and has a restRuleTag', () => {
-  for (const clubId of ['manchest_shity', 'chelsee', 'livepool', 'arsnal', 'west_ham']) {
+test('every EPL fixture has a restRuleTag and no frozen cup or European fixtures exist', () => {
+  for (const clubId of ['manchest_shity', 'chelsee', 'livepool', 'arsnal', 'hullabaloo', 'notts_jungle']) {
     const fixtures = generateSeasonFixtures(clubId, ALL_CLUBS, () => 0.5);
-    const euroFixtures = fixtures.filter((f) => f.competition === 'UCL' || f.competition === 'UEL');
-    const eplFixtures = fixtures.filter((f) => f.competition === 'EPL');
-
+    assert.equal(fixtures.length, 38);
+    assert.equal(fixtures.some((f) => f.competition !== 'EPL'), false);
     for (const f of fixtures) {
       assert.ok(f.restRuleTag && f.restRuleTag.trim().length > 0, `Missing restRuleTag on ${f.id}`);
-    }
-
-    for (const epl of eplFixtures) {
-      for (const euro of euroFixtures) {
-        const diff = Math.abs(epl.dayIndex - euro.dayIndex);
-        assert.ok(
-          diff >= 2,
-          `${clubId}: EPL ${epl.id} (day ${epl.dayIndex}, ${epl.dayOfWeek}) too close to ${euro.competition} ${euro.id} (day ${euro.dayIndex}, ${euro.dayOfWeek})`,
-        );
-      }
     }
   }
 });
 
 test('match events contain no hardcoded minute claims and JSON data matches Godot copies', () => {
-  assert.equal(ALL_EVENTS.length, 72);
+  assert.ok(ALL_EVENTS.length >= 80, `Expected at least 80 events, got ${ALL_EVENTS.length}`);
   const threeChoiceEvents = ALL_EVENTS.filter((e) => e.choices.length === 3);
   assert.ok(threeChoiceEvents.length >= 5, `Expected at least 5 three-choice events, got ${threeChoiceEvents.length}`);
 
@@ -317,7 +356,7 @@ test('match events contain no hardcoded minute claims and JSON data matches Godo
     }
   }
 
-  for (const file of ['clubs.json', 'events.json', 'items.json']) {
+  for (const file of ['clubs.json', 'events.json', 'items.json', 'news_pool.json']) {
     const webJson = fs.readFileSync(`src/data/${file}`, 'utf8');
     const godotJson = fs.readFileSync(`godot/data/${file}`, 'utf8');
     assert.equal(godotJson, webJson, `godot/data/${file} must stay in sync with src/data/${file}`);
@@ -335,6 +374,10 @@ test('match events contain no hardcoded minute claims and JSON data matches Godo
   assert.ok(godotGm.includes('normalize_injury_state'), 'GameManager.gd must normalize injury state');
   assert.ok(godotGm.includes('random_player_name'), 'GameManager.gd must include random_player_name');
   assert.ok(godotGm.includes('ITEMS_PATH'), 'GameManager.gd must load items.json');
+  assert.ok(godotGm.includes('NEWS_POOL_PATH'), 'GameManager.gd must load news_pool.json');
+  assert.ok(godotGm.includes('migrate_save'), 'GameManager.gd must include migrate_save');
+  assert.ok(godotGm.includes('active_statuses'), 'GameManager.gd must track active_statuses');
+  assert.ok(godotGm.includes('SAVE_SCHEMA_VERSION := 2'), 'GameManager.gd must use schema_version 2');
 });
 
 test('getRollProbabilities returns exact integers summing to 100% across modifiers', () => {
@@ -508,7 +551,7 @@ test('morning training boosts cohesion/trust while skip fines -30 unless buddy c
   assert.equal(secondSkip.coverUpUsed, false);
 });
 
-test('scholar payslip deductions, -50 overdraft floor, and shop/equipped item modifiers work', () => {
+test('scholar payslip deductions, UK U18 £0 card floor / -£25 buffer, and shop/equipped item modifiers work', () => {
   const career = createNewCareer('ShopTester', 'ST', 'chelsee', () => 0.5);
   const fringePlayer = { ...career.player, approval: 30, teamCohesion: 30, stats: { ...career.player.stats, form: 40 } };
   const slip = buildScholarPayslip(fringePlayer, GOAL_BONUS_AMOUNT * 2, 0);
@@ -522,12 +565,14 @@ test('scholar payslip deductions, -50 overdraft floor, and shop/equipped item mo
   assert.equal(rotSlip.gross, 220);
   assert.equal(rotSlip.net, 220 - SCHOLAR_DIGS_RENT - SCHOLAR_BUS_KIT - 30);
 
-  // Overdraft floor stops spending beyond -£50
-  assert.equal(ALL_ITEMS.length, 8);
-  const broke = { ...career, player: { ...career.player, cash: OVERDRAFT_FLOOR + 5 } };
+  // UK U18 £0 card floor & -£25 emergency buffer
+  assert.equal(OVERDRAFT_FLOOR, -25);
+  assert.equal(ALL_ITEMS.length, 9);
+  assert.ok(ALL_ITEMS.some((i) => i.id === 'noise_headphones'));
+  const broke = { ...career, player: { ...career.player, cash: 5 } };
   const blocked = purchaseOrEquipItem(broke, 'vintage_boots');
   assert.equal(blocked.ok, false);
-  assert.equal(blocked.save.player.cash, OVERDRAFT_FLOOR + 5);
+  assert.equal(blocked.save.player.cash, 5);
 
   // Purchase & equip Vintage Leather Boots -> +1 passing
   const rich = { ...career, player: { ...career.player, cash: 400 } };
@@ -801,5 +846,283 @@ test('living news wire non-repeat buffer blocks repeats across 14 days and cycle
   assert.equal(batch.entries.length, NEWS_FEED_SIZE);
   assert.equal(new Set(batch.entries.map((e) => e.id)).size, NEWS_FEED_SIZE);
   assert.equal(new Set(batch.entries.map((e) => e.category)).size, NEWS_FEED_SIZE);
+});
+
+test('v0.2 UK U18 economy: emergency buffer, financial distress, buddy/lender loans, compounding, and pawn', () => {
+  const base = createNewCareer('Econ Tester', 'MID', 'arsnal', () => 0.5).player;
+
+  // Mandatory charge breaching -£25 caps cash and triggers financial distress
+  const hit = applyMandatoryCharge({ ...base, cash: 5 }, 50);
+  assert.equal(hit.player.cash, UK_U18_EMERGENCY_BUFFER);
+  assert.equal(hit.enteredDistress, true);
+  assert.equal(hit.player.financialDistress, true);
+  assert.ok(hasStatus(hit.player, 'financial_distress'));
+
+  // Buddy loan pass (nat 20) & fail (nat 1)
+  const buddyOk = requestBuddyLoan({ ...base, cash: 10 }, 40, 20);
+  assert.equal(buddyOk.ok, true);
+  assert.equal(buddyOk.player.cash, 50);
+  assert.equal(buddyOk.player.debt, 40);
+
+  const buddyFail = requestBuddyLoan({ ...base, cash: 10 }, 40, 1);
+  assert.equal(buddyFail.ok, false);
+  assert.ok(hasStatus(buddyFail.player, 'tight_pockets'));
+
+  // Lender advance capped at £100 principal and compounds weekly
+  const capped = requestLenderAdvance(base, MAX_LENDER_LOAN + 50, 0.2);
+  assert.equal(capped.ok, false);
+
+  const adv = requestLenderAdvance({ ...base, cash: 0 }, 60, 0.2);
+  assert.equal(adv.ok, true);
+  assert.equal(adv.player.cash, 60);
+  const compounded = compoundWeeklyLoans(adv.player, adv.player.dayIndex + 7);
+  assert.ok(compounded.interestCharged > 0);
+  assert.ok(compounded.player.loans[0].balance > 60);
+
+  // Overdue repayment clears debt and distress
+  const loanId = adv.player.loans[0].id;
+  const repaid = repayLoan({ ...adv.player, cash: 200 }, loanId);
+  assert.equal(repaid.ok, true);
+  assert.equal(repaid.player.debt, 0);
+
+  // Pawn resale restores cash and lifts distress
+  const boots = ALL_ITEMS.find((i) => i.id === 'vintage_boots')!;
+  const pawned = pawnOrSellGear({ ...hit.player, inventory: [boots.id], equippedItemId: boots.id }, boots);
+  assert.equal(pawned.ok, true);
+  assert.equal(pawned.player.equippedItemId, null);
+  assert.ok(pawned.player.cash > hit.player.cash);
+});
+
+test('v0.2 activeStatuses[] grant, refresh, expire, and respect MAX_ACTIVE_STATUSES cap', () => {
+  let p = createNewCareer('Status Tester', 'ST', 'chelsee', () => 0.5).player;
+  const ids = [
+    'fired_up',
+    'in_the_zone',
+    'well_rested',
+    'media_darling',
+    'lucky_boots',
+    'hot_streak',
+    'sleep_deprived',
+  ] as const;
+
+  for (const id of ids) {
+    p = grantStatus(p, id, 2);
+  }
+  assert.equal(p.activeStatuses.length, MAX_ACTIVE_STATUSES);
+
+  // Refreshing an existing status must not duplicate it
+  p = grantStatus(p, 'sleep_deprived', 4);
+  assert.equal(p.activeStatuses.filter((s) => s.id === 'sleep_deprived').length, 1);
+
+  const ticked = tickActiveStatuses(p, 2);
+  assert.equal(ticked.expired.length >= 1, true);
+  assert.ok(ticked.player.activeStatuses.some((s) => s.id === 'sleep_deprived'));
+});
+
+test('v0.2 attribute gates, injury severity tiers, schema v2 migration, post-match tags, and cooldown bags', () => {
+  const gatedEvents = ALL_EVENTS.filter((e) => e.choices.some((c) => Boolean(c.minStat)));
+  assert.ok(gatedEvents.length >= 15, `Expected >=15 minStat-gated events, got ${gatedEvents.length}`);
+
+  assert.equal(getInjurySeverity(0), 'NONE');
+  assert.equal(getInjurySeverity(2), 'KNOCK');
+  assert.equal(getInjurySeverity(4), 'STRAIN');
+  assert.equal(getInjurySeverity(7), 'SERIOUS');
+
+  const legacy = createNewCareer('Legacy V1', 'DEF', 'arsnal', () => 0.5);
+  const rawLegacy = { ...legacy, schemaVersion: 1, player: { ...legacy.player, injured: true, injuryDays: 0 } };
+  const migrated = migrateSave(rawLegacy, ALL_CLUBS, legacy.league);
+  assert.equal(migrated.schemaVersion, SAVE_SCHEMA_VERSION);
+  assert.equal(migrated.player.injured, false);
+  assert.equal(migrated.player.injurySeverity, 'NONE');
+  assert.ok(Array.isArray(migrated.followUpQueue));
+  assert.ok(Array.isArray(migrated.player.loans));
+
+  const redActions = getDynamicPostMatchActions({
+    won: false,
+    drew: false,
+    goalDiff: -1,
+    rating: 4.5,
+    isDerby: false,
+    gotRed: true,
+    isInjured: false,
+    playerGoals: 0,
+    hasDebtStress: false,
+    hasTabloidHeat: false,
+    rivalMatch: false,
+  });
+  assert.equal(redActions.length, 4);
+  assert.ok(redActions.some((a) => a.tag === '[RED]'));
+
+  const winActions = getDynamicPostMatchActions({
+    won: true,
+    drew: false,
+    goalDiff: 3,
+    rating: 8.6,
+    isDerby: true,
+    gotRed: false,
+    isInjured: false,
+    playerGoals: 2,
+    hasDebtStress: false,
+    hasTabloidHeat: false,
+    rivalMatch: true,
+  });
+  assert.ok(winActions.some((a) => a.tag === '[BLOWOUT]'));
+  assert.ok(winActions.some((a) => a.tag === '[GRUDGE]'));
+
+  const pool = [{ id: 'a' }, { id: 'b' }];
+  const first = pickFromCooldownBag(pool, {}, 0, 5, () => 0);
+  const second = pickFromCooldownBag(pool, first.nextCooldowns, 1, 5, () => 0);
+  assert.notEqual(first.item.id, second.item.id);
+});
+
+test('v0.2.1 Berger round-robin generates 380 full / 190 half fixtures with zero duplicates or self-matches', () => {
+  const half = generateLeagueRoundRobin(ALL_CLUBS, () => 0.5, { halfOnly: true });
+  const full = generateLeagueRoundRobin(ALL_CLUBS, () => 0.5, { halfOnly: false });
+  assert.equal(half.length, 190);
+  assert.equal(full.length, 380);
+
+  const halfPairs = new Set<string>();
+  for (const fx of half) {
+    assert.notEqual(fx.homeClubId, fx.awayClubId, `Self-match on ${fx.id}`);
+    const key = [fx.homeClubId, fx.awayClubId].sort().join('::');
+    assert.equal(halfPairs.has(key), false, `Duplicate pairing in first half: ${key}`);
+    halfPairs.add(key);
+  }
+  assert.equal(halfPairs.size, 190);
+
+  const directed = new Set<string>();
+  for (const fx of full) {
+    assert.notEqual(fx.homeClubId, fx.awayClubId);
+    const key = `${fx.homeClubId}->${fx.awayClubId}`;
+    assert.equal(directed.has(key), false, `Duplicate directed fixture: ${key}`);
+    directed.add(key);
+  }
+  assert.equal(directed.size, 380);
+});
+
+test('v0.2.1 club rivalries are 100% symmetric across bitter and moderate tiers', () => {
+  for (const a of ALL_CLUBS) {
+    for (const b of ALL_CLUBS) {
+      if (a.id === b.id) continue;
+      assert.equal(
+        getRivalryTier(a.id, b.id, ALL_CLUBS),
+        getRivalryTier(b.id, a.id, ALL_CLUBS),
+        `Asymmetric rivalry between ${a.code} and ${b.code}`,
+      );
+    }
+  }
+  assert.equal(getRivalryTier('arsnal', 'totnum', ALL_CLUBS), 'BITTER');
+  assert.equal(getRivalryTier('manchest_unite', 'livepool', ALL_CLUBS), 'BITTER');
+  assert.equal(getRivalryTier('newcastl', 'slumberland', ALL_CLUBS), 'BITTER');
+  assert.equal(getRivalryTier('arsnal', 'hullabaloo', ALL_CLUBS), 'NEUTRAL');
+});
+
+test('v0.2.1 [MELTDOWN], matchPressure, and STEP UP rally speech mechanics work cleanly', () => {
+  const giant = { ...getClubById('manchest_shity'), attack: 99, defense: 99 };
+  const mid = { ...getClubById('breadford'), attack: 74, defense: 74 };
+
+  const meltdownGiant = getEffectiveClubOvr(giant, { clubId: giant.id, morale: 10, momentum: -3 });
+  const hotMid = getEffectiveClubOvr(mid, { clubId: mid.id, morale: 92, momentum: 3 });
+  assert.equal(meltdownGiant.isMeltdown, true);
+  assert.ok(
+    meltdownGiant.effectiveOvr < hotMid.effectiveOvr,
+    `Expected meltdown giant (${meltdownGiant.effectiveOvr}) < hot mid-table (${hotMid.effectiveOvr})`,
+  );
+
+  const neutralP = calculateMatchPressure({
+    rivalryTier: 'NEUTRAL',
+    oppEffectiveOvr: 75,
+    playerEffectiveOvr: 75,
+    teamMorale: 50,
+  });
+  const modP = calculateMatchPressure({
+    rivalryTier: 'MODERATE',
+    oppEffectiveOvr: 75,
+    playerEffectiveOvr: 75,
+    teamMorale: 50,
+  });
+  const bitterP = calculateMatchPressure({
+    rivalryTier: 'BITTER',
+    oppEffectiveOvr: 75,
+    playerEffectiveOvr: 75,
+    teamMorale: 50,
+  });
+  assert.equal(modP.pressure, neutralP.pressure + 1);
+  assert.equal(bitterP.pressure, neutralP.pressure + 2);
+
+  // STEP UP 1/3 gate
+  assert.equal(
+    shouldTriggerStepUp({ oppEffectiveOvr: 90, playerEffectiveOvr: 70, teamMorale: 50, rivalryTier: 'NEUTRAL', rng: () => 0.1 }),
+    true,
+  );
+  assert.equal(
+    shouldTriggerStepUp({ oppEffectiveOvr: 90, playerEffectiveOvr: 70, teamMorale: 50, rivalryTier: 'NEUTRAL', rng: () => 0.5 }),
+    false,
+  );
+
+  const baseCareer = createNewCareer('Captain Kid', 'MID', 'hullabaloo', () => 0.5, 'old_head');
+  const crit = resolveStepUpSpeech(baseCareer.player, 'Hullabaloo', 20);
+  assert.equal(crit.statusGrant, 'giant_killer');
+  assert.equal(crit.bonusStatus, 'fired_up');
+  assert.equal(crit.moraleDelta, 15);
+
+  const ok = resolveStepUpSpeech({ ...baseCareer.player, stats: { ...baseCareer.player.stats, morale: 50 } }, 'Hullabaloo', 11);
+  assert.equal(ok.statusGrant, 'rallied');
+  assert.equal(ok.originBonus, 2);
+
+  const fail = resolveStepUpSpeech(baseCareer.player, 'Hullabaloo', 1);
+  assert.equal(fail.statusGrant, 'flat_speech');
+  assert.equal(fail.moraleDelta, -5);
+});
+
+test('v0.2.1 all 5 Origin Traits, U19 age bias, Grafter immunity, Maverick loan bonus, and schema v2 backfill', () => {
+  assert.equal(Object.keys(ORIGIN_TRAITS).length, 5);
+
+  const base = createNewCareer('Origin Base', 'MID', 'arsnal', () => 0.5);
+  const golden = createNewCareer('Golden', 'MID', 'arsnal', () => 0.5, 'academy_golden_boy');
+  assert.equal(golden.player.approval, base.player.approval + 10);
+  assert.equal(golden.player.stats.passing, base.player.stats.passing + 2);
+  const goldenHard = golden.player.teammates!.find((t) => t.personality === 'HARD_LEADER')!;
+  const baseHard = base.player.teammates!.find((t) => t.personality === 'HARD_LEADER')!;
+  assert.ok(goldenHard.approval < baseHard.approval);
+
+  const oldHead = createNewCareer('Old Head', 'MID', 'arsnal', () => 0.5, 'old_head');
+  assert.equal(computeInitialSquadRespect(18, undefined), 42);
+  assert.equal(computeInitialSquadRespect(18, 'old_head'), 52);
+  assert.equal(oldHead.player.squadRespect, 52);
+  assert.equal(oldHead.player.stats.pace, base.player.stats.pace - 1);
+
+  const street = createNewCareer('Street', 'MID', 'arsnal', () => 0.5, 'street_cage_baller');
+  assert.equal(street.player.stats.pace, base.player.stats.pace + 2);
+  assert.equal(street.player.stats.shooting, base.player.stats.shooting + 2);
+
+  // Grafter skips first heavy_legs of the week
+  const grafter = createNewCareer('Grafter', 'MID', 'arsnal', () => 0.5, 'grafter');
+  const g1 = performMorningTraining({ ...grafter, player: { ...grafter.player, trainStreak: 2 } }, () => 0.5);
+  assert.equal(hasStatus(g1.save.player, 'heavy_legs'), false);
+  assert.equal(g1.save.player.heavyLegsImmuneUsedWeek, grafter.player.week);
+  const g2 = performMorningTraining({ ...g1.save, player: { ...g1.save.player, morningDone: false, trainStreak: 2 } }, () => 0.5);
+  assert.equal(hasStatus(g2.save.player, 'heavy_legs'), true);
+
+  // Silver-Tongued Maverick gets +2 bonus on buddy loans
+  const mav = createNewCareer('Mav', 'MID', 'arsnal', () => 0.5, 'silver_tongued_maverick');
+  const loanRes = askBuddyForLoan(mav, 40, 12);
+  assert.equal(loanRes.ok, true);
+
+  // Teammates cover all 5 personalities
+  const personalities = new Set(buildClubTeammates('Kenji Sato', 18, 'grafter').map((t) => t.personality));
+  assert.equal(personalities.size, 5);
+
+  // migrateSave keeps schemaVersion 2 and backfills v0.2.1 defaults
+  const rawV2Old = {
+    ...base,
+    clubStates: undefined,
+    player: { ...base.player, squadRespect: undefined, teammates: undefined, originTraitId: undefined },
+  };
+  const healed = migrateSave(rawV2Old, ALL_CLUBS, base.league);
+  assert.equal(healed.schemaVersion, 2);
+  assert.ok(healed.clubStates && Object.keys(healed.clubStates).length === 20);
+  assert.equal(typeof healed.player.squadRespect, 'number');
+  assert.equal(healed.player.teammates?.length, 5);
 });
 

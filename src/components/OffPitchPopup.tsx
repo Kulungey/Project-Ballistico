@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDeltasList, resolveDiceRoll } from '../game/engine';
+import { playCritFanfare, playInjurySnap, playStampThud } from '../game/sound';
 import type { DiceBreakdown, EventChoice, EventOutcome, GameEvent, PlayerState } from '../game/types';
 import {
   AnimatedDieBox,
   ChoiceButtonWithOdds,
+  checkMinStatLocked,
   formatDiceReceipt,
   useAnimatedRollDelay,
 } from './DiceRollWidget';
@@ -13,6 +15,7 @@ interface OffPitchPopupProps {
   event: GameEvent;
   player: PlayerState;
   dateLabel: string;
+  sfxEnabled?: boolean;
   onComplete: (choice: EventChoice, dice: DiceBreakdown, outcome: EventOutcome) => void;
 }
 
@@ -24,9 +27,16 @@ const SUBTYPE_LABEL: Record<string, string> = {
   pre_match: 'PRE-MATCH',
   match: 'MATCH EVENT',
   post_match: 'POST-MATCH',
+  press: 'PRESS & WIRE',
 };
 
-export function OffPitchPopup({ event, player, dateLabel, onComplete }: OffPitchPopupProps) {
+export function OffPitchPopup({
+  event,
+  player,
+  dateLabel,
+  sfxEnabled = false,
+  onComplete,
+}: OffPitchPopupProps) {
   const [resolved, setResolved] = useState<{
     choice: EventChoice;
     dice: DiceBreakdown;
@@ -44,22 +54,34 @@ export function OffPitchPopup({ event, player, dateLabel, onComplete }: OffPitch
 
   const handlePick = useCallback(
     (choice: EventChoice) => {
+      if (checkMinStatLocked(player, choice).locked) return;
       const dice = resolveDiceRoll(player, choice, undefined, {
         eventSubtype: event.subtype,
         eventId: event.id,
-        isPresser: event.id.includes('presser') || event.id === 'sol_press_cliches',
+        isPresser: event.id.includes('presser') || event.id.includes('press'),
         isLinkUp: event.id.includes('buddy') || event.id === 'sol_chips_with_buddy',
+        isSocial: event.subtype === 'party' || event.subtype === 'explore',
+        isDecision: true,
       });
       const outcome = choice.outcomes[dice.tier];
       setResolved({ choice, dice, outcome });
+      const playOutcomeSfx = () => {
+        if (dice.tier === 'critical_success') playCritFanfare(sfxEnabled);
+        else if ((outcome.deltas.injuryDays ?? 0) > 0) playInjurySnap(sfxEnabled);
+        else playStampThud(sfxEnabled);
+      };
       if (rollDelay > 0) {
         setRolling(true);
-        timerRef.current = window.setTimeout(() => setRolling(false), rollDelay);
+        timerRef.current = window.setTimeout(() => {
+          setRolling(false);
+          playOutcomeSfx();
+        }, rollDelay);
       } else {
         setRolling(false);
+        playOutcomeSfx();
       }
     },
-    [player, event, rollDelay],
+    [player, event, rollDelay, sfxEnabled],
   );
 
   const handleQuietContinue = useCallback(() => {
@@ -111,6 +133,8 @@ export function OffPitchPopup({ event, player, dateLabel, onComplete }: OffPitch
     return () => window.removeEventListener('keydown', onKey);
   }, [event, resolved, rolling, handlePick, handleQuietContinue, onComplete]);
 
+  const promptText = event.description;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -118,14 +142,25 @@ export function OffPitchPopup({ event, player, dateLabel, onComplete }: OffPitch
       aria-modal="true"
       aria-labelledby="popup-event-title"
     >
-      <div className="zine-modal w-full max-w-[660px] max-h-[90vh] overflow-y-auto text-[#111111] animate-reveal-up">
+      <div className="zine-modal w-full max-w-[680px] max-h-[90vh] overflow-y-auto text-[#111111] animate-reveal-up">
         <div className="px-5 py-2.5 bg-[#111111] text-[#F4F3EE] flex items-center justify-between gap-3 font-mono text-[10px]">
-          <span>{event.quiet ? 'QUIET MOMENT / NO DICE' : SUBTYPE_LABEL[event.subtype] ?? 'EVENT'}</span>
+          <span>
+            {event.quiet
+              ? 'QUIET MOMENT / NO DICE'
+              : event.followUpOnly
+                ? 'FOLLOW-UP CONSEQUENCE'
+                : event.awayOnly
+                  ? 'AWAY-DAY CHAOS'
+                  : SUBTYPE_LABEL[event.subtype] ?? 'EVENT'}
+          </span>
           <span>{dateLabel}</span>
         </div>
 
         <div className="p-5 flex flex-col gap-3.5 bg-[#F4F3EE]">
-          <PlaceholderArtBox label={event.illustration_placeholder} className="h-32 sm:h-36" />
+          <PlaceholderArtBox
+            label={event.illustration_placeholder ?? (event.awayOnly ? 'FIG. 06 / AWAY HOTEL' : 'FIG. 02 / PITCH SIDE')}
+            className="h-32 sm:h-36"
+          />
 
           <h2
             id="popup-event-title"
@@ -136,7 +171,7 @@ export function OffPitchPopup({ event, player, dateLabel, onComplete }: OffPitch
 
           {event.quiet ? (
             <>
-              <p className="text-sm leading-relaxed text-[#111111]">{event.description}</p>
+              <p className="text-sm leading-relaxed text-[#111111]">{promptText}</p>
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#111111]">
                 <span className="font-mono text-xs font-bold">
                   {formatDeltasList(event.quietDelta ?? { morale: 1 })
@@ -154,19 +189,21 @@ export function OffPitchPopup({ event, player, dateLabel, onComplete }: OffPitch
             </>
           ) : !resolved ? (
             <>
-              <p className="text-sm leading-relaxed text-[#111111]">{event.description}</p>
+              <p className="text-sm leading-relaxed text-[#111111]">{promptText}</p>
               <div className="flex flex-col gap-2">
                 {event.choices.map((choice, idx) => (
                   <ChoiceButtonWithOdds
-                    key={choice.id}
+                    key={choice.id ?? idx}
                     choice={choice}
                     index={idx}
                     player={player}
                     ctx={{
                       eventSubtype: event.subtype,
                       eventId: event.id,
-                      isPresser: event.id.includes('presser') || event.id === 'sol_press_cliches',
+                      isPresser: event.id.includes('presser') || event.id.includes('press'),
                       isLinkUp: event.id.includes('buddy') || event.id === 'sol_chips_with_buddy',
+                      isSocial: event.subtype === 'party' || event.subtype === 'explore',
+                      isDecision: true,
                     }}
                     onSelect={handlePick}
                   />
@@ -180,6 +217,7 @@ export function OffPitchPopup({ event, player, dateLabel, onComplete }: OffPitch
                   finalRoll={resolved.dice.roll}
                   rolling={rolling}
                   stampLabel={resolved.dice.stampLabel}
+                  sfxEnabled={sfxEnabled}
                 />
                 {!rolling && (
                   <div className="font-mono tabular-nums text-[11px] font-semibold border-t border-[#111111]/40 pt-2">
@@ -203,6 +241,11 @@ export function OffPitchPopup({ event, player, dateLabel, onComplete }: OffPitch
                         {d.label} {d.value}
                       </span>
                     ))}
+                    {resolved.choice.followUpEventId && (
+                      <span className="border border-[#111111] bg-[#E6E4DC] px-1.5 py-0.5 text-[10px]">
+                        [!] ECHO IN {resolved.choice.followUpDelayDays ?? 2}D
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex justify-end pt-1">

@@ -1,31 +1,58 @@
 import { useState, type FormEvent } from 'react';
 import {
   ALL_CLUBS,
+  ORIGIN_TRAITS,
+  ORIGIN_TRAIT_LIST,
   POSITION_TRAITS,
   STAT_LABELS,
   createStartingStats,
   generateRandomPlayerName,
 } from '../game/engine';
-import type { Position } from '../game/types';
+import type { OriginTraitId, Position } from '../game/types';
 
 interface PlayerCreationProps {
   onBack: () => void;
-  onCreate: (name: string, position: Position, clubId: string) => void;
+  onCreate: (name: string, position: Position, clubId: string, originTraitId: OriginTraitId) => void;
 }
 
-const POSITION_INFO: Array<{ code: Position; title: string; summary: string }> = [
-  { code: 'ST', title: 'Striker', summary: '+2 role bonus on Shooting & Pace' },
-  { code: 'MID', title: 'Midfielder', summary: '+2 role bonus on Passing & Stamina' },
-  { code: 'DEF', title: 'Defender', summary: '+2 role bonus on Stamina & Passing' },
+const POSITION_INFO: Array<{ code: Position; title: string; summary: string; tooltip: string }> = [
+  {
+    code: 'ST',
+    title: 'Striker',
+    summary: '+2 role bonus on Finishing & Pace',
+    tooltip: 'Dominates 1v1 Finishing & Counter-Attack Pace checks.',
+  },
+  {
+    code: 'MID',
+    title: 'Midfielder',
+    summary: '+2 role bonus on Technique & Fitness',
+    tooltip: 'Dominates wet-weather Passing & 90-minute Fitness checks.',
+  },
+  {
+    code: 'DEF',
+    title: 'Defender',
+    summary: '+2 role bonus on Fitness & Technique',
+    tooltip: 'Dominates defensive duels, aerial grit, and late-game composure.',
+  },
 ];
 
 export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
   const [name, setName] = useState(() => generateRandomPlayerName());
   const [position, setPosition] = useState<Position>('ST');
   const [clubId, setClubId] = useState(ALL_CLUBS[0].id);
+  const [originTraitId, setOriginTraitId] = useState<OriginTraitId>('academy_golden_boy');
   const [error, setError] = useState('');
 
-  const previewStats = createStartingStats(position);
+  const basePreview = createStartingStats(position);
+  const activeOrigin = ORIGIN_TRAITS[originTraitId];
+  const previewStats = {
+    pace: Math.max(1, Math.min(99, basePreview.pace + (activeOrigin.statMods.pace ?? 0))),
+    shooting: Math.max(1, Math.min(99, basePreview.shooting + (activeOrigin.statMods.shooting ?? 0))),
+    passing: Math.max(1, Math.min(99, basePreview.passing + (activeOrigin.statMods.passing ?? 0))),
+    stamina: Math.max(1, Math.min(99, basePreview.stamina + (activeOrigin.statMods.stamina ?? 0))),
+    morale: Math.max(1, Math.min(99, basePreview.morale + (activeOrigin.statMods.morale ?? 0))),
+    form: Math.max(1, Math.min(99, basePreview.form + (activeOrigin.statMods.form ?? 0))),
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -35,7 +62,7 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
       return;
     }
     setError('');
-    onCreate(trimmed, position, clubId);
+    onCreate(trimmed, position, clubId, originTraitId);
   };
 
   return (
@@ -97,7 +124,7 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
             </div>
 
             <div>
-              <span className="block text-[11px] font-mono font-bold mb-1.5">POSITION</span>
+              <span className="block text-[11px] font-mono font-bold mb-1.5">POSITION ARCHETYPE</span>
               <div className="flex flex-col gap-1.5">
                 {POSITION_INFO.map((pos) => {
                   const active = position === pos.code;
@@ -116,8 +143,39 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
                         <div className={`text-[11px] font-mono ${active ? 'text-[#E6E4DC]' : 'text-[#9A9890]'}`}>
                           {pos.summary}
                         </div>
+                        <div className={`text-[10px] font-mono mt-0.5 ${active ? 'text-[#F4F3EE]/85' : 'text-[#111111]/75'}`}>
+                          {pos.tooltip}
+                        </div>
                       </div>
                       {active && <span className="font-mono text-xs">[x]</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-mono font-bold mb-1.5">ORIGIN TRAIT (PICK 1 OF 5)</span>
+              <div className="flex flex-col gap-1.5">
+                {ORIGIN_TRAIT_LIST.map((trait) => {
+                  const active = originTraitId === trait.id;
+                  return (
+                    <button
+                      key={trait.id}
+                      type="button"
+                      onClick={() => setOriginTraitId(trait.id)}
+                      aria-pressed={active}
+                      className={`w-full text-left border border-[#111111] px-3 py-1.5 transition-colors ${
+                        active ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE] text-[#111111] hover:bg-[#E6E4DC]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold">{trait.name}</span>
+                        <span className="font-mono text-[9px] font-bold">{trait.statStamp}</span>
+                      </div>
+                      <div className={`font-mono text-[9px] leading-tight mt-0.5 ${active ? 'text-[#E6E4DC]' : 'text-[#111111]/80'}`}>
+                        + {trait.perkStamp} / - {trait.tradeoffStamp}
+                      </div>
                     </button>
                   );
                 })}
@@ -146,11 +204,11 @@ export function PlayerCreation({ onBack, onCreate }: PlayerCreationProps) {
 
           <div className="lg:col-span-7">
             <div className="flex items-baseline justify-between mb-1.5">
-              <span className="text-[11px] font-mono font-bold">CLUB ({ALL_CLUBS.length})</span>
+              <span className="text-[11px] font-mono font-bold">CLUB ({ALL_CLUBS.length} — 2026-27 EPL)</span>
               <span className="text-[10px] font-mono text-[#9A9890]">ATT / DEF / REP</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[440px] overflow-y-auto pr-1">
               {ALL_CLUBS.map((club) => {
                 const selected = club.id === clubId;
                 return (

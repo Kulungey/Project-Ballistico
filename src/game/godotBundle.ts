@@ -5,6 +5,7 @@ import mainGd from '../../godot/scripts/Main.gd?raw';
 import clubsJson from '../data/clubs.json?raw';
 import eventsJson from '../data/events.json?raw';
 import itemsJson from '../data/items.json?raw';
+import newsPoolJson from '../data/news_pool.json?raw';
 
 export interface GodotProjectFile {
   path: string;
@@ -23,25 +24,31 @@ export const GODOT_PROJECT_FILES: GodotProjectFile[] = [
   {
     path: 'data/clubs.json',
     filename: 'clubs.json',
-    description: '10 broadcast-legal parody league clubs with stadiums, managers, and ratings.',
+    description: '20 broadcast-legal parody EPL clubs with symmetric rivalries, stadiums, managers, and ratings.',
     content: clubsJson,
   },
   {
     path: 'data/events.json',
     filename: 'events.json',
-    description: '72 deadpan in-pitch, off-pitch, slice-of-life, and tunnel homage events.',
+    description: '80 deadpan in-pitch, off-pitch, away-day hotel, follow-up, and tunnel homage events.',
     content: eventsJson,
   },
   {
     path: 'data/items.json',
     filename: 'items.json',
-    description: '8 High Street shop gear items and instant-use consumables.',
+    description: '9 High Street shop gear items, consumables, and resale prices.',
     content: itemsJson,
+  },
+  {
+    path: 'data/news_pool.json',
+    filename: 'news_pool.json',
+    description: '64 table-synced news wire headlines covering clubs, Europe, records, and oddities.',
+    content: newsPoolJson,
   },
   {
     path: 'scripts/GameManager.gd',
     filename: 'GameManager.gd',
-    description: 'Autoload singleton: JSON loader, cash/economy, d20 dice math, league sim, and user://save.json.',
+    description: 'Autoload singleton (v0.2.1): 20-club Berger round-robin, rivalries, morale/meltdowns, squad respect, origins, statuses, UK U18 loans, and schema v2 migration.',
     content: gameManagerGd,
   },
   {
@@ -53,7 +60,7 @@ export const GODOT_PROJECT_FILES: GodotProjectFile[] = [
   {
     path: 'scenes/Main.tscn',
     filename: 'Main.tscn',
-    description: 'Minimal root scene wired directly to res://scripts/Main.gd.',
+    description: 'Minimal root scene wired directly to res://scripts/Main.gd with node-path contract.',
     content: mainTscn,
   },
 ];
@@ -63,7 +70,8 @@ export const GODOT_FOLDER_TREE = `project_ballistico/
 |-- data/
 |   |-- clubs.json
 |   |-- events.json
-|   \`-- items.json
+|   |-- items.json
+|   \`-- news_pool.json
 |-- scenes/
 |   \`-- Main.tscn
 \`-- scripts/

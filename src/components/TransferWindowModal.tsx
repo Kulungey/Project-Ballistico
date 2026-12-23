@@ -84,10 +84,20 @@ export function TransferWindowModal({
                         <span className="border border-[#111111] bg-[#E6E4DC] px-1.5 py-0.5 font-mono text-[10px] font-bold">
                           {offer.tag}
                         </span>
+                        {offer.wageOffer && (
+                          <span className="border border-[#111111] bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                            £{offer.wageOffer}/WK
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-[#9A9890] mt-0.5">
                         {offer.pitch} ({club.code} / ATT {club.attack} / DEF {club.defense})
                       </p>
+                      {offer.scoutingReason && (
+                        <p className="font-mono text-[10px] text-[#111111] mt-1">
+                          SCOUT NOTE: {offer.scoutingReason}
+                        </p>
+                      )}
                     </div>
                     <span className="font-mono text-sm font-bold shrink-0">▸</span>
                   </button>

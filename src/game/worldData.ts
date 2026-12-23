@@ -21,38 +21,38 @@ export const CITY_LOCATIONS: CityLocationDef[] = [
   {
     id: 'high_street',
     fig: 'FIG. 01',
-    name: 'High Street & Boot Shop',
+    name: 'High Street & U18 Desk',
     plateCaption: 'FIG. 01 / HIGH STREET',
-    summary: 'Item shop for gear & consumables, or walk past clerks, fans, and regional pundits.',
+    summary: 'Buy gear & consumables, pawn unused kit for cash, or visit the U18 Bank & Loans desk.',
     hasShop: true,
   },
   {
     id: 'club_lounge',
     fig: 'FIG. 02',
-    name: 'Club Lounge & Physio',
+    name: 'Physio Room & Lounge',
     plateCaption: 'FIG. 02 / PHYSIO ROOM',
-    summary: 'Ice baths, fusion guitar cassettes, zinc tape silence, and quiet chats with your Buddy.',
+    summary: 'Targeted rehab, clear Heavy Legs, zinc tape silence, and quick recovery drills.',
   },
   {
     id: 'canal_records',
     fig: 'FIG. 03',
-    name: 'City Canal & Record Shop',
-    plateCaption: 'FIG. 03 / CANAL TOWPATH',
-    summary: 'Damp barges, rare Japanese fusion LPs, indie-rock wingers, and calm +1 Morale walks.',
+    name: 'Local Cafe & Record Shop',
+    plateCaption: 'FIG. 03 / CANAL CAFE',
+    summary: 'Build Buddy trust, ask for a 0% Buddy micro-loan, or bump into Rival gossip over filter coffee.',
   },
   {
     id: 'karaoke_arcade',
     fig: 'FIG. 04',
-    name: 'Karaoke & Arcade Strip',
-    plateCaption: 'FIG. 04 / BOOTH FOUR',
-    summary: 'Captain karaoke duets, dead-serious darts and bowling tiebreakers, humming vending boxes.',
+    name: 'Team Flats & Arcade Strip',
+    plateCaption: 'FIG. 04 / FLATS & ARCADE',
+    summary: 'Quiet rest clears Sleep-Deprived — or gamble on late-night karaoke chaos for squad cohesion.',
   },
   {
     id: 'car_park',
     fig: 'FIG. 05',
-    name: 'Backstreet Car Park',
-    plateCaption: 'FIG. 05 / SODIUM LOT',
-    summary: 'Boxy hatchback deliveries, oversized cones, glowing alley drinks, and quiet night air.',
+    name: 'Stadium Lot & Press Zone',
+    plateCaption: 'FIG. 05 / PRESS LOT',
+    summary: 'Scout the next opponent or leak a deadpan quote straight onto the NEWS / WIRE desk.',
   },
 ];
 
@@ -104,6 +104,8 @@ export interface TeamSheetPlayer {
   name: string;
   statusTag?: 'STARTING' | 'BENCH' | 'DROPPED' | 'BUDDY' | 'RIVAL';
   scoutNote?: string;
+  personality?: 'HARD_LEADER' | 'CHILL_VET' | 'MAVERICK' | 'COMPANY_MAN' | 'QUIET_GRINDER';
+  approval?: number;
 }
 
 export interface TeamSheetData {
@@ -226,6 +228,30 @@ export function generateTeamSheet(
         ...mySquad.bench[2],
         name: player.buddy.name,
         statusTag: 'BUDDY',
+      };
+    }
+  }
+
+  // Attach v0.2.1 teammate personalities & approval onto key dressing-room slots
+  const tmList = player.teammates ?? [];
+  const slotMap: Array<{ tmIdx: number; target: 'xi' | 'bench'; idx: number }> = [
+    { tmIdx: 0, target: 'xi', idx: 2 }, // HARD_LEADER Captain CB
+    { tmIdx: 1, target: 'xi', idx: 6 }, // CHILL_VET Buddy MF
+    { tmIdx: 2, target: 'xi', idx: 7 }, // MAVERICK RW
+    { tmIdx: 3, target: 'xi', idx: 5 }, // COMPANY_MAN CM
+    { tmIdx: 4, target: 'xi', idx: 4 }, // QUIET_GRINDER LB
+  ];
+  for (const s of slotMap) {
+    const tm = tmList[s.tmIdx];
+    if (!tm) continue;
+    const arr = s.target === 'xi' ? mySquad.xi : mySquad.bench;
+    if (arr[s.idx] && arr[s.idx].statusTag !== 'STARTING') {
+      arr[s.idx] = {
+        ...arr[s.idx],
+        name: tm.name,
+        personality: tm.personality,
+        approval: tm.approval,
+        statusTag: tm.isBuddy ? 'BUDDY' : arr[s.idx].statusTag,
       };
     }
   }

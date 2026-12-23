@@ -61,7 +61,7 @@ export function GodotFilesModal({ open, onClose }: GodotFilesModalProps) {
               GODOT 4.X PROJECT FILES
             </h2>
             <p className="text-xs font-mono text-[#E6E4DC]">
-              Synced with TypeScript engine, items, economy &amp; events.
+              Synced with TypeScript v0.2.1 engine, 20 clubs, items, news wire, economy &amp; events.
             </p>
           </div>
           <button

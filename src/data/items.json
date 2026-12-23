@@ -5,7 +5,9 @@
       "name": "Vintage Leather Boots",
       "kind": "gear",
       "price": 120,
-      "effectText": "+1 Passing",
+      "sellPrice": 66,
+      "effectText": "+1 Technique (Passing)",
+      "tradeoffText": "Heavy studs when wet (-1 Pace on heavy mud)",
       "description": "Black calfskin with metal studs and zero neon stripes. Smells faintly of dubbin wax and damp touchlines.",
       "statKey": "passing",
       "rollBonus": 1
@@ -15,7 +17,9 @@
       "name": "Eurobeat Cassette",
       "kind": "gear",
       "price": 80,
+      "sellPrice": 44,
       "effectText": "+1 Pace on away matches",
+      "tradeoffText": "Drains focus during quiet hotel rests",
       "description": "A scuffed chrome tape found behind a hatchback seat. Unplayable at sensible coach volumes.",
       "statKey": "pace",
       "rollBonus": 1
@@ -25,17 +29,23 @@
       "name": "Lucky Striped Boxers",
       "kind": "gear",
       "price": 60,
-      "effectText": "+1 Morale, prank-proof",
+      "sellPrice": 33,
+      "effectText": "+1 Composure (Morale), prank-proof",
+      "tradeoffText": "Do not mention them in a press conference",
       "description": "Thick cotton stripes stitched like a 1994 away collar. Renders you immune to kit-room prank setbacks.",
       "statKey": "morale",
-      "rollBonus": 1
+      "rollBonus": 1,
+      "statusGrant": "lucky_boots",
+      "statusDuration": 2
     },
     {
       "id": "carbon_shinpads",
       "name": "Carbon-Fiber Shin Pads",
       "kind": "gear",
       "price": 150,
+      "sellPrice": 82,
       "effectText": "-30% Injury risk",
+      "tradeoffText": "Zero mercy from old-school tackles in training",
       "description": "Light enough to forget on the peg, stiff enough to deflect a reducer in the eighty-ninth minute."
     },
     {
@@ -43,15 +53,33 @@
       "name": "Oversized Club Scarf",
       "kind": "gear",
       "price": 45,
+      "sellPrice": 25,
       "effectText": "+1 Manager Trust on pressers",
+      "tradeoffText": "Adds Media Darling glare if you slip up",
       "description": "Two yards of scratchy acrylic wool. The press officer silently approves when you wear it indoors."
+    },
+    {
+      "id": "noise_headphones",
+      "name": "Noise-Cancelling Cans",
+      "kind": "gear",
+      "price": 95,
+      "sellPrice": 52,
+      "effectText": "Counters 2 AM hotel fireworks & snoring",
+      "tradeoffText": "Misses the gaffer shouting from the corridor",
+      "countersTag": "FIREWORKS",
+      "description": "Scuffed studio monitors bought near the record shop. Turns a chaotic away hotel floor into dead silence."
     },
     {
       "id": "alley_energy_drink",
       "name": "Alley Vending Energy Drink",
       "kind": "consumable",
       "price": 35,
-      "effectText": "Clears Fatigued, +3 Stamina",
+      "sellPrice": 18,
+      "effectText": "Clears Fatigued, +3 Fitness (Stamina)",
+      "tradeoffText": "Triggers Sugar Crash next day (-1 Composure)",
+      "statusGrant": "fired_up",
+      "statusDuration": 1,
+      "crashStatus": "sugar_crash",
       "description": "Dispensed from a humming blue box behind the car park. Label contains no legally recognized fruit."
     },
     {
@@ -59,7 +87,11 @@
       "name": "Rare Fusion Guitar LP",
       "kind": "consumable",
       "price": 90,
-      "effectText": "+2 Form, +2 Morale",
+      "sellPrice": 50,
+      "effectText": "+2 Form, +2 Composure, In the Zone (2d)",
+      "tradeoffText": "Record-shop owner will never knock a penny off",
+      "statusGrant": "in_the_zone",
+      "statusDuration": 2,
       "description": "A clean 1982 Japanese pressing with a sports car on the sleeve. Straightens out your first touch."
     },
     {
@@ -67,7 +99,11 @@
       "name": "Suspicious Physio Tape",
       "kind": "consumable",
       "price": 50,
-      "effectText": "-2 Injury days",
+      "sellPrice": 26,
+      "effectText": "-2 Injury days (clears injury at 0)",
+      "tradeoffText": "Smells like roofing tar; Heavy Legs (1d)",
+      "statusGrant": "heavy_legs",
+      "statusDuration": 1,
       "description": "Bought off a guy who claims he used to tape ankles for a fourth-tier keeper. Sticks like roofing felt."
     }
   ]

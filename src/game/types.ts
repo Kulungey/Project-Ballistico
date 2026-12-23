@@ -33,6 +33,119 @@ export type ContractVerdictType = 'PRO_CONTRACT' | 'LOAN_EXTENSION' | 'RELEASED'
 
 export type MatchPhase = 'PRE_MATCH' | 'MATCH' | 'POST_MATCH';
 
+export type StatusId =
+  | 'fired_up'
+  | 'in_the_zone'
+  | 'well_rested'
+  | 'media_darling'
+  | 'lucky_boots'
+  | 'hot_streak'
+  | 'sleep_deprived'
+  | 'heavy_legs'
+  | 'tabloid_heat'
+  | 'debt_stress'
+  | 'tight_pockets'
+  | 'locker_room_pariah'
+  | 'financial_distress'
+  | 'restless'
+  | 'sugar_crash'
+  | 'rallied'
+  | 'giant_killer'
+  | 'flat_speech';
+
+export interface ActiveStatus {
+  id: StatusId;
+  label: string;
+  kind: 'buff' | 'debuff';
+  effectText: string;
+  daysLeft: number;
+  rollBonus?: number;
+  statKey?: StatKey;
+  statDelta?: number;
+  matchOnly?: boolean;
+  dailyMorale?: number;
+  dailyTrust?: number;
+  higherFineRisk?: boolean;
+}
+
+export interface LoanRecord {
+  id: string;
+  source: 'buddy' | 'lender';
+  label: string;
+  principal: number;
+  balance: number;
+  weeklyInterestPct: number; // 0 for buddy, 0.15..0.25 for lender
+  dueDayIndex: number;
+  createdDayIndex: number;
+  defaulted?: boolean;
+}
+
+export interface FollowUpEntry {
+  eventId: string;
+  triggerDayIndex: number;
+  reason: string;
+  sourceEventId?: string;
+}
+
+export type InjurySeverity = 'NONE' | 'KNOCK' | 'STRAIN' | 'SERIOUS';
+
+export type DressingRoomMood = 'ELECTRIC' | 'TENSE' | 'MUTINY';
+
+export type PressTone = 'HUMILITY' | 'MAVERICK' | 'VILLAIN';
+
+export type BuddyTier = 'COLD' | 'COOL' | 'RIDE_OR_DIE';
+
+export type RivalTier = 'DISMISSIVE' | 'PETULANT' | 'OBSESSED';
+
+export type RivalryTier = 'NEUTRAL' | 'MODERATE' | 'BITTER';
+
+export type SquadRespectTier = 'OUTCAST' | 'TOLERATED' | 'BACKED' | 'TALISMAN';
+
+export type TeammatePersonality =
+  | 'HARD_LEADER'
+  | 'CHILL_VET'
+  | 'MAVERICK'
+  | 'COMPANY_MAN'
+  | 'QUIET_GRINDER';
+
+export type OriginTraitId =
+  | 'academy_golden_boy'
+  | 'street_cage_baller'
+  | 'old_head'
+  | 'grafter'
+  | 'silver_tongued_maverick';
+
+export interface OriginTraitDef {
+  id: OriginTraitId;
+  name: string;
+  statMods: Partial<Record<StatKey, number>>;
+  statStamp: string;
+  perkStamp: string;
+  tradeoffStamp: string;
+  gafferTrustDelta: number;
+  ignoreU19Penalty?: boolean;
+  hardLeaderDelta: number;
+  quietGrinderDelta: number;
+  chillVetDelta?: number;
+  mediaDarlingAura?: boolean;
+}
+
+export interface TeammateRecord {
+  id: string;
+  name: string;
+  pos: string;
+  age: number;
+  personality: TeammatePersonality;
+  approval: number; // 0..100
+  isCaptain?: boolean;
+  isBuddy?: boolean;
+}
+
+export interface ClubRivalries {
+  bitter: string[]; // 3-letter club codes
+  moderate: string[]; // 3-letter club codes
+}
+
 export interface Club {
   id: string;
   name: string;
@@ -40,10 +153,19 @@ export interface Club {
   attack: number;
   defense: number;
   reputation: number;
+  morale?: number; // 0..100 default 55
+  momentum?: number; // -3..+3 default 0
   placeholder_color: string;
   stadium?: string;
   manager?: string;
   topScorer?: string;
+  rivalries?: ClubRivalries;
+}
+
+export interface ClubDynamicState {
+  clubId: string;
+  morale: number; // 0..100
+  momentum: number; // -3..+3
 }
 
 export interface ShopItem {
@@ -52,9 +174,15 @@ export interface ShopItem {
   kind: 'gear' | 'consumable';
   price: number;
   effectText: string;
+  tradeoffText?: string;
   description: string;
   statKey?: StatKey;
   rollBonus?: number;
+  statusGrant?: StatusId;
+  statusDuration?: number;
+  crashStatus?: StatusId;
+  countersTag?: string;
+  sellPrice?: number;
 }
 
 export interface StatDeltas {
@@ -74,12 +202,20 @@ export interface StatDeltas {
   rival?: number;
   cohesion?: number;
   cash?: number;
+  sharpness?: number;
+  rivalHeat?: number;
 }
 
 export interface EventOutcome {
   text: string;
   deltas: StatDeltas;
   log: string;
+}
+
+export interface EventMinStat {
+  stat: StatKey;
+  value: number;
+  label?: string;
 }
 
 export interface EventChoice {
@@ -89,6 +225,14 @@ export interface EventChoice {
   dc: number;
   reckless?: boolean;
   riskTag?: 'SAFE' | 'BALANCED' | 'WILDCARD';
+  minStat?: EventMinStat;
+  followUpEventId?: string;
+  followUpDelayDays?: number;
+  followUpReason?: string;
+  statusOnSuccess?: StatusId | { id: StatusId; days?: number };
+  statusOnFail?: StatusId | { id: StatusId; days?: number };
+  pressToneShift?: PressTone;
+  quoteTemplate?: string;
   outcomes: Record<OutcomeTier, EventOutcome>;
 }
 
@@ -103,6 +247,9 @@ export interface GameEvent {
   location?: CityLocationId;
   quiet?: boolean;
   quietDelta?: StatDeltas;
+  awayOnly?: boolean;
+  followUpOnly?: boolean;
+  counteredByItemId?: string;
   choices: EventChoice[];
 }
 
@@ -127,6 +274,7 @@ export interface Fixture {
   restRuleTag?: string;
   isDerby?: boolean;
   derbyLabel?: string;
+  rivalryTier?: RivalryTier;
   weather?: WeatherTag;
 }
 
@@ -156,7 +304,7 @@ export interface Relationship {
   role: string;
   clubId: string;
   affinity: number; // -5 to +5
-  affinityScore?: number; // 0 to 100 (70+ unlocks cover-up and link-up bonus)
+  affinityScore?: number; // 0 to 100
   quirk: string;
   squadStatus?: 'STARTING' | 'BENCH' | 'DROPPED';
   form?: number;
@@ -173,6 +321,7 @@ export interface PayslipRecord {
   busKit: number;
   goalBonus: number;
   fines: number;
+  interestCharged?: number;
   net: number;
   balanceAfter: number;
 }
@@ -201,7 +350,7 @@ export interface LeagueWireItem {
   headline: string;
 }
 
-export type NewsCategory = 'TABLE' | 'EUROPE' | 'RECORD' | 'LOCAL' | 'ODDITY';
+export type NewsCategory = 'TABLE' | 'EUROPE' | 'RECORD' | 'LOCAL' | 'ODDITY' | 'QUOTE' | 'RUMOUR';
 
 export interface NewsHistoryItem {
   id: string;
@@ -248,6 +397,8 @@ export interface TransferOffer {
   approvalDelta: number;
   moraleDelta: number;
   tag: string;
+  wageOffer?: number;
+  scoutingReason?: string;
 }
 
 export interface SeasonAwardSummary {
@@ -271,6 +422,20 @@ export interface RollContext {
   isAway?: boolean;
   isPresser?: boolean;
   isLinkUp?: boolean;
+  isSocial?: boolean;
+  isDecision?: boolean;
+  isMatch?: boolean;
+  pressureDCBonus?: number;
+  pressureLabel?: string;
+  playingThroughPain?: boolean;
+  rivalryTier?: RivalryTier;
+  teamMorale?: number;
+  isUnderdog?: boolean;
+  isChaosEvent?: boolean;
+  isAuthorityCheck?: boolean;
+  isFlairCheck?: boolean;
+  isLoanCheck?: boolean;
+  isRallySpeech?: boolean;
   extraBonus?: number;
   extraBonusLabel?: string;
 }
@@ -305,26 +470,40 @@ export interface PlayerState {
   season: number;
   week: number;
   dayIndex: number;
-  approval: number; // Manager Trust 0..100
+  approval: number; // Manager Trust 0..100 (mirrored as gafferTrust)
+  gafferTrust: number; // 0..100
   trainStreak: number;
   moodTags: MoodTag[];
+  activeStatuses: ActiveStatus[];
   traits: PlayerTrait[];
   yellowCards: number;
   suspendedMatches: number;
   injuryDays: number;
+  injurySeverity: InjurySeverity;
   injured?: boolean;
+  playedThroughPain?: boolean;
   buddy: Relationship | null;
   rival: Relationship | null;
+  buddyTrust: number; // 0..100
+  rivalHeat: number; // 0..100
+  dressingRoomMood: DressingRoomMood;
+  pressTone: PressTone;
+  lastQuote?: string;
   trophies: TrophyRecord[];
   seasonGoals: number;
   seasonAssists: number;
   stats: PlayerStats;
+  matchSharpness: number; // 0..100 rolling 3-match momentum
+  recentRatings: number[];
   goals: number;
   assists: number;
   appearances: number;
   titles: number;
-  // Final Demo economy, daily loop & squad fields
+  // Economy, UK U18 rules & debt
   cash: number;
+  debt: number; // positive amount owed across active loans + emergency overdraft
+  loans: LoanRecord[];
+  financialDistress: boolean;
   inventory: string[];
   equippedItemId: string | null;
   teamCohesion: number; // 0..100
@@ -341,6 +520,11 @@ export interface PlayerState {
   derbyPoints: number;
   ratingSum: number;
   ratedApps: number;
+  // v0.2.1 Origin traits, respect & locker room personalities
+  originTraitId?: OriginTraitId;
+  squadRespect?: number; // 0..100
+  heavyLegsImmuneUsedWeek?: number;
+  teammates?: TeammateRecord[];
 }
 
 export interface LeagueRow {
@@ -373,6 +557,7 @@ export interface SeasonRecord {
 }
 
 export interface SaveData {
+  schemaVersion: number;
   version: number;
   player: PlayerState;
   league: LeagueRow[];
@@ -380,8 +565,12 @@ export interface SaveData {
   log: CareerLogEntry[];
   seasonHistory: SeasonRecord[];
   lastEventIds: string[];
+  eventCooldowns: Record<string, number>;
+  newsCooldowns: Record<string, number>;
+  followUpQueue: FollowUpEntry[];
   euroCompetition: Competition | null;
   lastHeadline?: string;
+  lastNewsQuote?: DailyNewsEntry;
   pendingTransferOffers?: TransferOffer[];
   pendingSeasonSummary?: SeasonAwardSummary | null;
   leagueWire: LeagueWireItem[];
@@ -391,6 +580,8 @@ export interface SaveData {
   dailyNewsFeed?: DailyNewsEntry[];
   recentNews?: NewsHistoryItem[];
   pendingVerdict?: ContractVerdictResult | null;
+  clubStates?: Record<string, ClubDynamicState>;
+  fullSeasonFixtures?: Fixture[];
   lastSavedAt?: number;
 }
 
@@ -402,6 +593,7 @@ export interface DiceBreakdown {
   traitBonus: number;
   formBonus: number;
   moodBonus?: number;
+  statusBonus?: number;
   activeTraitBonus?: number;
   rivalBonus?: number;
   itemBonus?: number;
@@ -427,7 +619,11 @@ export interface PostMatchDestination {
   id: string;
   label: string;
   subtitle: string;
+  tag?: string;
   deltas: StatDeltas;
+  statusGrant?: StatusId;
+  pressToneShift?: PressTone;
+  quoteTemplate?: string;
   outcomeText: string;
   log: string;
 }

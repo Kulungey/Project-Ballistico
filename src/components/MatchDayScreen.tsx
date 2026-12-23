@@ -1,23 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ALL_CLUBS,
+  BITTER_RIVALRY_CHAOS_LINES,
   BUS_RIDE_HOME_SENTENCES,
   GENERIC_COMMENTARY,
   GOAL_BONUS_AMOUNT,
   MATCH_PRE_RITUAL_GAFFER,
-  POST_MATCH_DESTINATIONS,
   TUNNEL_SENSORY_DETAILS,
+  calculateMatchPressure,
+  calculateMatchPressureDCAdjustment,
   evaluateTraitUnlock,
   formatDeltasList,
   formatSigned,
   generateTabloidHeadline,
   getClubById,
+  getDynamicPostMatchActions,
+  getEffectiveClubOvr,
+  getInjurySeverity,
   getMoodMatchCommentary,
+  getRivalryTier,
   getSelectionInfo,
   getSquadTier,
+  hasStatus,
+  pickAwayHotelChaosEvent,
   pickEventBySubtypes,
   resolveDiceRoll,
+  resolveStepUpSpeech,
+  shouldTriggerStepUp,
+  type StepUpResolution,
 } from '../game/engine';
-import { playPencilTap, playStampThud, playWhistle } from '../game/sound';
+import { playCritFanfare, playInjurySnap, playPencilTap, playStampThud, playWhistle } from '../game/sound';
 import type {
   DiceBreakdown,
   EventChoice,
@@ -31,6 +43,7 @@ import type {
   RollContext,
   SaveData,
   StatDeltas,
+  StatusId,
 } from '../game/types';
 import {
   AnimatedDieBox,
@@ -59,6 +72,8 @@ interface MatchDayScreenProps {
     unlockedTraitIds?: string[];
     clearedBottleJob?: boolean;
     headlineOverride?: string;
+    preMatchStatuses?: StatusId[];
+    teamMoraleDelta?: number;
   }) => void;
 }
 
@@ -129,8 +144,31 @@ export function MatchDayScreen({
   const playerClub = playerIsHome ? homeClub : awayClub;
   const oppClub = playerIsHome ? awayClub : homeClub;
   const isRivalMatch = Boolean(save.player.rival && oppClub.id === save.player.rival.clubId);
-  const isDerby = Boolean(fixture.isDerby);
-  const isTitleDecider = fixture.competition === 'EPL' && fixture.matchweek >= 16;
+  const rivalryTier = useMemo(
+    () => fixture.rivalryTier ?? getRivalryTier(homeClub.id, awayClub.id, ALL_CLUBS),
+    [fixture.rivalryTier, homeClub.id, awayClub.id],
+  );
+  const isDerby = Boolean(fixture.isDerby) || rivalryTier === 'BITTER';
+  const isTitleDecider = fixture.competition === 'EPL' && fixture.matchweek >= 34;
+  const playerEff = useMemo(
+    () => getEffectiveClubOvr(playerClub, save.clubStates?.[playerClub.id]),
+    [playerClub, save.clubStates],
+  );
+  const oppEff = useMemo(
+    () => getEffectiveClubOvr(oppClub, save.clubStates?.[oppClub.id]),
+    [oppClub, save.clubStates],
+  );
+  const pressureInfo = useMemo(
+    () =>
+      calculateMatchPressure({
+        rivalryTier,
+        oppEffectiveOvr: oppEff.effectiveOvr,
+        playerEffectiveOvr: playerEff.effectiveOvr,
+        teamMorale: playerEff.morale,
+      }),
+    [rivalryTier, oppEff.effectiveOvr, playerEff.effectiveOvr, playerEff.morale],
+  );
+  const isUnderdog = oppEff.effectiveOvr - playerEff.effectiveOvr >= 8;
   const sfxEnabled = Boolean(options.sfxEnabled);
   const weather = fixture.weather ?? 'DRY';
   const squadTier = getSquadTier(save.player);
@@ -156,6 +194,32 @@ export function MatchDayScreen({
   const [paused, setPaused] = useState(false);
   const [teamSheetOpen, setTeamSheetOpen] = useState(false);
   const [headspace, setHeadspace] = useState<HeadspaceOption | null>(null);
+  const [playThroughPain, setPlayThroughPain] = useState(Boolean(save.player.playedThroughPain));
+  const injurySeverity = getInjurySeverity(save.player.injuryDays);
+  const canPlayHurt = injurySeverity === 'KNOCK' || injurySeverity === 'STRAIN';
+  const hasNoiseCans = save.player.equippedItemId === 'noise_headphones';
+  const awayChaos = useMemo(
+    () => (!playerIsHome ? pickAwayHotelChaosEvent(save.lastEventIds) : null),
+    [playerIsHome, save.lastEventIds],
+  );
+  // Mandatory pre-match chaos roll for BITTER rivalries
+  const bitterChaos = useMemo<{ line: string; status: StatusId } | null>(() => {
+    if (rivalryTier !== 'BITTER') return null;
+    const line = BITTER_RIVALRY_CHAOS_LINES[ritualIndex % BITTER_RIVALRY_CHAOS_LINES.length];
+    const status: StatusId = ritualIndex % 2 === 0 && !hasNoiseCans ? 'sleep_deprived' : 'fired_up';
+    return { line, status };
+  }, [rivalryTier, ritualIndex, hasNoiseCans]);
+  // 1/3 pre-match STEP UP rally speech event
+  const [stepUpTriggered] = useState<boolean>(() =>
+    shouldTriggerStepUp({
+      oppEffectiveOvr: oppEff.effectiveOvr,
+      playerEffectiveOvr: playerEff.effectiveOvr,
+      teamMorale: playerEff.morale,
+      rivalryTier,
+    }),
+  );
+  const [stepUpChoice, setStepUpChoice] = useState<'none' | 'speech' | 'quiet'>('none');
+  const [stepUpResult, setStepUpResult] = useState<StepUpResolution | null>(null);
 
   const [minute, setMinute] = useState(0);
   const [homeGoals, setHomeGoals] = useState(0);
@@ -327,6 +391,37 @@ export function MatchDayScreen({
           parts.push('GAFFER CUE');
         }
       }
+      const scoreDiff = playerIsHome ? homeGoals - awayGoals : awayGoals - homeGoals;
+      const pressure = calculateMatchPressureDCAdjustment({
+        minute: min ?? minute,
+        scoreDiff,
+        isAway: !playerIsHome,
+        isDerby,
+        rivalHeat: save.player.rivalHeat ?? 35,
+      });
+      if (stepUpResult) {
+        const mod =
+          stepUpResult.statusGrant === 'giant_killer'
+            ? 3
+            : stepUpResult.statusGrant === 'rallied'
+              ? 2
+              : -1;
+        extraBonus += mod;
+        parts.push(
+          stepUpResult.statusGrant === 'giant_killer'
+            ? 'GIANT KILLER'
+            : stepUpResult.statusGrant === 'rallied'
+              ? 'RALLIED'
+              : 'FLAT SPEECH',
+        );
+      }
+      if (bitterChaos?.status === 'fired_up') {
+        extraBonus += 1;
+        parts.push('RIVALRY FIRE');
+      } else if (bitterChaos?.status === 'sleep_deprived') {
+        extraBonus -= 1;
+        parts.push('SLEEP-DEPRIVED');
+      }
       return {
         minute: min,
         eventSubtype: ev.subtype,
@@ -335,13 +430,41 @@ export function MatchDayScreen({
         isTitleDecider,
         isRivalMatch,
         isDerby,
+        rivalryTier,
+        teamMorale: playerEff.morale,
+        isUnderdog,
+        isMatch: true,
+        isDecision: true,
         weather,
         isAway: !playerIsHome,
+        pressureDCBonus: min && min > 0 ? pressure.dcBonus : 0,
+        pressureLabel: pressure.label,
+        playingThroughPain: playThroughPain && canPlayHurt,
         extraBonus,
         extraBonusLabel: parts.join(' / '),
       };
     },
-    [fixture.competition, headspace, gafferRitual.bonusStat, isDerby, isRivalMatch, isTitleDecider, playerIsHome, weather],
+    [
+      fixture.competition,
+      headspace,
+      gafferRitual.bonusStat,
+      isDerby,
+      isRivalMatch,
+      isTitleDecider,
+      rivalryTier,
+      playerEff.morale,
+      isUnderdog,
+      playerIsHome,
+      weather,
+      homeGoals,
+      awayGoals,
+      minute,
+      save.player.rivalHeat,
+      playThroughPain,
+      canPlayHurt,
+      stepUpResult,
+      bitterChaos,
+    ],
   );
 
   const triggerLiveEventAt = useCallback(
@@ -602,7 +725,10 @@ export function MatchDayScreen({
 
       if (dice.roll === 20) {
         triggerStamp('NAT 20!', true);
-        playStampThud(sfxEnabled);
+        playCritFanfare(sfxEnabled);
+      } else if ((outcome.deltas.injuryDays ?? 0) > 0) {
+        triggerStamp('KNOCK!', true);
+        playInjurySnap(sfxEnabled);
       } else if (gDelta > 0) {
         triggerStamp('GOAL!', true);
         playStampThud(sfxEnabled);
@@ -770,10 +896,14 @@ export function MatchDayScreen({
 
   const handleFinish = useCallback(() => {
     playPencilTap(sfxEnabled);
+    const preMatchStatuses: StatusId[] = [];
+    if (bitterChaos?.status) preMatchStatuses.push(bitterChaos.status);
+    if (stepUpResult?.statusGrant) preMatchStatuses.push(stepUpResult.statusGrant);
+    if (stepUpResult?.bonusStatus) preMatchStatuses.push(stepUpResult.bonusStatus);
     onCompleteMatchday({
       homeGoals,
       awayGoals,
-      playerPlayed: selection.status !== 'reserve',
+      playerPlayed: selection.status !== 'reserve' || (playThroughPain && canPlayHurt),
       playerGoals,
       playerAssists,
       playerRating: +playerRating.toFixed(1),
@@ -783,7 +913,9 @@ export function MatchDayScreen({
       gotRed,
       unlockedTraitIds,
       clearedBottleJob,
-      headlineOverride: previewHeadline,
+      headlineOverride: stepUpResult?.headline ?? previewHeadline,
+      preMatchStatuses,
+      teamMoraleDelta: stepUpResult?.moraleDelta ?? 0,
     });
   }, [
     sfxEnabled,
@@ -791,6 +923,8 @@ export function MatchDayScreen({
     homeGoals,
     awayGoals,
     selection.status,
+    playThroughPain,
+    canPlayHurt,
     playerGoals,
     playerAssists,
     playerRating,
@@ -801,6 +935,8 @@ export function MatchDayScreen({
     unlockedTraitIds,
     clearedBottleJob,
     previewHeadline,
+    bitterChaos,
+    stepUpResult,
   ]);
 
   // Keyboard shortcuts: 1/2/3 pick choice, Enter/Space advance/resume, Esc closes Team Sheet
@@ -906,11 +1042,19 @@ export function MatchDayScreen({
               <span>
                 {fixture.competition} / {fixture.dateLabel} / {fixture.kickoff} / WX: {weather}
               </span>
-              {isDerby && (
+              {rivalryTier === 'BITTER' && (
                 <span className="border border-[#F4F3EE] bg-[#F4F3EE] text-[#111111] px-1.5 py-0.5 font-bold">
-                  DERBY
+                  [BITTER RIVALS]
                 </span>
               )}
+              {rivalryTier === 'MODERATE' && (
+                <span className="border border-[#F4F3EE] px-1.5 py-0.5 font-bold">
+                  [GRUDGE]
+                </span>
+              )}
+              <span className="border border-[#9A9890] px-1.5 py-0.5 font-bold">
+                PRESSURE {pressureInfo.pressure}/10
+              </span>
               {isRivalMatch && (
                 <span className="border border-[#F4F3EE] px-1.5 py-0.5 font-bold">
                   RIVAL
@@ -942,9 +1086,135 @@ export function MatchDayScreen({
           </div>
         </header>
 
+        {/* Active Statuses Strip (0.2 Buffs / Debuffs) */}
+        {(save.player.activeStatuses ?? []).length > 0 && (
+          <div className="px-5 py-1.5 border-b border-[#111111] bg-[#E6E4DC] flex flex-wrap items-center gap-1.5 font-mono text-[9px]">
+            <span className="font-bold text-[#9A9890]">STATUS:</span>
+            {(save.player.activeStatuses ?? []).map((st) => (
+              <span
+                key={st.id}
+                className={`border border-[#111111] px-1.5 py-0.5 font-bold ${
+                  st.kind === 'buff'
+                    ? 'bg-[#111111] text-[#F4F3EE]'
+                    : 'bg-[#F4F3EE] text-[#111111]'
+                }`}
+              >
+                {st.label.toUpperCase()} ({st.daysLeft}D)
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* PHASE 1: PRE-MATCH */}
         {phase === 'PRE_MATCH' && (
           <div className="p-5 sm:p-6 flex flex-col gap-4 bg-[#F4F3EE]">
+            {/* Mandatory Bitter Rivalry Chaos Roll */}
+            {bitterChaos && (
+              <div className="border border-[#111111] bg-[#111111] text-[#F4F3EE] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                <span>
+                  <strong className="bg-[#F4F3EE] text-[#111111] px-1 py-0.5 mr-1.5">
+                    [BITTER RIVALS CHAOS]
+                  </strong>
+                  {bitterChaos.line}
+                </span>
+                <span className="font-bold">
+                  [{bitterChaos.status === 'fired_up' ? 'FIRED UP +1' : 'SLEEP-DEPRIVED -1'}]
+                </span>
+              </div>
+            )}
+
+            {/* 1/3 Pre-Match STEP UP Rally Speech Event */}
+            {stepUpTriggered && (
+              <div className="border border-[#111111] bg-[#F4F3EE] px-3.5 py-2.5 flex flex-col gap-2 font-mono text-[10px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong className="bg-[#111111] text-[#F4F3EE] px-1 py-0.5 mr-1.5">
+                      [STEP UP]
+                    </strong>
+                    Silent dressing room before kickoff. {playerClub.name} ({playerEff.effectiveOvr} OVR / Morale {playerEff.morale}) vs {oppClub.name} ({oppEff.effectiveOvr} OVR).
+                  </span>
+                </div>
+                {stepUpChoice === 'none' ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = resolveStepUpSpeech(save.player, playerClub.name);
+                        setStepUpChoice('speech');
+                        setStepUpResult(res);
+                        setCommentary((prev) => [
+                          ...prev,
+                          { minute: 0, text: res.summary, highlight: 'event' },
+                        ]);
+                        if (res.tier === 'CRIT') {
+                          triggerStamp('GIANT KILLER!', true);
+                          playCritFanfare(sfxEnabled);
+                        } else if (res.tier === 'SUCCESS') {
+                          triggerStamp('RALLIED!', false);
+                          playStampThud(sfxEnabled);
+                        } else {
+                          playPencilTap(sfxEnabled);
+                        }
+                      }}
+                      className="zine-btn-ink px-2.5 py-1 text-[10px] font-bold"
+                    >
+                      ▸ Give the Rally Speech (COM Check)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStepUpChoice('quiet');
+                        playPencilTap(sfxEnabled);
+                      }}
+                      className="zine-btn px-2.5 py-1 text-[10px] font-bold"
+                    >
+                      Keep Your Head Down
+                    </button>
+                  </div>
+                ) : stepUpChoice === 'quiet' ? (
+                  <div className="text-[#9A9890]">
+                    You lace your boots in silence. Nobody looks up.
+                  </div>
+                ) : stepUpResult ? (
+                  <div className="border-t border-[#111111] pt-1.5 text-[#111111]">
+                    <strong>
+                      d20({stepUpResult.rolled}) + COM({stepUpResult.composureMod}) + RSP({stepUpResult.respectBonus}) + ORG({stepUpResult.originBonus}) = {stepUpResult.total} vs DC {stepUpResult.dc}
+                    </strong>{' '}
+                    — {stepUpResult.summary}
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {/* Away-Day Hotel Chaos Strip */}
+            {awayChaos && (
+              <div className="border border-[#111111] bg-[#E6E4DC] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                <span>
+                  <strong className="bg-[#111111] text-[#F4F3EE] px-1 py-0.5 mr-1.5">
+                    {awayChaos.counteredByItemId === 'noise_headphones' ? '[FIREWORKS]' : '[AWAY HOTEL]'}
+                  </strong>
+                  {awayChaos.title}: {hasNoiseCans && awayChaos.counteredByItemId === 'noise_headphones'
+                    ? 'Neutralized by Noise-Cancelling Cans. Slept flat through.'
+                    : (awayChaos.description ?? 'Rough night on the road.')}
+                </span>
+              </div>
+            )}
+
+            {/* Play Through the Pain Gamble */}
+            {canPlayHurt && (
+              <div className="border border-[#111111] bg-[#F4F3EE] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                <span>
+                  <strong>[{injurySeverity}]</strong> {save.player.injuryDays}D left. Gamble: play hurt (-2 rolls, risk longer spell / +6 Trust &amp; Fired Up on goal).
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPlayThroughPain((p) => !p)}
+                  className={playThroughPain ? 'zine-btn-ink px-2.5 py-1 text-[10px] font-bold' : 'zine-btn px-2.5 py-1 text-[10px] font-bold'}
+                >
+                  {playThroughPain ? '[x] PLAYING HURT' : '▸ PLAY THROUGH PAIN'}
+                </button>
+              </div>
+            )}
             {/* Tight Pre-Match Ritual Card */}
             <div className="border border-[#111111] bg-[#E6E4DC] p-4 grid grid-cols-1 md:grid-cols-12 gap-4">
               <div className="md:col-span-8 flex flex-col gap-1.5">
@@ -1146,11 +1416,36 @@ export function MatchDayScreen({
               </div>
             </div>
 
-            {/* Pitch Pressure Bar with pulsing ring marker */}
+            {/* Pitch Pressure Bar with live Clutch DC indicator */}
             <div className="border border-[#111111] bg-[#E6E4DC] px-3 py-2">
-              <div className="flex items-center justify-between text-[10px] font-mono text-[#9A9890] mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#111111] mb-1">
                 <span>{homeClub.code} BOX</span>
-                <span>PITCH PRESSURE / {tempo}</span>
+                <span className="font-bold">
+                  {calculateMatchPressureDCAdjustment({
+                    minute,
+                    scoreDiff: playerIsHome ? homeGoals - awayGoals : awayGoals - homeGoals,
+                    isAway: !playerIsHome,
+                    isDerby,
+                    rivalHeat: save.player.rivalHeat ?? 35,
+                  }).label}
+                  {calculateMatchPressureDCAdjustment({
+                    minute,
+                    scoreDiff: playerIsHome ? homeGoals - awayGoals : awayGoals - homeGoals,
+                    isAway: !playerIsHome,
+                    isDerby,
+                    rivalHeat: save.player.rivalHeat ?? 35,
+                  }).dcBonus > 0
+                    ? ` (DC +${
+                        calculateMatchPressureDCAdjustment({
+                          minute,
+                          scoreDiff: playerIsHome ? homeGoals - awayGoals : awayGoals - homeGoals,
+                          isAway: !playerIsHome,
+                          isDerby,
+                          rivalHeat: save.player.rivalHeat ?? 35,
+                        }).dcBonus
+                      })`
+                    : ''}
+                </span>
                 <span>{awayClub.code} BOX</span>
               </div>
               <div className="relative h-5 w-full flex items-center">
@@ -1403,10 +1698,22 @@ export function MatchDayScreen({
 
             <section className="flex flex-col gap-2">
               <h2 className="text-[10px] font-mono font-bold text-[#9A9890]">
-                AFTER THE WHISTLE
+                AFTER THE WHISTLE (CONTEXT-AWARE)
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {POST_MATCH_DESTINATIONS.map((dest) => {
+                {getDynamicPostMatchActions({
+                  won,
+                  drew,
+                  goalDiff: Math.abs(homeGoals - awayGoals),
+                  rating: playerRating,
+                  isDerby,
+                  gotRed,
+                  isInjured: save.player.injuryDays > 0 || (eventStatDeltas.injuryDays ?? 0) > 0,
+                  playerGoals,
+                  hasDebtStress: hasStatus(save.player, 'debt_stress') || Boolean(save.player.financialDistress),
+                  hasTabloidHeat: hasStatus(save.player, 'tabloid_heat'),
+                  rivalMatch: isRivalMatch,
+                }).map((dest) => {
                   const active = selectedDest?.id === dest.id;
                   return (
                     <button
@@ -1421,7 +1728,20 @@ export function MatchDayScreen({
                         active ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE] text-[#111111] hover:bg-[#E6E4DC]'
                       }`}
                     >
-                      <div className="text-sm font-semibold">{dest.label}</div>
+                      <div className="flex items-center gap-2">
+                        {dest.tag && (
+                          <span
+                            className={`font-mono text-[9px] font-bold px-1 border ${
+                              active
+                                ? 'border-[#F4F3EE] bg-[#F4F3EE] text-[#111111]'
+                                : 'border-[#111111] bg-[#111111] text-[#F4F3EE]'
+                            }`}
+                          >
+                            {dest.tag}
+                          </span>
+                        )}
+                        <span className="text-sm font-semibold">{dest.label}</span>
+                      </div>
                       <div className={`text-[11px] mt-0.5 ${active ? 'text-[#E6E4DC]' : 'text-[#9A9890]'}`}>
                         {dest.subtitle}
                       </div>

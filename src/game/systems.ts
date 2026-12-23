@@ -23,7 +23,7 @@ export const SCHOLAR_BASE_WAGE = 160;
 export const SCHOLAR_DIGS_RENT = 95;
 export const SCHOLAR_BUS_KIT = 25;
 export const GOAL_BONUS_AMOUNT = 20;
-export const OVERDRAFT_FLOOR = -50;
+export const OVERDRAFT_FLOOR = -25;
 export const TRAINING_SKIP_FINE = 30;
 export const GROCERIES_COST = 15;
 export const NIGHT_TRAINER_COST = 25;
@@ -265,9 +265,10 @@ export function buildScholarPayslip(
   player: PlayerState,
   goalBonus: number,
   fines: number,
+  interestCharged = 0,
 ): PayslipRecord {
   const gross = getWeeklyGrossWage(player);
-  const net = gross - SCHOLAR_DIGS_RENT - SCHOLAR_BUS_KIT + goalBonus - fines;
+  const net = gross - SCHOLAR_DIGS_RENT - SCHOLAR_BUS_KIT + goalBonus - fines - interestCharged;
   const balanceAfter = Math.max(OVERDRAFT_FLOOR, (player.cash ?? 0) + net);
   return {
     week: player.week,
@@ -276,6 +277,7 @@ export function buildScholarPayslip(
     busKit: SCHOLAR_BUS_KIT,
     goalBonus,
     fines,
+    interestCharged,
     net,
     balanceAfter,
   };

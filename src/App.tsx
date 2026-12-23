@@ -24,12 +24,15 @@ import {
   applyDeltasToPlayer,
   applyOffPitchPopupResult,
   applyTransferOffer,
+  askBuddyForLoan,
   createNewCareer,
   cycleDailyNews,
   hasSavedCareer,
+  leakPressQuote,
   loadCareerFromStorage,
   loadOptionsFromStorage,
   normalizeInjuryState,
+  pawnPlayerItem,
   performEveningStayIn,
   performGroceries,
   performMorningTraining,
@@ -37,11 +40,14 @@ import {
   performSkipMorningTraining,
   pickEventBySubtypes,
   pickEventForLocation,
+  pickNextDueFollowUp,
   purchaseOrEquipItem,
   recordCompletedFixture,
   refreshDailyNews,
+  repayPlayerLoan,
   saveCareerToStorage,
   saveOptionsToStorage,
+  takeLenderAdvance,
 } from './game/engine';
 import { formatCalendarDate, getFixtureOnDay, getNextUpcomingFixture } from './game/fixtures';
 import { playPaperTick, playPencilTap, playStampThud } from './game/sound';
@@ -52,11 +58,14 @@ import type {
   EventOutcome,
   GameEvent,
   GameOptions,
+  OriginTraitId,
   Position,
   PostMatchDestination,
+  PressTone,
   SaveData,
   Screen,
   StatDeltas,
+  StatusId,
   TransferOffer,
 } from './game/types';
 
@@ -144,8 +153,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [screen, godotModalOpen, optionsOpen, handleStartCreation]);
 
-  const handleCreateCareer = (name: string, position: Position, clubId: string) => {
-    const next = createNewCareer(name, position, clubId);
+  const handleCreateCareer = (
+    name: string,
+    position: Position,
+    clubId: string,
+    originTraitId: OriginTraitId,
+  ) => {
+    const next = createNewCareer(name, position, clubId, Math.random, originTraitId);
     commitSave(next);
     playStampThud(sfxEnabled);
     setScreen('COLD_OPEN');
@@ -267,6 +281,52 @@ export default function App() {
     return { ok: res.ok, message: res.message };
   };
 
+  const handlePawnItem = (itemId: string): { ok: boolean; message: string } => {
+    if (!save) return { ok: false, message: 'No active career.' };
+    const res = pawnPlayerItem(save, itemId);
+    if (res.ok) {
+      commitSave(res.save);
+      setStatusBanner(res.message);
+    }
+    return { ok: res.ok, message: res.message };
+  };
+
+  const handleAskBuddyLoan = (amount: number) => {
+    if (!save) return { ok: false, roll: 0, total: 0, dc: 12, message: 'No active career.' };
+    const res = askBuddyForLoan(save, amount);
+    commitSave(res.save);
+    setStatusBanner(res.message);
+    return { ok: res.ok, roll: res.roll, total: res.total, dc: res.dc, message: res.message };
+  };
+
+  const handleTakeLenderAdvance = (amount: number, interestPct: number) => {
+    if (!save) return { ok: false, message: 'No active career.' };
+    const res = takeLenderAdvance(save, amount, interestPct);
+    if (res.ok) {
+      commitSave(res.save);
+      setStatusBanner(res.message);
+    }
+    return { ok: res.ok, message: res.message };
+  };
+
+  const handleRepayLoan = (loanId: string) => {
+    if (!save) return { ok: false, message: 'No active career.' };
+    const res = repayPlayerLoan(save, loanId);
+    if (res.ok) {
+      commitSave(res.save);
+      setStatusBanner(res.message);
+    }
+    return { ok: res.ok, message: res.message };
+  };
+
+  const handleLeakQuote = (tone: PressTone) => {
+    if (!save) return { headline: '' };
+    const res = leakPressQuote(save, tone);
+    commitSave(res.save);
+    setStatusBanner(`Wire updated: ${res.headline}`);
+    return { headline: res.headline };
+  };
+
   const handleSimToMatch = () => {
     if (!save) return;
     const nextFix = getNextUpcomingFixture(save.fixtures, save.player.dayIndex);
@@ -285,7 +345,7 @@ export default function App() {
     const daysSkipped = Math.max(0, cursor - save.player.dayIndex);
     const injRes = normalizeInjuryState(save.player, daysSkipped > 0 ? -daysSkipped : 0);
     const nextWeek = Math.min(WEEKS_PER_SEASON, Math.floor(cursor / 7) + 1);
-    const nextSave: SaveData = refreshDailyNews({
+    let nextSave: SaveData = refreshDailyNews({
       ...save,
       player: {
         ...injRes.player,
@@ -307,13 +367,25 @@ export default function App() {
           ]
         : save.log,
     });
+
+    // Trigger due multi-stage follow-up consequence chain if queued
+    const dueFollowUp = pickNextDueFollowUp(nextSave);
+    if (dueFollowUp) {
+      triggeredPopup = dueFollowUp.event;
+      nextSave = { ...nextSave, followUpQueue: dueFollowUp.remainingQueue };
+    }
+
     commitSave(nextSave);
     playPaperTick(sfxEnabled);
 
     if (triggeredPopup) {
       setPopupAdvancesDay(false);
       setPopupEvent(triggeredPopup);
-      setStatusBanner(`Sim paused on ${formatCalendarDate(cursor)} — brief detour on the way.`);
+      setStatusBanner(
+        dueFollowUp
+          ? `Follow-up echo: ${dueFollowUp.reason}`
+          : `Sim paused on ${formatCalendarDate(cursor)} — brief detour on the way.`,
+      );
     } else if (injRes.cleared) {
       setStatusBanner(RECOVERY_LOG_LINE);
     } else {
@@ -322,7 +394,7 @@ export default function App() {
   };
 
   const handleCompletePopup = (
-    _choice: EventChoice | null,
+    choice: EventChoice | null,
     dice: DiceBreakdown | null,
     outcome: EventOutcome,
   ) => {
@@ -336,6 +408,7 @@ export default function App() {
       outcome.log,
       dice?.roll,
       popupAdvancesDay,
+      choice ?? undefined,
     );
     commitSave(next);
     setPopupEvent(null);
@@ -362,6 +435,8 @@ export default function App() {
     unlockedTraitIds?: string[];
     clearedBottleJob?: boolean;
     headlineOverride?: string;
+    preMatchStatuses?: StatusId[];
+    teamMoraleDelta?: number;
   }) => {
     if (!save) return;
     const fixture = getFixtureOnDay(save.fixtures, save.player.dayIndex);
@@ -384,6 +459,8 @@ export default function App() {
         unlockedTraitIds: payload.unlockedTraitIds,
         clearedBottleJob: payload.clearedBottleJob,
         headlineOverride: payload.headlineOverride,
+        preMatchStatuses: payload.preMatchStatuses,
+        teamMoraleDelta: payload.teamMoraleDelta,
       },
     );
     commitSave(res.save);
@@ -499,7 +576,7 @@ export default function App() {
       )}
 
       {screen === 'COLD_OPEN' && save && (
-        <ColdOpenScreen save={save} onComplete={handleCompleteColdOpen} />
+        <ColdOpenScreen save={save} sfxEnabled={sfxEnabled} onComplete={handleCompleteColdOpen} />
       )}
 
       {screen === 'HUB' && save && (
@@ -566,9 +643,15 @@ export default function App() {
         <CityMapModal
           open={cityMapOpen}
           player={save.player}
+          sfxEnabled={sfxEnabled}
           onClose={() => setCityMapOpen(false)}
           onVisitLocation={handleVisitLocation}
           onPurchaseOrEquip={handlePurchaseOrEquip}
+          onPawnItem={handlePawnItem}
+          onAskBuddyLoan={handleAskBuddyLoan}
+          onTakeLenderAdvance={handleTakeLenderAdvance}
+          onRepayLoan={handleRepayLoan}
+          onLeakQuote={handleLeakQuote}
         />
       )}
 
@@ -577,6 +660,7 @@ export default function App() {
           event={popupEvent}
           player={save.player}
           dateLabel={formatCalendarDate(save.player.dayIndex)}
+          sfxEnabled={sfxEnabled}
           onComplete={handleCompletePopup}
         />
       )}

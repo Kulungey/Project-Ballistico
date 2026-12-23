@@ -1,11 +1,21 @@
 import clubsJson from '../data/clubs.json';
 import eventsJson from '../data/events.json';
 import itemsJson from '../data/items.json';
+export {
+  formatCalendarDate,
+  generateSeasonFixtures,
+  getDayOfWeek,
+  getEuropeanCompetition,
+  getRivalryTier,
+  getSeasonEndDay,
+  getWeatherPassingDC,
+} from './fixtures';
 import {
   formatCalendarDate,
   generateSeasonFixtures,
   getDayOfWeek,
   getEuropeanCompetition,
+  getRivalryTier,
   getSeasonEndDay,
   getWeatherPassingDC,
 } from './fixtures';
@@ -13,7 +23,6 @@ import {
   GOAL_BONUS_AMOUNT,
   GROCERIES_COST,
   NIGHT_TRAINER_COST,
-  OVERDRAFT_FLOOR,
   RECOVERY_LOG_LINE,
   SCHOLAR_BASE_WAGE,
   SCHOLAR_BUS_KIT,
@@ -71,15 +80,65 @@ import type {
 } from './types';
 import { NEWS_FEED_SIZE, generateDailyNewsFeed } from './newsPool';
 import { PINBOARD_NOTICES, generateLeagueWireHeadlines } from './worldData';
+import {
+  applySharpnessFromRatings,
+  coolMatchSharpness,
+  getDressingRoomMood,
+  getInjurySeverity,
+  getStatusRollModifier,
+  grantStatus,
+  tickActiveStatuses,
+} from './statuses';
+import {
+  UK_U18_EMERGENCY_BUFFER,
+  applyMandatoryCharge,
+  canAffordCardPurchase,
+  compoundWeeklyLoans,
+  pawnOrSellGear,
+  repayLoan,
+  requestBuddyLoan,
+  requestLenderAdvance,
+  syncDebtTotal,
+} from './economy';
+import {
+  evaluateTransferInterest,
+  formatPressQuoteHeadline,
+  generateLeakQuote,
+  syncNpcMeters,
+} from './npc';
+import {
+  SAVE_SCHEMA_VERSION,
+  migrateSave,
+  pickFromCooldownBag,
+} from './migration';
+import {
+  LOCKER_ROOM_EVENTS,
+  applyOriginTraitToPlayer,
+  buildClubTeammates,
+  computeInitialSquadRespect,
+  createInitialClubStates,
+  getEffectiveClubOvr,
+  getRespectLoanModifier,
+  getSquadRespectTier,
+  reactTeammatesToEvent,
+  updateClubMoraleAndMomentum,
+} from './lockerRoom';
+import type { ClubDynamicState, OriginTraitId, StatusId } from './types';
 
 export * from './newsPool';
 export * from './systems';
 export * from './worldData';
+export * from './statuses';
+export * from './economy';
+export * from './npc';
+export * from './postMatch';
+export * from './migration';
+export * from './lockerRoom';
 
 export const SAVE_STORAGE_KEY = 'project_ballistico_save_v2';
 export const OPTIONS_STORAGE_KEY = 'project_ballistico_options_v1';
 export const RETIREMENT_AGE = 36;
-export const WEEKS_PER_SEASON = 18;
+export const WEEKS_PER_SEASON = 38;
 
 export const ALL_CLUBS: Club[] = clubsJson.clubs as Club[];
 export const ALL_EVENTS: GameEvent[] = eventsJson.events as GameEvent[];
@@ -227,6 +286,7 @@ export function createNewCareer(
   position: Position,
   clubId: string,
   rng: () => number = Math.random,
+  originTraitId?: OriginTraitId,
 ): SaveData {
   const cleanName = name.trim() || generateRandomPlayerName(rng);
   const club = getClubById(clubId);
@@ -237,7 +297,8 @@ export function createNewCareer(
   const startingCash = SCHOLAR_BASE_WAGE - SCHOLAR_DIGS_RENT - SCHOLAR_BUS_KIT; // £40 after digs & bus/kit kitty
 
   const baseSave: SaveData = {
-    version: 5,
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    version: 6,
     euroCompetition,
     player: {
       name: cleanName,
@@ -248,15 +309,28 @@ export function createNewCareer(
       week: 1,
       dayIndex: 0,
       approval: 48,
+      gafferTrust: 48,
       trainStreak: 0,
       moodTags: [],
+      activeStatuses: [],
       traits: [],
       yellowCards: 0,
       suspendedMatches: 0,
       injuryDays: 0,
       injured: false,
+      injurySeverity: 'NONE',
+      playedThroughPain: false,
       buddy,
       rival,
+      buddyTrust: buddy.affinityScore ?? 55,
+      rivalHeat: 35,
+      dressingRoomMood: 'TENSE',
+      pressTone: 'HUMILITY',
+      matchSharpness: 54,
+      recentRatings: [],
+      debt: 0,
+      loans: [],
+      financialDistress: false,
       trophies: [],
       seasonGoals: 0,
       seasonAssists: 0,
@@ -291,8 +365,13 @@ export function createNewCareer(
       derbyPoints: 0,
       ratingSum: 0,
       ratedApps: 0,
+      originTraitId,
+      squadRespect: computeInitialSquadRespect(18, originTraitId),
+      heavyLegsImmuneUsedWeek: 0,
+      teammates: buildClubTeammates(buddy.name, 18, originTraitId),
     },
     league: createInitialLeague(),
+    clubStates: createInitialClubStates(ALL_CLUBS),
     fixtures,
     log: [
       {
@@ -306,6 +385,9 @@ export function createNewCareer(
     ],
     seasonHistory: [],
     lastEventIds: [],
+    eventCooldowns: {},
+    newsCooldowns: {},
+    followUpQueue: [],
     lastHeadline: undefined,
     pendingTransferOffers: [],
     pendingSeasonSummary: null,
@@ -315,7 +397,7 @@ export function createNewCareer(
         dayLabel: formatCalendarDate(0),
         matchweek: 1,
         tag: 'PRESS',
-        headline: `Scholar intake opens across the league. Midweek UCL and UEL slots confirmed.`,
+        headline: `Scholar intake opens across 20 EPL clubs. Domestic cups & continental ties frozen for 0.2.1.`,
       },
       {
         id: 'wire_init_2',
@@ -329,6 +411,9 @@ export function createNewCareer(
     pinboardIndex: 0,
     pendingVerdict: null,
   };
+  if (originTraitId) {
+    baseSave.player = applyOriginTraitToPlayer(baseSave.player, originTraitId);
+  }
   return refreshDailyNews(baseSave, rng);
 }
 
@@ -337,7 +422,7 @@ export function refreshDailyNews(
   rng: () => number = Math.random,
   excludeIds?: string[],
 ): SaveData {
-  const { entries, recentNews } = generateDailyNewsFeed(save, ALL_CLUBS, NEWS_FEED_SIZE, {
+  const { entries, recentNews, newsCooldowns } = generateDailyNewsFeed(save, ALL_CLUBS, NEWS_FEED_SIZE, {
     rng,
     excludeIds,
   });
@@ -346,6 +431,7 @@ export function refreshDailyNews(
     dailyNews: entries[0],
     dailyNewsFeed: entries,
     recentNews,
+    newsCooldowns,
   };
 }
 
@@ -596,7 +682,10 @@ export function getItemModifier(
 
 export function getEffectiveDC(choice: EventChoice, ctx?: RollContext): number {
   let dc = choice.dc;
-  if (ctx?.isDerby) dc += 1;
+  if (ctx?.rivalryTier === 'BITTER') dc += 2;
+  else if (ctx?.rivalryTier === 'MODERATE') dc += 1;
+  else if (ctx?.isDerby) dc += 1;
+  if (ctx?.pressureDCBonus) dc += ctx.pressureDCBonus;
   if (choice.stat === 'passing' && ctx?.weather) {
     dc += getWeatherPassingDC(ctx.weather);
   }
@@ -626,17 +715,41 @@ export function getTotalModifier(
   const traitBonus = getTraitBonus(player.position, statKey);
   const formBonus = statKey === 'form' ? 0 : getFormBonus(player.stats.form);
   const moodBonus = getMoodModifier(player, statKey);
+  const statusMod = getStatusRollModifier(player, statKey, ctx);
   const activeTraitBonus = getActiveTraitModifier(player, statKey, ctx);
   const rivalBonus = getRivalMatchBonus(player, ctx);
   const itemMod = getItemModifier(player, statKey, ctx);
   const itemBonus = itemMod.bonus;
   const buddyBonus =
     ctx?.isLinkUp && getBuddyAffinityScore(player.buddy) >= 70 ? 1 : 0;
-  const extraBonus = ctx?.extraBonus ?? 0;
+  const painPenalty = ctx?.playingThroughPain ? -2 : 0;
+  // v0.2.1 Origin Trait conditional roll perks / trade-offs
+  let originBonus = 0;
+  let originLabel = 'ORIGIN';
+  if (player.originTraitId === 'street_cage_baller') {
+    if (ctx?.isChaosEvent || ctx?.isUnderdog) {
+      originBonus += 2;
+      originLabel = 'CAGE BALLER';
+    } else if (ctx?.isAuthorityCheck && statKey === 'morale') {
+      originBonus -= 1;
+      originLabel = 'CAGE VS AUTH';
+    }
+  } else if (player.originTraitId === 'old_head' && ctx?.isRallySpeech) {
+    originBonus += 2;
+    originLabel = 'OLD HEAD';
+  } else if (player.originTraitId === 'grafter' && ctx?.isFlairCheck && statKey === 'passing') {
+    originBonus -= 1;
+    originLabel = 'GRAFTER FLAIR';
+  } else if (player.originTraitId === 'silver_tongued_maverick' && (ctx?.isPresser || ctx?.isLoanCheck)) {
+    originBonus += 2;
+    originLabel = 'SILVER TONGUE';
+  }
+  const extraBonus = (ctx?.extraBonus ?? 0) + painPenalty + originBonus;
 
   const bonusLineItems: RollBonusLine[] = [];
   if (traitBonus !== 0) bonusLineItems.push({ label: `${player.position} ROLE`, value: traitBonus });
   if (formBonus !== 0) bonusLineItems.push({ label: 'FORM', value: formBonus });
+  if (originBonus !== 0) bonusLineItems.push({ label: originLabel, value: originBonus });
 
   // Named active mood tags
   for (const tag of player.moodTags ?? []) {
@@ -644,6 +757,10 @@ export function getTotalModifier(
     if (val !== 0) {
       bonusLineItems.push({ label: tag.label.toUpperCase(), value: val });
     }
+  }
+  // Named active statuses (0.2 buffs/debuffs)
+  for (const sItem of statusMod.items) {
+    bonusLineItems.push(sItem);
   }
   // Named active traits
   if (activeTraitBonus !== 0) {
@@ -664,8 +781,11 @@ export function getTotalModifier(
   if (buddyBonus !== 0) {
     bonusLineItems.push({ label: 'BUDDY LINK', value: buddyBonus });
   }
-  if (extraBonus !== 0) {
-    bonusLineItems.push({ label: (ctx?.extraBonusLabel ?? 'GAFFER').toUpperCase(), value: extraBonus });
+  if (painPenalty !== 0) {
+    bonusLineItems.push({ label: 'PLAYING HURT', value: painPenalty });
+  }
+  if ((ctx?.extraBonus ?? 0) !== 0) {
+    bonusLineItems.push({ label: (ctx?.extraBonusLabel ?? 'GAFFER').toUpperCase(), value: ctx?.extraBonus ?? 0 });
   }
 
   return {
@@ -684,6 +804,7 @@ export function getTotalModifier(
       traitBonus +
       formBonus +
       moodBonus +
+      statusMod.bonus +
       activeTraitBonus +
       rivalBonus +
       itemBonus +
@@ -780,6 +901,9 @@ export function resolveDiceRoll(
     traitBonus: mod.traitBonus,
     formBonus: mod.formBonus,
     moodBonus: mod.moodBonus,
+    statusBonus: mod.bonusLineItems
+      .filter((l) => !['FORM', 'RIVAL EDGE', 'BUDDY LINK', 'PLAYING HURT', 'GAFFER', 'TRAIT', 'VINTAGE BOOTS', 'EUROBEAT TAPE', 'LUCKY BOXERS'].includes(l.label))
+      .reduce((s, l) => s + l.value, 0) - (player.moodTags ?? []).reduce((s, t) => s + (t.rollBonus ?? 0) + (t.statKey === choice.stat ? t.statDelta ?? 0 : 0), 0),
     activeTraitBonus: mod.activeTraitBonus,
     rivalBonus: mod.rivalBonus,
     itemBonus: mod.itemBonus,
@@ -845,6 +969,53 @@ export function pickEventForLocation(
   return candidates[Math.floor(rng() * candidates.length) % candidates.length];
 }
 
+/**
+ * Picks an Away-Day Hotel Chaos event (fireworks, buffet, bus breakdown, tunnel stare, snoring).
+ */
+export function pickAwayHotelChaosEvent(
+  recentIds: string[],
+  rng: () => number = Math.random,
+): GameEvent | null {
+  const pool = ALL_EVENTS.filter((ev) => ev.awayOnly);
+  if (pool.length === 0) return null;
+  const fresh = pool.filter((ev) => !recentIds.includes(ev.id));
+  const candidates = fresh.length > 0 ? fresh : pool;
+  return candidates[Math.floor(rng() * candidates.length) % candidates.length] ?? pool[0];
+}
+
+export function pickNextDueFollowUp(save: SaveData): { event: GameEvent; remainingQueue: SaveData['followUpQueue']; reason: string } | null {
+  const queue = save.followUpQueue ?? [];
+  const idx = queue.findIndex((q) => q.triggerDayIndex <= save.player.dayIndex);
+  if (idx < 0) return null;
+  const entry = queue[idx];
+  const event = ALL_EVENTS.find((e) => e.id === entry.eventId);
+  if (!event) {
+    return null;
+  }
+  return {
+    event,
+    remainingQueue: queue.filter((_, i) => i !== idx),
+    reason: entry.reason,
+  };
+}
+
+export function pickEventWithCooldown(
+  save: SaveData,
+  category: EventCategory,
+  rng: () => number = Math.random,
+  cooldownDays = 4,
+): { event: GameEvent; eventCooldowns: Record<string, number> } {
+  const pool = ALL_EVENTS.filter((ev) => ev.category === category && !ev.awayOnly && !ev.followUpOnly);
+  const { item, nextCooldowns } = pickFromCooldownBag(
+    pool.length > 0 ? pool : ALL_EVENTS,
+    save.eventCooldowns ?? {},
+    save.player.dayIndex,
+    cooldownDays,
+    rng,
+  );
+  return { event: item, eventCooldowns: nextCooldowns };
+}
+
 export function sortLeagueTable(rows: LeagueRow[]): LeagueRow[] {
   return [...rows].sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
@@ -863,6 +1034,7 @@ export function simulateOtherLeagueFixtures(
   homeGoals: number,
   awayGoals: number,
   rng: () => number = Math.random,
+  clubStates?: Record<string, ClubDynamicState>,
 ): LeagueRow[] {
   const next = rows.map((r) => ({ ...r }));
 
@@ -873,19 +1045,56 @@ export function simulateOtherLeagueFixtures(
     h.ga += ag;
     a.gf += ag;
     a.ga += hg;
+    const rivalry = getRivalryTier(h.clubId, a.clubId, ALL_CLUBS);
     if (hg > ag) {
       h.won += 1;
       h.points += 3;
       a.lost += 1;
+      if (clubStates) {
+        clubStates[h.clubId] = updateClubMoraleAndMomentum(
+          clubStates[h.clubId] ?? { clubId: h.clubId, morale: 55, momentum: 0 },
+          'WIN',
+          rivalry,
+        );
+        clubStates[a.clubId] = updateClubMoraleAndMomentum(
+          clubStates[a.clubId] ?? { clubId: a.clubId, morale: 55, momentum: 0 },
+          'LOSS',
+          rivalry,
+        );
+      }
     } else if (ag > hg) {
       a.won += 1;
       a.points += 3;
       h.lost += 1;
+      if (clubStates) {
+        clubStates[a.clubId] = updateClubMoraleAndMomentum(
+          clubStates[a.clubId] ?? { clubId: a.clubId, morale: 55, momentum: 0 },
+          'WIN',
+          rivalry,
+        );
+        clubStates[h.clubId] = updateClubMoraleAndMomentum(
+          clubStates[h.clubId] ?? { clubId: h.clubId, morale: 55, momentum: 0 },
+          'LOSS',
+          rivalry,
+        );
+      }
     } else {
       h.drawn += 1;
       a.drawn += 1;
       h.points += 1;
       a.points += 1;
+      if (clubStates) {
+        clubStates[h.clubId] = updateClubMoraleAndMomentum(
+          clubStates[h.clubId] ?? { clubId: h.clubId, morale: 55, momentum: 0 },
+          'DRAW',
+          rivalry,
+        );
+        clubStates[a.clubId] = updateClubMoraleAndMomentum(
+          clubStates[a.clubId] ?? { clubId: a.clubId, morale: 55, momentum: 0 },
+          'DRAW',
+          rivalry,
+        );
+      }
     }
   };
 
@@ -905,8 +1114,10 @@ export function simulateOtherLeagueFixtures(
     if (!h || !a) continue;
     const hc = getClubById(h.clubId);
     const ac = getClubById(a.clubId);
-    const hp = hc.attack - ac.defense * 0.55 + 3;
-    const ap = ac.attack - hc.defense * 0.55;
+    const hEff = getEffectiveClubOvr(hc, clubStates?.[h.clubId]);
+    const aEff = getEffectiveClubOvr(ac, clubStates?.[a.clubId]);
+    const hp = hEff.effectiveOvr - aEff.effectiveOvr * 0.55 + 3;
+    const ap = aEff.effectiveOvr - hEff.effectiveOvr * 0.55;
     const hg = clamp(Math.round(hp / 24 + (rng() * 2.4 - 0.4)), 0, 5);
     const ag = clamp(Math.round(ap / 24 + (rng() * 2.4 - 0.6)), 0, 4);
     applyScore(h, a, hg, ag);
@@ -957,13 +1168,21 @@ export function applyDeltasToPlayer(player: PlayerState, deltas: StatDeltas): Pl
     nextYellows = 0;
   }
 
-  const nextCash = clamp((player.cash ?? 0) + (deltas.cash ?? 0), OVERDRAFT_FLOOR, 99999);
+  const nextCash = clamp((player.cash ?? 0) + (deltas.cash ?? 0), UK_U18_EMERGENCY_BUFFER, 99999);
   const nextCohesion = clamp((player.teamCohesion ?? 45) + (deltas.cohesion ?? 0), 0, 100);
+  const nextGaffer = clamp((player.approval ?? player.gafferTrust) + (deltas.approval ?? 0), 0, 100);
+  const nextBuddyTrust = clamp((player.buddyTrust ?? getBuddyAffinityScore(player.buddy)) + (deltas.buddy ?? 0) * 10, 0, 100);
+  const nextRivalHeat = clamp((player.rivalHeat ?? 35) + (deltas.rivalHeat ?? 0) + (deltas.rival ? -deltas.rival * 6 : 0), 0, 100);
+  const nextSharpness = clamp((player.matchSharpness ?? 54) + (deltas.sharpness ?? 0), 20, 100);
 
   const baseUpdated: PlayerState = {
     ...player,
     stats: nextStats,
-    approval: clamp(player.approval + (deltas.approval ?? 0), 0, 100),
+    approval: nextGaffer,
+    gafferTrust: nextGaffer,
+    buddyTrust: nextBuddyTrust,
+    rivalHeat: nextRivalHeat,
+    matchSharpness: nextSharpness,
     goals: Math.max(0, player.goals + (deltas.goals ?? 0)),
     assists: Math.max(0, player.assists + (deltas.assists ?? 0)),
     seasonGoals: Math.max(0, (player.seasonGoals ?? 0) + (deltas.goals ?? 0)),
@@ -977,7 +1196,11 @@ export function applyDeltasToPlayer(player: PlayerState, deltas: StatDeltas): Pl
     teamCohesion: nextCohesion,
   };
 
-  return normalizeInjuryState(baseUpdated, deltas.injuryDays ?? 0).player;
+  const injNorm = normalizeInjuryState(baseUpdated, deltas.injuryDays ?? 0).player;
+  injNorm.injurySeverity = getInjurySeverity(injNorm.injuryDays);
+  injNorm.dressingRoomMood = getDressingRoomMood(injNorm.teamCohesion, injNorm);
+  injNorm.debt = syncDebtTotal(injNorm);
+  return syncNpcMeters(injNorm);
 }
 
 /**
@@ -999,7 +1222,9 @@ function finishDayRollover(data: SaveData, player: PlayerState): { player: Playe
   // Single source of truth: decrement injuryDays by 1 on every day advance & auto-clear injured flag
   const injRes = normalizeInjuryState(nextPlayer, nextPlayer.injuryDays > 0 ? -1 : 0);
   nextPlayer = injRes.player;
+  nextPlayer.injurySeverity = getInjurySeverity(nextPlayer.injuryDays);
   if (injRes.cleared) {
+    nextPlayer.playedThroughPain = false;
     logs.push({
       season: nextPlayer.season,
       week: nextWeek,
@@ -1011,6 +1236,11 @@ function finishDayRollover(data: SaveData, player: PlayerState): { player: Playe
     note += ` ${RECOVERY_LOG_LINE}`;
   }
 
+  // Tick 0.2 activeStatuses[] (daily morale/trust ticks & expiry)
+  const statusTick = tickActiveStatuses(nextPlayer, 1);
+  nextPlayer = statusTick.player;
+  if (statusTick.notes.length > 0) note += ` ${statusTick.notes.join(' ')}`;
+
   // Consume 1 pantry slot each night; if already 0 -> Hungry mood next morning
   if ((nextPlayer.pantry ?? 0) > 0) {
     nextPlayer.pantry = Math.max(0, (nextPlayer.pantry ?? 0) - 1);
@@ -1020,21 +1250,44 @@ function finishDayRollover(data: SaveData, player: PlayerState): { player: Playe
     note += ' Empty pantry: Hungry mood (-1 Stamina, -1 Morale).';
   }
 
-  // Weekly scholar payslip when rolling into a new week
+  // Weekly scholar payslip & compounding loan interest when rolling into a new week
   if (nextWeek > (nextPlayer.lastPayslipWeek ?? 1)) {
+    const loanTick = compoundWeeklyLoans(nextPlayer, nextDay);
+    nextPlayer = loanTick.player;
+    for (const ln of loanTick.notes) {
+      logs.push({
+        season: nextPlayer.season,
+        week: nextWeek,
+        dayLabel: formatCalendarDate(nextDay),
+        age: nextPlayer.age,
+        kind: 'system',
+        summary: ln,
+      });
+    }
     const payslip = buildScholarPayslip(
       nextPlayer,
       nextPlayer.pendingGoalBonus ?? 0,
       nextPlayer.pendingFines ?? 0,
+      loanTick.interestCharged,
     );
-    nextPlayer.cash = payslip.balanceAfter;
-    nextPlayer.lastPayslip = payslip;
+    const netDelta = payslip.net;
+    if (netDelta < 0) {
+      const charged = applyMandatoryCharge(nextPlayer, Math.abs(netDelta));
+      nextPlayer = charged.player;
+      if (charged.note) note += ` ${charged.note}`;
+    } else {
+      nextPlayer.cash = Math.min(99999, nextPlayer.cash + netDelta);
+    }
+    nextPlayer.lastPayslip = { ...payslip, balanceAfter: nextPlayer.cash };
     nextPlayer.lastPayslipWeek = nextWeek;
     nextPlayer.pendingGoalBonus = 0;
     nextPlayer.pendingFines = 0;
+    nextPlayer.debt = syncDebtTotal(nextPlayer);
     const msg = `W${nextWeek} Payslip: +£${payslip.gross} wage, -£${payslip.digs} digs, -£${payslip.busKit} bus/kit${
       payslip.goalBonus > 0 ? `, +£${payslip.goalBonus} goals` : ''
-    }${payslip.fines > 0 ? `, -£${payslip.fines} fines` : ''} => ${payslip.net >= 0 ? `+£${payslip.net}` : `-£${Math.abs(payslip.net)}`} (Bal £${nextPlayer.cash}).`;
+    }${payslip.fines > 0 ? `, -£${payslip.fines} fines` : ''}${
+      loanTick.interestCharged > 0 ? `, -£${loanTick.interestCharged} loan int.` : ''
+    } => ${payslip.net >= 0 ? `+£${payslip.net}` : `-£${Math.abs(payslip.net)}`} (Bal £${nextPlayer.cash}).`;
     logs.push({
       season: nextPlayer.season,
       week: nextWeek,
@@ -1046,7 +1299,7 @@ function finishDayRollover(data: SaveData, player: PlayerState): { player: Playe
     note += ` Payslip posted (${payslip.net >= 0 ? `+£${payslip.net}` : `-£${Math.abs(payslip.net)}`}).`;
   }
 
-  return { player: nextPlayer, logs, note };
+  return { player: syncNpcMeters(nextPlayer), logs, note };
 }
 
 /**
@@ -1133,7 +1386,20 @@ export function performMorningTraining(
     moodTags: nextTags,
     bootCondition: nextBoot,
     morningDone: true,
+    squadRespect: clamp((updated.squadRespect ?? 42) + 2, 0, 100),
+    teammates: reactTeammatesToEvent(updated.teammates ?? [], 'TRAINING_GRIND'),
   };
+
+  // Grafter perk: immune to the first Heavy Legs debuff each week
+  if (fatigued) {
+    const isGrafterImmune =
+      updated.originTraitId === 'grafter' && updated.heavyLegsImmuneUsedWeek !== data.player.week;
+    if (isGrafterImmune) {
+      updated.heavyLegsImmuneUsedWeek = data.player.week;
+    } else {
+      updated = grantStatus(updated, 'heavy_legs', 2);
+    }
+  }
 
   const summary = `Morning training (Pitch 3): +${cohesionGain} Cohesion, +${trustGain} Trust, +${formGain} Form, ${stamCost} Stamina.${
     fatigued ? ' Fatigued (-2 rolls).' : ''
@@ -1149,7 +1415,10 @@ export function performMorningTraining(
     'yakuza_laundry_bin_ambush',
     'yakuza_white_suit_trialist',
   ];
-  const trainingPool = ALL_EVENTS.filter((e) => trainingIds.includes(e.id));
+  const trainingPool = [
+    ...ALL_EVENTS.filter((e) => trainingIds.includes(e.id)),
+    ...LOCKER_ROOM_EVENTS.filter((e) => e.id === 'lr_hard_leader_bollocking' || e.id === 'lr_grinder_respect' || e.id === 'lr_u19_vet_prank'),
+  ];
   const fresh = trainingPool.filter((e) => !data.lastEventIds.includes(e.id));
   const pickPool = fresh.length > 0 ? fresh : trainingPool;
   const ev =
@@ -1223,6 +1492,8 @@ export function performSkipMorningTraining(data: SaveData): {
         morningDone: true,
         morningSkippedCount: (data.player.morningSkippedCount ?? 0) + (canCoverUp ? 0 : 1),
         buddyCoverUpUsed: data.player.buddyCoverUpUsed || canCoverUp,
+        squadRespect: clamp((updated.squadRespect ?? 42) - (canCoverUp ? 2 : 5), 0, 100),
+        teammates: reactTeammatesToEvent(updated.teammates ?? [], 'SKIP_TRAINING'),
       },
       log: [
         {
@@ -1340,7 +1611,12 @@ export function performEveningStayIn(
     trainStreak: 0,
     moodTags: clearedTags,
     bootCondition: cleanBoots ? 'CLEAN' : updated.bootCondition,
+    activeStatuses: (updated.activeStatuses ?? []).filter((s) => s.id !== 'sleep_deprived'),
+    matchSharpness: coolMatchSharpness(updated.matchSharpness ?? 54, 2),
   };
+  if (wasFatigued || (data.player.activeStatuses ?? []).some((s) => s.id === 'sleep_deprived')) {
+    updated = grantStatus(updated, 'well_rested', 1);
+  }
 
   // Single daily -1 injury decrement happens inside finishDayRollover
   const rolled = finishDayRollover(data, updated);
@@ -1393,10 +1669,13 @@ export function performRestDay(data: SaveData): SaveData {
       week: nextWeek,
       trainStreak: 0,
       moodTags: clearedTags,
+      activeStatuses: (basePlayer.activeStatuses ?? []).filter((s) => s.id !== 'sleep_deprived'),
+      matchSharpness: coolMatchSharpness(basePlayer.matchSharpness ?? 54, 3),
       morningDone: false,
     },
     -1,
   );
+  injRes.player.injurySeverity = getInjurySeverity(injRes.player.injuryDays);
   const recoveryLogs: CareerLogEntry[] = injRes.cleared
     ? [
         {
@@ -1536,11 +1815,12 @@ export function purchaseOrEquipItem(
     };
   }
 
-  if (data.player.cash - item.price < OVERDRAFT_FLOOR) {
+  const affordCheck = canAffordCardPurchase(data.player, item.price);
+  if (!affordCheck.ok) {
     return {
       save: data,
       ok: false,
-      message: `Overdraft floor reached (-£${Math.abs(OVERDRAFT_FLOOR)}). Secretary will not extend further.`,
+      message: affordCheck.reason ?? 'Card declined (UK U18 £0 floor).',
     };
   }
 
@@ -1553,20 +1833,28 @@ export function purchaseOrEquipItem(
       inventory: [...(updated.inventory ?? []), item.id],
       equippedItemId: item.id,
     };
+    if (item.statusGrant) {
+      updated = grantStatus(updated, item.statusGrant, item.statusDuration ?? 2);
+    }
     msg = `Bought & equipped ${item.name} (-£${item.price}).`;
   } else if (item.id === 'alley_energy_drink') {
     updated = applyDeltasToPlayer(updated, { stamina: 3 });
     updated.moodTags = (updated.moodTags ?? []).filter((t) => t.id !== 'fatigued');
-    msg = `Drank ${item.name} (-£${item.price}): cleared Fatigued, +3 Stamina.`;
+    updated = grantStatus(updated, 'fired_up', 1);
+    updated = grantStatus(updated, 'sugar_crash', 1);
+    msg = `Drank ${item.name} (-£${item.price}): cleared Fatigued, +3 Fitness, Fired Up (Sugar Crash echoes).`;
   } else if (item.id === 'fusion_guitar_lp') {
     updated = applyDeltasToPlayer(updated, { form: 2, morale: 2 });
-    msg = `Spun ${item.name} (-£${item.price}): +2 Form, +2 Morale.`;
+    updated = grantStatus(updated, 'in_the_zone', 2);
+    msg = `Spun ${item.name} (-£${item.price}): +2 Form, +2 Composure, In the Zone (2d).`;
   } else if (item.id === 'suspicious_physio_tape') {
     const injRes = normalizeInjuryState(updated, -2);
     updated = injRes.player;
+    updated.injurySeverity = getInjurySeverity(updated.injuryDays);
+    updated = grantStatus(updated, 'heavy_legs', 1);
     msg = injRes.cleared
-      ? `Applied ${item.name} (-£${item.price}): ${RECOVERY_LOG_LINE}`
-      : `Applied ${item.name} (-£${item.price}): -2 Injury days (${updated.injuryDays}d left).`;
+      ? `Applied ${item.name} (-£${item.price}): ${RECOVERY_LOG_LINE} (Heavy Legs 1d)`
+      : `Applied ${item.name} (-£${item.price}): -2 Injury days (${updated.injuryDays}d left, Heavy Legs 1d).`;
   }
 
   return {
@@ -1598,6 +1886,7 @@ export function applyOffPitchPopupResult(
   logSummary: string,
   rawRoll?: number,
   advanceDay = false,
+  choiceMeta?: EventChoice,
 ): SaveData {
   const bonusDeltas: StatDeltas = { ...deltas };
   // Lucky Striped Boxers prevent kit-room prank setbacks
@@ -1634,6 +1923,45 @@ export function applyOffPitchPopupResult(
     nextTags = upsertMoodTag(nextTags, newTag);
   }
 
+  // Apply 0.2 status echoes from choice metadata
+  const isSuccess = tier === 'success' || tier === 'critical_success';
+  const statusEcho = isSuccess ? choiceMeta?.statusOnSuccess : choiceMeta?.statusOnFail;
+  const statusEchoId = statusEcho ? (typeof statusEcho === 'string' ? statusEcho : statusEcho.id) : null;
+  const statusEchoDays = statusEcho && typeof statusEcho !== 'string' ? statusEcho.days : undefined;
+  if (statusEchoId) {
+    updatedPlayer = grantStatus(updatedPlayer, statusEchoId as StatusId, statusEchoDays);
+  }
+
+  // Apply 0.2 press tone shift & quoted wire headline
+  let nextLastNewsQuote = data.lastNewsQuote;
+  if (choiceMeta?.pressToneShift) {
+    updatedPlayer.pressTone = choiceMeta.pressToneShift;
+  }
+  if (choiceMeta?.quoteTemplate) {
+    const tone = updatedPlayer.pressTone ?? 'HUMILITY';
+    updatedPlayer.lastQuote = choiceMeta.quoteTemplate;
+    nextLastNewsQuote = {
+      id: `quote_${data.player.dayIndex}_${event.id}`,
+      dayIndex: data.player.dayIndex,
+      category: 'QUOTE',
+      text: formatPressQuoteHeadline(choiceMeta.quoteTemplate, updatedPlayer.name, tone),
+    };
+  }
+
+  // Queue multi-stage follow-up consequence chain if configured
+  const nextFollowUps = [...(data.followUpQueue ?? [])];
+  if (choiceMeta?.followUpEventId) {
+    const dueDay = data.player.dayIndex + (choiceMeta.followUpDelayDays ?? 2);
+    if (!nextFollowUps.some((f) => f.eventId === choiceMeta.followUpEventId)) {
+      nextFollowUps.push({
+        eventId: choiceMeta.followUpEventId,
+        triggerDayIndex: dueDay,
+        sourceEventId: event.id,
+        reason: choiceMeta.followUpReason ?? 'Previous decision echoed back.',
+      });
+    }
+  }
+
   const traitCheck = evaluateTraitUnlock(updatedPlayer, event, tier, rawRoll ?? 10);
   let traitLog = '';
   if (traitCheck.clearedId) {
@@ -1664,8 +1992,14 @@ export function applyOffPitchPopupResult(
   const recentIds = [event.id, ...data.lastEventIds.filter((id) => id !== event.id)].slice(0, 8);
   const nextSave: SaveData = {
     ...data,
-    player: updatedPlayer,
+    player: syncNpcMeters(updatedPlayer),
     lastEventIds: recentIds,
+    eventCooldowns: {
+      ...(data.eventCooldowns ?? {}),
+      [event.id]: data.player.dayIndex + 4,
+    },
+    followUpQueue: nextFollowUps,
+    lastNewsQuote: nextLastNewsQuote,
     log: [
       {
         season: data.player.season,
@@ -1677,7 +2011,7 @@ export function applyOffPitchPopupResult(
           ? `${event.title}: ${logSummary}`
           : `[${OUTCOME_LABELS[tier]}] ${event.title}: ${logSummary}${
               newTag ? ` [Tag: ${newTag.label}]` : ''
-            }${traitLog}`,
+            }${statusEchoId ? ` [Status: ${statusEchoId}]` : ''}${traitLog}`,
       },
       ...extraLogs,
       ...data.log,
@@ -1705,6 +2039,8 @@ export function recordCompletedFixture(
     clearedBottleJob?: boolean;
     headlineOverride?: string;
     isDecisiveWon?: boolean;
+    preMatchStatuses?: StatusId[];
+    teamMoraleDelta?: number;
   },
 ): { save: SaveData; retired: boolean; seasonFinished: SeasonRecord | null; headline: string } {
   const updatedFixtures = data.fixtures.map((f) =>
@@ -1723,6 +2059,9 @@ export function recordCompletedFixture(
   );
 
   let updatedLeague = data.league;
+  const nextClubStates: Record<string, ClubDynamicState> = {
+    ...(data.clubStates ?? createInitialClubStates(ALL_CLUBS)),
+  };
   if (fixture.competition === 'EPL') {
     updatedLeague = simulateOtherLeagueFixtures(
       data.league,
@@ -1731,6 +2070,7 @@ export function recordCompletedFixture(
       homeGoals,
       awayGoals,
       rng,
+      nextClubStates,
     );
   }
 
@@ -1767,6 +2107,63 @@ export function recordCompletedFixture(
   if (playerPlayed) {
     updatedPlayer.ratingSum = (updatedPlayer.ratingSum ?? 0) + playerRating;
     updatedPlayer.ratedApps = (updatedPlayer.ratedApps ?? 0) + 1;
+    const sharp = applySharpnessFromRatings(updatedPlayer.recentRatings ?? [], playerRating);
+    updatedPlayer.recentRatings = sharp.recentRatings;
+    updatedPlayer.matchSharpness = sharp.sharpness;
+  }
+
+  // Handle "Play Through the Pain" match gamble
+  if (data.player.playedThroughPain && playerPlayed) {
+    if (playerGoals > 0) {
+      updatedPlayer = grantStatus(updatedPlayer, 'fired_up', 2);
+      updatedPlayer.approval = clamp(updatedPlayer.approval + 6, 0, 100);
+      updatedPlayer.gafferTrust = updatedPlayer.approval;
+    } else if (rng() < 0.45) {
+      const aggravated = normalizeInjuryState(updatedPlayer, Math.max(2, updatedPlayer.injuryDays));
+      updatedPlayer = aggravated.player;
+      updatedPlayer.injurySeverity = getInjurySeverity(updatedPlayer.injuryDays);
+    }
+    updatedPlayer.playedThroughPain = false;
+  }
+
+  // Apply post-match destination status echo & press quote
+  let nextLastNewsQuote = data.lastNewsQuote;
+  if (postMatchDest?.statusGrant) {
+    updatedPlayer = grantStatus(updatedPlayer, postMatchDest.statusGrant, 2);
+  }
+  if (postMatchDest?.pressToneShift) {
+    updatedPlayer.pressTone = postMatchDest.pressToneShift;
+  }
+  if (postMatchDest?.quoteTemplate) {
+    updatedPlayer.lastQuote = postMatchDest.quoteTemplate;
+    nextLastNewsQuote = {
+      id: `quote_${data.player.dayIndex}_${fixture.id}`,
+      dayIndex: data.player.dayIndex,
+      category: 'QUOTE',
+      text: formatPressQuoteHeadline(
+        postMatchDest.quoteTemplate,
+        updatedPlayer.name,
+        updatedPlayer.pressTone ?? 'HUMILITY',
+      ),
+    };
+  }
+
+  // Apply v0.2.1 pre-match statuses (Step Up speech / Bitter rivalry chaos)
+  if (options?.preMatchStatuses?.length) {
+    for (const sid of options.preMatchStatuses) {
+      updatedPlayer = grantStatus(updatedPlayer, sid, sid === 'fired_up' ? 2 : 1);
+    }
+  }
+  if (options?.teamMoraleDelta) {
+    const pState = nextClubStates[data.player.clubId] ?? {
+      clubId: data.player.clubId,
+      morale: 55,
+      momentum: 0,
+    };
+    nextClubStates[data.player.clubId] = {
+      ...pState,
+      morale: clamp(pState.morale + options.teamMoraleDelta, 0, 100),
+    };
   }
 
   const homeClub = getClubById(fixture.homeClubId);
@@ -2029,7 +2426,7 @@ export function recordCompletedFixture(
     } else {
       nextLeague = createInitialLeague();
       nextFixtures = generateSeasonFixtures(updatedPlayer.clubId, ALL_CLUBS, rng);
-      pendingTransferOffers = generateTransferOffers(updatedPlayer, ALL_CLUBS);
+      pendingTransferOffers = evaluateTransferInterest(updatedPlayer, ALL_CLUBS);
       pendingSeasonSummary = summaryObj;
     }
   }
@@ -2038,12 +2435,35 @@ export function recordCompletedFixture(
     save: refreshDailyNews(
       {
         ...data,
-        player: updatedPlayer,
+        player: syncNpcMeters({
+          ...updatedPlayer,
+          squadRespect: clamp(
+            (updatedPlayer.squadRespect ?? 42) +
+              (playerPlayed ? (playerRating >= 7.5 ? 5 : playerRating >= 6.5 ? 2 : playerRating <= 5.5 ? -4 : 0) : 0),
+            0,
+            100,
+          ),
+          stats: {
+            ...updatedPlayer.stats,
+            morale: clamp(
+              updatedPlayer.stats.morale +
+                (won && getSquadRespectTier(updatedPlayer.squadRespect ?? 42) === 'TALISMAN' ? 2 : 0),
+              1,
+              99,
+            ),
+          },
+          teammates: reactTeammatesToEvent(
+            updatedPlayer.teammates ?? [],
+            playerRating >= 7.0 ? 'GOOD_MATCH' : playerRating <= 5.5 ? 'POOR_MATCH' : 'GOOD_MATCH',
+          ),
+        }),
         league: nextLeague,
+        clubStates: nextClubStates,
         fixtures: nextFixtures,
         log: mergedLogs,
         seasonHistory: nextHistory,
         lastHeadline: headline,
+        lastNewsQuote: nextLastNewsQuote,
         pendingTransferOffers,
         pendingSeasonSummary,
         pendingVerdict,
@@ -2166,98 +2586,186 @@ export function loadCareerFromStorage(): SaveData | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (!parsed?.player?.name || !Array.isArray(parsed?.fixtures)) return null;
-    const { buddy, rival } =
-      parsed.player.buddy && parsed.player.rival
-        ? {
-            buddy: {
-              ...parsed.player.buddy,
-              affinityScore:
-                parsed.player.buddy.affinityScore ??
-                affinityToScore(parsed.player.buddy.affinity),
-              squadStatus: parsed.player.buddy.squadStatus ?? 'BENCH',
-              form: parsed.player.buddy.form ?? 55,
-            },
-            rival: {
-              ...parsed.player.rival,
-              goals: parsed.player.rival.goals ?? 1,
-              assists: parsed.player.rival.assists ?? 0,
-              appearances: parsed.player.rival.appearances ?? 1,
-              ratingSum: parsed.player.rival.ratingSum ?? 7.0,
-            },
-          }
-        : generateBuddyAndRival(parsed.player.clubId, ALL_CLUBS, Math.random, parsed.player.name);
-
-    const normalizedLoadedPlayer = normalizeInjuryState({
-      ...parsed.player,
-      trainStreak: parsed.player.trainStreak ?? 0,
-      moodTags: Array.isArray(parsed.player.moodTags) ? parsed.player.moodTags : [],
-      traits: Array.isArray(parsed.player.traits) ? parsed.player.traits : [],
-      yellowCards: parsed.player.yellowCards ?? 0,
-      suspendedMatches: parsed.player.suspendedMatches ?? 0,
-      injuryDays: parsed.player.injuryDays ?? 0,
-      injured: parsed.player.injured,
-      buddy,
-      rival,
-      trophies: Array.isArray(parsed.player.trophies) ? parsed.player.trophies : [],
-      seasonGoals: parsed.player.seasonGoals ?? parsed.player.goals ?? 0,
-      seasonAssists: parsed.player.seasonAssists ?? parsed.player.assists ?? 0,
-      cash: parsed.player.cash ?? 40,
-      inventory: Array.isArray(parsed.player.inventory) ? parsed.player.inventory : [],
-      equippedItemId: parsed.player.equippedItemId ?? null,
-      teamCohesion: parsed.player.teamCohesion ?? 46,
-      pantry: parsed.player.pantry ?? 2,
-      bootCondition: parsed.player.bootCondition ?? 'CLEAN',
-      morningDone: parsed.player.morningDone ?? false,
-      morningSkippedCount: parsed.player.morningSkippedCount ?? 0,
-      buddyCoverUpUsed: parsed.player.buddyCoverUpUsed ?? false,
-      coldOpenCompleted: parsed.player.coldOpenCompleted ?? true,
-      lastPayslipWeek: parsed.player.lastPayslipWeek ?? parsed.player.week ?? 1,
-      lastPayslip: parsed.player.lastPayslip ?? null,
-      pendingGoalBonus: parsed.player.pendingGoalBonus ?? 0,
-      pendingFines: parsed.player.pendingFines ?? 0,
-      derbyPoints: parsed.player.derbyPoints ?? 0,
-      ratingSum: parsed.player.ratingSum ?? 0,
-      ratedApps: parsed.player.ratedApps ?? 0,
-    }).player;
-
-    const loadedSave: SaveData = {
-      version: 5,
-      euroCompetition: parsed.euroCompetition ?? null,
-      league: Array.isArray(parsed.league) ? parsed.league : createInitialLeague(),
-      fixtures: parsed.fixtures,
-      log: Array.isArray(parsed.log) ? parsed.log : [],
-      seasonHistory: Array.isArray(parsed.seasonHistory) ? parsed.seasonHistory : [],
-      lastEventIds: Array.isArray(parsed.lastEventIds) ? parsed.lastEventIds : [],
-      lastHeadline: parsed.lastHeadline,
-      pendingTransferOffers: Array.isArray(parsed.pendingTransferOffers)
-        ? parsed.pendingTransferOffers
-        : [],
-      pendingSeasonSummary: parsed.pendingSeasonSummary ?? null,
-      pendingVerdict: parsed.pendingVerdict ?? null,
-      leagueWire: Array.isArray(parsed.leagueWire) ? parsed.leagueWire : [],
-      ticketStubs: Array.isArray(parsed.ticketStubs) ? parsed.ticketStubs : [],
-      pinboardIndex: parsed.pinboardIndex ?? 0,
-      dailyNews:
-        parsed.dailyNews &&
-        typeof parsed.dailyNews.id === 'string' &&
-        typeof parsed.dailyNews.text === 'string'
-          ? parsed.dailyNews
-          : null,
-      dailyNewsFeed:
-        Array.isArray(parsed.dailyNewsFeed) && parsed.dailyNewsFeed.length > 0
-          ? parsed.dailyNewsFeed.filter(
-              (item) => item && typeof item.id === 'string' && typeof item.text === 'string',
-            )
-          : undefined,
-      recentNews: Array.isArray(parsed.recentNews) ? parsed.recentNews : [],
-      player: normalizedLoadedPlayer,
-    };
-    const hasFullFeed =
-      Array.isArray(loadedSave.dailyNewsFeed) && loadedSave.dailyNewsFeed.length >= NEWS_FEED_SIZE;
-    return hasFullFeed ? loadedSave : refreshDailyNews(loadedSave);
+    return migrateSave(parsed, ALL_CLUBS, createInitialLeague());
   } catch {
     return null;
   }
+}
+
+export function askBuddyForLoan(
+  data: SaveData,
+  amount: number,
+  forcedRoll?: number,
+  rng: () => number = Math.random,
+): { save: SaveData; ok: boolean; roll: number; total: number; dc: number; message: string } {
+  const respectMod = getRespectLoanModifier(data.player.squadRespect ?? 42);
+  const originMod = data.player.originTraitId === 'silver_tongued_maverick' ? 2 : 0;
+  const res = requestBuddyLoan(
+    {
+      ...data.player,
+      buddyTrust: clamp((data.player.buddyTrust ?? 55) + (respectMod + originMod) * 10, 0, 100),
+    },
+    amount,
+    forcedRoll,
+    rng,
+  );
+  // Restore real buddyTrust delta cleanly without keeping temporary modifier inflation
+  const realTrustDelta = res.ok ? 0 : -5;
+  res.player.buddyTrust = clamp((data.player.buddyTrust ?? 55) + realTrustDelta, 0, 100);
+  const nextSave: SaveData = {
+    ...data,
+    player: syncNpcMeters(res.player),
+    log: [
+      {
+        season: data.player.season,
+        week: data.player.week,
+        dayLabel: formatCalendarDate(data.player.dayIndex),
+        age: data.player.age,
+        kind: 'system',
+        summary: res.message,
+      },
+      ...data.log,
+    ],
+  };
+  return { save: nextSave, ok: res.ok, roll: res.roll, total: res.total, dc: res.dc, message: res.message };
+}
+
+export function takeLenderAdvance(
+  data: SaveData,
+  amount: number,
+  interestPct = 0.2,
+): { save: SaveData; ok: boolean; message: string } {
+  const res = requestLenderAdvance(data.player, amount, interestPct);
+  if (!res.ok) return { save: data, ok: false, message: res.message };
+  const nextSave: SaveData = {
+    ...data,
+    player: syncNpcMeters(res.player),
+    log: [
+      {
+        season: data.player.season,
+        week: data.player.week,
+        dayLabel: formatCalendarDate(data.player.dayIndex),
+        age: data.player.age,
+        kind: 'system',
+        summary: res.message,
+      },
+      ...data.log,
+    ],
+  };
+  return { save: nextSave, ok: true, message: res.message };
+}
+
+export function repayPlayerLoan(
+  data: SaveData,
+  loanId: string,
+  paymentAmount?: number,
+): { save: SaveData; ok: boolean; message: string } {
+  const res = repayLoan(data.player, loanId, paymentAmount);
+  if (!res.ok) return { save: data, ok: false, message: res.message };
+  return {
+    save: {
+      ...data,
+      player: syncNpcMeters(res.player),
+      log: [
+        {
+          season: data.player.season,
+          week: data.player.week,
+          dayLabel: formatCalendarDate(data.player.dayIndex),
+          age: data.player.age,
+          kind: 'system',
+          summary: res.message,
+        },
+        ...data.log,
+      ],
+    },
+    ok: true,
+    message: res.message,
+  };
+}
+
+export function pawnPlayerItem(
+  data: SaveData,
+  itemId: string,
+): { save: SaveData; ok: boolean; message: string } {
+  const item = getItemById(itemId);
+  if (!item) return { save: data, ok: false, message: 'Item not found.' };
+  const res = pawnOrSellGear(data.player, item);
+  if (!res.ok) return { save: data, ok: false, message: res.message };
+  return {
+    save: {
+      ...data,
+      player: syncNpcMeters(res.player),
+      log: [
+        {
+          season: data.player.season,
+          week: data.player.week,
+          dayLabel: formatCalendarDate(data.player.dayIndex),
+          age: data.player.age,
+          kind: 'system',
+          summary: res.message,
+        },
+        ...data.log,
+      ],
+    },
+    ok: true,
+    message: res.message,
+  };
+}
+
+export function leakPressQuote(
+  data: SaveData,
+  tone: 'HUMILITY' | 'MAVERICK' | 'VILLAIN',
+): { save: SaveData; headline: string } {
+  const quote = generateLeakQuote(data.player, tone);
+  const headline = formatPressQuoteHeadline(quote, data.player.name, tone);
+  let updated: PlayerState = {
+    ...data.player,
+    pressTone: tone,
+    lastQuote: quote,
+  };
+  if (tone === 'VILLAIN') {
+    updated.rivalHeat = clamp((updated.rivalHeat ?? 35) + 12, 0, 100);
+    updated = grantStatus(updated, 'tabloid_heat', 2);
+  } else if (tone === 'MAVERICK') {
+    updated.rivalHeat = clamp((updated.rivalHeat ?? 35) + 6, 0, 100);
+    updated = grantStatus(updated, 'media_darling', 2);
+  } else {
+    updated.approval = clamp(updated.approval + 3, 0, 100);
+    updated.gafferTrust = updated.approval;
+  }
+  const quoteEntry = {
+    id: `quote_${data.player.dayIndex}_${Date.now()}`,
+    dayIndex: data.player.dayIndex,
+    category: 'QUOTE' as const,
+    text: headline,
+  };
+  const nextSave = refreshDailyNews({
+    ...data,
+    player: syncNpcMeters(updated),
+    lastNewsQuote: quoteEntry,
+    log: [
+      {
+        season: data.player.season,
+        week: data.player.week,
+        dayLabel: formatCalendarDate(data.player.dayIndex),
+        age: data.player.age,
+        kind: 'headline',
+        summary: `LEAKED TO WIRE: ${headline}`,
+      },
+      ...data.log,
+    ],
+  });
+  return { save: nextSave, headline };
+}
+
+export function setPlayThroughPain(data: SaveData, enabled: boolean): SaveData {
+  return {
+    ...data,
+    player: {
+      ...data.player,
+      playedThroughPain: enabled,
+    },
+  };
 }
 
 export function hasSavedCareer(): boolean {
