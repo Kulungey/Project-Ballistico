@@ -319,6 +319,116 @@
       "id": "club_jazz_scouts",
       "category": "RECORD",
       "template": "Two rival scouts left the press box mid-match after disagreeing sharply over the best 1981 fusion snare tone."
+    },
+    {
+      "id": "reactive_fame_paparazzi_milk",
+      "category": "RUMOUR",
+      "template": "SPOTLIGHT DESK: Long-lens photographers tracked {PLAYER_SHORT} buying oat milk on the High Street before training."
+    },
+    {
+      "id": "reactive_fame_sponsor_whisper",
+      "category": "RUMOUR",
+      "template": "COMMERCIAL WIRE: Two rival boot brands quietly phoned {PLAYER_SHORT}'s agent after Saturday's highlights circulated."
+    },
+    {
+      "id": "reactive_casino_velvet_door",
+      "category": "ODDITY",
+      "template": "LATE EDITION: A blurry photo from outside the Velvet Casino door has academy tutors checking {PLAYER_SHORT}'s curfew log."
+    },
+    {
+      "id": "reactive_casino_chip_rumour",
+      "category": "RUMOUR",
+      "template": "NIGHT WIRE: Floor staff claim a scholar matching {PLAYER_SHORT}'s tracksuit left a lucky poker chip on table four."
+    },
+    {
+      "id": "reactive_ballistico_streak",
+      "category": "RECORD",
+      "template": "BALLISTICO WATCH: {PLAYER_SHORT} is playing with electric audacity — opposition fullbacks already requesting double cover."
+    },
+    {
+      "id": "reactive_ballistico_scouts",
+      "category": "TABLE",
+      "template": "FORM DESK: Three top-flight scouts scribbled underlined notes beside {PLAYER_SHORT}'s name ahead of {NEXT_OPP}."
+    },
+    {
+      "id": "reactive_tilt_tension",
+      "category": "LOCAL",
+      "template": "TOUCHLINE WATCH: {PLAYER_SHORT} booted a water crate after a testy rondo as pressure mounts before {NEXT_OPP}."
+    },
+    {
+      "id": "reactive_tilt_backpage",
+      "category": "RUMOUR",
+      "template": "BACK-PAGE COLUMN: Pundits question whether {PLAYER_SHORT}'s head is calm enough for Saturday's scrap vs {NEXT_OPP}."
+    },
+    {
+      "id": "reactive_training_rival_clash",
+      "category": "LOCAL",
+      "template": "PITCH THREE WIRE: Sparks flew between {PLAYER_SHORT} and {RIVAL_NAME} during 1v1 finishing — coaches refused to blow the whistle."
+    },
+    {
+      "id": "reactive_training_bib_toss",
+      "category": "LOCAL",
+      "template": "TRAINING REPORT: {PLAYER_SHORT} stayed twenty minutes after the bell drilling dead-ball strikes in {WEATHER} conditions."
+    },
+    {
+      "id": "culture_cold_rainy_tuesday",
+      "category": "LOCAL",
+      "template": "TERRACE WATCH: Pundits openly ask if {PLAYER_SHORT} can still do it on a cold rainy Tuesday night at {NEXT_OPP}."
+    },
+    {
+      "id": "culture_hairdryer_talk",
+      "category": "QUOTE",
+      "template": "DRESSING ROOM WIRE: Paint reportedly peeled off the away wall after a vintage hairdryer team talk echoed down the corridor."
+    },
+    {
+      "id": "culture_hotel_lasagne",
+      "category": "ODDITY",
+      "template": "AWAY DAY ALERT: Club nutritionists banned dodgy hotel lasagne ahead of {NEXT_OPP} after three youth scholars looked green at breakfast."
+    },
+    {
+      "id": "culture_fergie_time_watch",
+      "category": "RECORD",
+      "template": "STOPPAGE TIME DESK: Fourth official's board stayed up long enough for a classic 94th-minute Fergie-time scramble."
+    },
+    {
+      "id": "culture_broken_fax_machine",
+      "category": "RUMOUR",
+      "template": "DEADLINE WIRE: A rival club's £12m swoop collapsed at 10:59 PM when an ancient office fax machine chewed the contract in half."
+    },
+    {
+      "id": "culture_great_touch_big_man",
+      "category": "QUOTE",
+      "template": "CO-COMM CLASSIC: Studio pundits exhausted the phrase 'great touch for a big man' twice before the quarter-hour mark."
+    },
+    {
+      "id": "culture_corner_flag_slide",
+      "category": "LOCAL",
+      "template": "TURF REPORT: Groundsman still repairing two deep knee-slide trenches beside the north-east corner flag."
+    },
+    {
+      "id": "culture_grey_hoodie_paps",
+      "category": "RUMOUR",
+      "template": "FLEET ST. LENS: {PLAYER_SHORT} was snapped dodging paparazzi in an oversized grey hoodie outside the training gates."
+    },
+    {
+      "id": "culture_plastic_turf_burn",
+      "category": "ODDITY",
+      "template": "PHYSIO NOTES: Half the academy back four nursing classic plastic-pitch turf burn after an awkward midweek friendly."
+    },
+    {
+      "id": "culture_water_bottle_kick",
+      "category": "LOCAL",
+      "template": "TOUCHLINE DRAMA: Referee sent a coach to the stands for volleying an innocent plastic water bottle into the fourth official's shin."
+    },
+    {
+      "id": "culture_agent_spain_leak",
+      "category": "RUMOUR",
+      "template": "TRANSFER GOSSIP: {PLAYER_SHORT}'s agent quietly leaked fake 'Spanish giants monitoring' whispers right before contract talks."
+    },
+    {
+      "id": "culture_sweeney_fade_watch",
+      "category": "ODDITY",
+      "template": "HIGH STREET WIRE: Sweeney's Back-Street Barber put a signed Polaroid of {PLAYER_SHORT} in the window between two 1996 mullets."
     }
   ]
 }

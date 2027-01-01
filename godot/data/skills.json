@@ -1,0 +1,19 @@
+{
+  "skills": [
+    { "id": "SK_BACKPOST_GHOST", "name": "Backpost Ghost", "pos": "ST", "pitch_effect": "+2 TAP_IN_REBOUND & SET_PIECE_HEADER", "world_effect": "Unnoticed sneaking out of dull meetings (+1)." },
+    { "id": "SK_ELBOW_PRIVILEGE", "name": "Elbow Privilege", "pos": "ST", "pitch_effect": "+2 aerial duel vs taller defender", "world_effect": "+2 intimidation on rival tunnel checks." },
+    { "id": "SK_POCKET_DRIFT", "name": "Pocket Drift", "pos": "ST", "pitch_effect": "+2 BUILD_UP_PASS into final third", "world_effect": "+1 dodge media ambush questions." },
+    { "id": "SK_PRESS_HOUND", "name": "Press Hound", "pos": "ST", "pitch_effect": "+1 defensive turnover highlight bonus", "world_effect": "+2 Assistant favor on cardio drills." },
+    { "id": "SK_STUTTER_TAX", "name": "Stutter Tax", "pos": "ST", "pitch_effect": "+3 PENALTY rolls", "world_effect": "+1 bluffing sponsor contract talks." },
+    { "id": "SK_QB_PING", "name": "Quarterback Ping", "pos": "MID", "pitch_effect": "+2 BUILD_UP_PASS long diagonals", "world_effect": "+1 Assistant favor in whiteboard quizzes." },
+    { "id": "SK_THIRD_LUNG", "name": "Third Lung", "pos": "MID", "pitch_effect": "Halves stamina penalty past 70'", "world_effect": "+1 recovery on night-out hangovers." },
+    { "id": "SK_TACTICAL_FOUL", "name": "Tactical Foul", "pos": "MID", "pitch_effect": "Converts counter threat to +1 roll save", "world_effect": "+1 dodging locker-room blame." },
+    { "id": "SK_NUTMEG_TAX", "name": "Nutmeg Tax", "pos": "MID", "pitch_effect": "+2 ONE_VS_ONE flair checks", "world_effect": "+2 viral clout bonus in media events." },
+    { "id": "SK_SETPIECE_SCIENTIST", "name": "Set-Piece Scientist", "pos": "MID", "pitch_effect": "+2 SET_PIECE_HEADER delivery", "world_effect": "+2 Head Coach favor after tactics talk." },
+    { "id": "SK_ROW_Z", "name": "Row Z Clearance", "pos": "DEF", "pitch_effect": "+2 emergency clear vs high pressure", "world_effect": "+1 escaping awkward WhatsApp threads." },
+    { "id": "SK_LINE_BREAKER", "name": "Line Breaker", "pos": "DEF", "pitch_effect": "+2 BUILD_UP_PASS through first press", "world_effect": "+1 winning dressing-room arguments." },
+    { "id": "SK_OVERLAP_TAXI", "name": "Overlap Taxi", "pos": "DEF", "pitch_effect": "+2 pace duel down the chalk", "world_effect": "+1 discount on away-day transit events." },
+    { "id": "SK_INVISIBLE_PINCH", "name": "Invisible Pinch", "pos": "DEF", "pitch_effect": "+2 marking vs archetype nemesis", "world_effect": "+1 shithousery heat spike without card." },
+    { "id": "SK_LAST_DITCH_TIMBER", "name": "Last-Ditch Timber", "pos": "DEF", "pitch_effect": "+2 ONE_VS_ONE recovery tackle", "world_effect": "+2 Coach favor after dirty clean sheet." }
+  ]
+}

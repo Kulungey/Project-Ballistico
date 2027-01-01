@@ -12,6 +12,10 @@ config/features=PackedStringArray("4.2", "Forward Plus")
 
 [autoload]
 
+EventBus="*res://autoload/EventBus.gd"
+Database="*res://autoload/Database.gd"
+SaveManager="*res://autoload/SaveManager.gd"
+GameState="*res://autoload/GameState.gd"
 GameManager="*res://scripts/GameManager.gd"
 
 [display]

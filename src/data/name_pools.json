@@ -1,0 +1,118 @@
+{
+  "weights": {
+    "uk_ireland": 35,
+    "western_eu": 20,
+    "iberia_latam": 18,
+    "nordic_east_eu": 12,
+    "africa": 10,
+    "asia_pacific": 5
+  },
+  "pools": {
+    "uk_ireland": {
+      "first": [
+        "Callum", "Declan", "Owen", "Kieran", "Rory", "Lewis", "Charlie", "Archie",
+        "George", "Ellis", "Liam", "Finn", "Harry", "Jack", "Alfie", "Benji",
+        "Conor", "Dylan", "Ewan", "Fraser", "Gareth", "Harvey", "Jamie", "Kyle",
+        "Mason", "Nathan", "Ollie", "Patrick", "Reece", "Sammy", "Toby", "Zac",
+        "Aiden", "Billy", "Cian", "Danny", "Elliot", "Gavin", "Hugh", "Jordan",
+        "Keenan", "Logan", "Morgan", "Niall", "Peter", "Quinn", "Robbie", "Shaun",
+        "Theo", "Will", "Adam", "Ben", "Cameron", "Dan", "Edward", "Freddie",
+        "Grant", "Hayden", "Isaac", "Jake", "Luke", "Max", "Noah", "Ryan"
+      ],
+      "last": [
+        "Bennett", "Barton", "Callaghan", "Mercer", "Harrow", "Bellamy", "Pritchard", "Donnelly",
+        "Shaw", "Bates", "Keegan", "Vickers", "Sutton", "Fletcher", "Alder", "Cromwell",
+        "Davies", "Gallagher", "Byrne", "Walsh", "Murphy", "Boyle", "Doherty", "Kerr",
+        "MacLeod", "Stewart", "Thomson", "Reid", "Bramwell", "Hesketh", "Gaskin", "Whittaker",
+        "Aldridge", "Barrow", "Kemp", "Woodford", "Penn", "Booth", "Hurst", "Rawlins",
+        "Thorne", "Grayson", "Tanner", "Crossley", "Pickering", "Nolan", "McBride", "Dixon",
+        "Barlow", "Horton", "Atkinson", "Barker", "Chapman", "Dawson", "Ellis", "Fisher",
+        "Gibson", "Hughes", "Irwin", "Johnston", "Kelly", "Lawson", "Morrison", "Newman"
+      ]
+    },
+    "western_eu": {
+      "first": [
+        "Lucas", "Antoine", "Theo", "Mathis", "Julien", "Hugo", "Enzo", "Maxime",
+        "Jonas", "Lukas", "Felix", "Timo", "Niclas", "Sven", "Daan", "Bram",
+        "Sem", "Luuk", "Koen", "Matteo", "Lorenzo", "Marco", "Federico", "Davide",
+        "Yannick", "Wout", "Cedric", "Florian", "Romain", "Bastien", "Olivier", "Noel",
+        "Robin", "Pascal", "Stefan", "Leon", "Tim", "Jan", "Nils", "Arnaud"
+      ],
+      "last": [
+        "De Vries", "Van Dijk", "Bakker", "Jansen", "Visser", "Mulder", "Smit", "Laurent",
+        "Moreau", "Lefevre", "Mercier", "Bernard", "Dupont", "Vidal", "Richter", "Weber",
+        "Meyer", "Wagner", "Becker", "Hoffmann", "Schulz", "Conti", "Rossi", "Ferrari",
+        "Bianchi", "Romano", "Esposito", "Peeters", "Janssens", "Maes", "Klein", "Wolf",
+        "Vogel", "Berger", "Frank", "Keller", "Simon", "Michel", "Garnier", "Fabre"
+      ]
+    },
+    "iberia_latam": {
+      "first": [
+        "Mateo", "Diego", "Thiago", "Gabriel", "Rafael", "Pablo", "Alvaro", "Javier",
+        "Sergio", "Iker", "Unai", "Gavi", "Ferran", "Pedri", "Bruno", "Diogo",
+        "Joao", "Nuno", "Tiago", "Facundo", "Lautaro", "Julian", "Tomas", "Nico",
+        "Ramiro", "Cesar", "Hector", "Vinicius", "Carlos", "David", "Hugo", "Lucas",
+        "Marco", "Raul", "Ruben", "Victor"
+      ],
+      "last": [
+        "Navarro", "Montoya", "Morales", "Silvestre", "Ferrer", "Herrera", "Vargas", "Rojas",
+        "Mendes", "Costa", "Silva", "Sousa", "Ferreira", "Pereira", "Gomez", "Lopez",
+        "Ruiz", "Torres", "Diaz", "Castro", "Ortega", "Reyes", "Molina", "Serrano",
+        "Alvarez", "Acosta", "Cabrera", "Medina", "Cano", "Ramos", "Cruz", "Pinto",
+        "Nunes", "Duarte", "Ribeiro", "Teixeira"
+      ]
+    },
+    "nordic_east_eu": {
+      "first": [
+        "Emil", "Sander", "Viktor", "Anders", "Mikkel", "Kasper", "Rasmus", "Magnus",
+        "Luka", "Filip", "Ivan", "Marko", "Nikola", "Stefan", "Marek", "Piotr",
+        "Jakub", "Kamil", "Bartosz", "Andriy", "Taras", "Oskar", "Elias", "Henrik",
+        "Jonas", "Mads", "Simon", "Tobias", "Tomasz", "Pawel"
+      ],
+      "last": [
+        "Lindholm", "Solberg", "Kowalski", "Lindqvist", "Halvorsen", "Bakke", "Nyman", "Eriksen",
+        "Sorensen", "Larsen", "Kral", "Novak", "Horvat", "Kovacic", "Petrovic", "Jankovic",
+        "Nowak", "Wisniewski", "Zielinski", "Kaczmarek", "Moroz", "Koval", "Dahl", "Holm",
+        "Lund", "Strand", "Berg", "Nilsen", "Hansen", "Olsen"
+      ]
+    },
+    "africa": {
+      "first": [
+        "Tariq", "Darius", "Kwame", "Sadio", "Amadou", "Ibrahima", "Moussa", "Cheick",
+        "Ismaila", "Wilfried", "Benoit", "Youssef", "Hakim", "Achraf", "Riyad", "Samuel",
+        "Victor", "Kelechi", "Tunde", "Kofi", "Idrissa", "Kalidou", "Mohamed", "Sofiane",
+        "Nabil", "Oumar", "Seko", "Pape"
+      ],
+      "last": [
+        "Osei", "Nassar", "Mensah", "Boateng", "Diallo", "Traore", "Coulibaly", "Kone",
+        "Camara", "Cisse", "Mendy", "Sarr", "Ndiaye", "Touray", "Adeyemi", "Okafor",
+        "Eze", "Iwobi", "Ziyech", "Benali", "Gueye", "Bamba", "Kessie", "Zaha",
+        "Ndidi", "Mahrez", "Hakimi", "Salah"
+      ]
+    },
+    "asia_pacific": {
+      "first": [
+        "Haruto", "Kenji", "Sora", "Ren", "Daiki", "Min-jae", "Ji-hoon", "Seung-woo",
+        "Wei", "Jun", "Nikhil", "Arjun", "Rohan", "Liam", "Jackson", "Taj",
+        "Yuto", "Takumi", "Koji", "Hyun", "Vikram", "Dev"
+      ],
+      "last": [
+        "Takahashi", "Sato", "Tanaka", "Watanabe", "Nakamura", "Kim", "Park", "Lee",
+        "Choi", "Jung", "Patel", "Sharma", "Nair", "Kerr", "Macquarie", "Singh",
+        "Suzuki", "Ito", "Kobayashi", "Rao", "Gupta", "Mehta"
+      ]
+    }
+  },
+  "rare_meme_names": [
+    "Dave From-Accounts", "Nigel Cone-Collector", "Big Trev Bosh", "Gary Slide-Tackle",
+    "Bazza Two-Foot", "Wayne Row-Z", "Derek Offside", "Keith Warm-Up",
+    "Brian Bib-Thief", "Alan Hair-Dryer", "Terry Nutmeg", "Mick Mud-Boots",
+    "Steve Half-Time-Pie", "Tony Van-Door", "Clive Spreadsheet", "Phil Tactical-Foul",
+    "Roy Tunnel-Glare", "Ian Long-Throw", "Pete Corner-Flag", "Bob Pint-First",
+    "Kevin Shinpads", "Norm Yellow-Card", "Les Rain-Drizzle", "Grahame Tea-Lady",
+    "Barry Megaphone", "Craig Sub-Zero", "Dean Post-Match", "Glyn Grass-Length",
+    "Marty Ice-Bath", "Rob Physio-Tape", "Sean Back-Post", "Paul Overhead",
+    "Neil Clean-Sheet", "Greg VAR-Line", "Stu Red-Mist", "Lee Bleep-Test",
+    "Dan Faux-Hawk", "Ray Touchline", "Carl Fax-Machine", "Vinny Energy-Gel"
+  ]
+}

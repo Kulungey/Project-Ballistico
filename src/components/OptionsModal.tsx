@@ -1,29 +1,33 @@
 import { useEffect } from 'react';
-import type { GameOptions } from '../game/types';
+import type { CrtMode, GameOptions } from '../game/types';
+import { playPaperTick } from '../game/sound';
 
 interface OptionsModalProps {
-  open: boolean;
   options: GameOptions;
   onChange: (next: GameOptions) => void;
   onClose: () => void;
 }
 
-export function OptionsModal({ open, options, onChange, onClose }: OptionsModalProps) {
+const CRT_MODES: Array<{ id: CrtMode; label: string; hint: string }> = [
+  { id: 'off', label: 'OFF', hint: 'Flat crisp broadsheet' },
+  { id: 'light', label: 'LIGHT', hint: 'Subtle scanlines + edge vignette' },
+  { id: 'late-night', label: 'LATE-NIGHT', hint: 'Teletext scanlines, roll bar & glow' },
+];
+
+export function OptionsModal({ options, onChange, onClose }: OptionsModalProps) {
   useEffect(() => {
-    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [onClose]);
 
-  if (!open) return null;
+  const crtIsOff = options.crtMode === 'off';
 
-  const speedLabels: Record<1 | 2 | 4, string> = {
-    1: '1x',
-    2: '2x',
-    4: 'INSTANT',
+  const update = (patch: Partial<GameOptions>) => {
+    playPaperTick(patch.sfxEnabled ?? options.sfxEnabled);
+    onChange({ ...options, ...patch });
   };
 
   return (
@@ -32,107 +36,170 @@ export function OptionsModal({ open, options, onChange, onClose }: OptionsModalP
       role="dialog"
       aria-modal="true"
       aria-labelledby="options-title"
+      onClick={onClose}
     >
-      <div className="zine-modal w-full max-w-[440px] text-[#111111] overflow-hidden animate-reveal-up">
-        <div className="px-5 py-3 bg-[#111111] text-[#F4F3EE] flex items-center justify-between gap-4">
-          <h2 id="options-title" className="font-display text-2xl font-bold tracking-tight">
-            OPTIONS
+      <div className="w-full max-w-lg zine-card" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-3 bg-[#161513] text-[#f6f2e8] flex items-center justify-between gap-4 crt-surface">
+          <h2 id="options-title" className="font-zine text-2xl font-bold tracking-wider crt-bloom-ink">
+            OPTIONS // BROADCAST DESK
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="border border-[#F4F3EE] px-2 py-0.5 font-mono text-[10px] font-bold hover:bg-[#2b2b2b]"
+            className="border border-[#f6f2e8] px-2.5 py-0.5 font-mono text-xs hover:bg-[#f6f2e8] hover:text-[#161513] transition-colors cursor-pointer"
           >
-            [ESC]
+            CLOSE [ESC]
           </button>
         </div>
 
-        <div className="p-5 flex flex-col gap-5 bg-[#F4F3EE]">
+        <div className="p-5 flex flex-col gap-5">
+          {/* CRT & DISPLAY GROUP */}
+          <section className="border-2 border-[#161513] bg-[#ede6d6] p-3.5 flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-[#161513] pb-1.5">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#161513]">
+                CRT &amp; DISPLAY
+              </span>
+              <span className="font-mono text-[9px] uppercase text-[#57534a]">
+                LIVE PREVIEW
+              </span>
+            </div>
+
+            {/* CRT Scanlines */}
+            <div>
+              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#161513] mb-2">
+                CRT Scanlines
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {CRT_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => update({ crtMode: m.id })}
+                    className={`border-2 border-[#161513] py-2 px-1 font-mono text-xs font-bold transition-colors cursor-pointer ${
+                      options.crtMode === m.id
+                        ? 'bg-[#161513] text-[#f6f2e8] crt-surface'
+                        : 'bg-[#fbf8f1] text-[#161513] hover:bg-[#e3dac6]'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] font-mono text-[#57534a]">
+                {CRT_MODES.find((m) => m.id === options.crtMode)?.hint}
+              </p>
+            </div>
+
+            {/* CRT Bloom & Glow */}
+            <div className={`border-t border-[#161513]/30 pt-3 ${crtIsOff ? 'opacity-60' : ''}`}>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#161513]">
+                  CRT Bloom &amp; Glow
+                </span>
+                {crtIsOff && (
+                  <span className="font-mono text-[9px] uppercase text-[#57534a]">
+                    Requires CRT Light or Late-Night
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { val: true, label: 'ON — PHOSPHOR HALATION' },
+                  { val: false, label: 'OFF — RAZOR FLAT INK' },
+                ].map((opt) => (
+                  <button
+                    key={String(opt.val)}
+                    type="button"
+                    onClick={() => update({ crtBloom: opt.val })}
+                    aria-pressed={options.crtBloom === opt.val}
+                    className={`border-2 border-[#161513] py-2 px-2 font-mono text-[10px] font-bold transition-colors cursor-pointer ${
+                      options.crtBloom === opt.val
+                        ? 'bg-[#161513] text-[#f6f2e8] crt-surface'
+                        : 'bg-[#fbf8f1] text-[#161513] hover:bg-[#e3dac6]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] font-mono text-[#57534a]">
+                {crtIsOff
+                  ? 'Requires CRT Light or Late-Night — preference saved for when scanlines are enabled.'
+                  : options.crtBloom
+                    ? 'Warm tube screen-light bloom, glowing chalkboard SVG, and broadcast phosphor halation.'
+                    : 'Zero text-shadow, drop-shadow, or screen bloom — keeps crisp scanlines over flat ink.'}
+              </p>
+            </div>
+          </section>
+
+          {/* Match Speed */}
           <div>
-            <span className="block text-[11px] font-mono font-bold mb-2">
-              MATCH DAY CLOCK SPEED
-            </span>
+            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#161513] mb-2">
+              Match Commentary Speed
+            </div>
             <div className="grid grid-cols-3 gap-2">
-              {([1, 2, 4] as const).map((speed) => (
+              {([1, 2, 4] as const).map((spd) => (
                 <button
-                  key={speed}
+                  key={spd}
                   type="button"
-                  aria-pressed={options.matchSpeed === speed}
-                  onClick={() => onChange({ ...options, matchSpeed: speed })}
-                  className={
-                    options.matchSpeed === speed
-                      ? 'zine-btn-ink px-3 py-2 font-mono text-xs font-bold'
-                      : 'zine-btn px-3 py-2 font-mono text-xs font-semibold'
-                  }
+                  onClick={() => update({ matchSpeed: spd })}
+                  className={`border-2 border-[#161513] py-2 font-mono text-xs font-bold transition-colors cursor-pointer ${
+                    options.matchSpeed === spd
+                      ? 'bg-[#161513] text-[#f6f2e8] crt-surface'
+                      : 'bg-[#fbf8f1] text-[#161513] hover:bg-[#ede6d6]'
+                  }`}
                 >
-                  {speedLabels[speed]}
+                  {spd}x SPEED
                 </button>
               ))}
             </div>
           </div>
 
+          {/* Off-Pitch Chance */}
           <div>
-            <label
-              htmlFor="popup-chance"
-              className="flex items-baseline justify-between text-[11px] font-mono font-bold mb-2"
-            >
-              <span>OFF-PITCH EVENT CHANCE</span>
-              <span className="tabular-nums">{options.offPitchChancePct}%</span>
-            </label>
+            <div className="flex items-center justify-between font-mono text-[11px] font-bold uppercase tracking-wider text-[#161513] mb-1.5">
+              <span>Off-Pitch Event Frequency</span>
+              <span>{options.offPitchChancePct}%</span>
+            </div>
             <input
-              id="popup-chance"
               type="range"
               min={10}
-              max={90}
-              step={5}
+              max={80}
+              step={10}
               value={options.offPitchChancePct}
-              onChange={(e) =>
-                onChange({ ...options, offPitchChancePct: Number(e.target.value) })
-              }
-              className="w-full accent-[#111111]"
+              onChange={(e) => update({ offPitchChancePct: Number(e.target.value) })}
+              className="w-full accent-[#161513] cursor-pointer"
             />
           </div>
 
-          <label className="flex items-center justify-between gap-4 text-xs font-mono cursor-pointer">
-            <span>SOUND EFFECTS (WEB AUDIO)</span>
-            <button
-              type="button"
-              onClick={() => onChange({ ...options, sfxEnabled: !options.sfxEnabled })}
-              className={
-                options.sfxEnabled
-                  ? 'zine-btn-ink px-3 py-1 font-mono text-[10px] font-bold'
-                  : 'zine-btn px-3 py-1 font-mono text-[10px] font-bold'
-              }
-            >
-              {options.sfxEnabled ? 'SFX: ON' : 'SFX: OFF'}
-            </button>
-          </label>
+          {/* Toggles Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label className="flex items-start gap-2.5 border-2 border-[#161513] bg-[#fbf8f1] p-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={options.showScheduleRules}
+                onChange={(e) => update({ showScheduleRules: e.target.checked })}
+                className="mt-0.5 accent-[#161513] h-4 w-4"
+              />
+              <span className="font-mono text-[11px] leading-snug">
+                <strong className="block uppercase">Schedule Badges</strong>
+                <span className="text-[#57534a] text-[10px]">Show 48h rest &amp; blackout tags</span>
+              </span>
+            </label>
 
-          <label className="flex items-center justify-between gap-4 text-xs font-mono cursor-pointer">
-            <span>SHOW REST-RULE NOTES</span>
-            <input
-              type="checkbox"
-              checked={options.showScheduleRules}
-              onChange={(e) =>
-                onChange({ ...options, showScheduleRules: e.target.checked })
-              }
-              className="h-4 w-4 accent-[#111111]"
-            />
-          </label>
-
-          <div className="border-t border-[#111111] pt-3 font-mono text-[10px] text-[#9A9890]">
-            KEYS: 1 / 2 / 3 PICK CHOICE  /  ENTER / SPACE ADVANCE  /  ESC CLOSE
+            <label className="flex items-start gap-2.5 border-2 border-[#161513] bg-[#fbf8f1] p-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={options.sfxEnabled}
+                onChange={(e) => update({ sfxEnabled: e.target.checked })}
+                className="mt-0.5 accent-[#161513] h-4 w-4"
+              />
+              <span className="font-mono text-[11px] leading-snug">
+                <strong className="block uppercase">Retro WebAudio SFX</strong>
+                <span className="text-[#57534a] text-[10px]">Dice, whistle, pager &amp; stamps</span>
+              </span>
+            </label>
           </div>
-        </div>
-
-        <div className="px-5 py-3 bg-[#E6E4DC] border-t border-[#111111] flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="zine-btn-ink px-5 py-1.5 font-mono text-xs font-bold"
-          >
-            ▸ DONE
-          </button>
         </div>
       </div>
     </div>

@@ -27,36 +27,35 @@ export function LeagueTableScreen({ save, onBack }: LeagueTableScreenProps) {
 
   return (
     <div className="min-h-screen w-full pitch-backdrop px-4 sm:px-6 py-6 flex flex-col items-center justify-center">
-      <main className="zine-modal w-full max-w-[980px] text-[#111111] overflow-hidden animate-reveal-up">
-        <div className="px-6 py-3.5 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-4">
+      <main className="sketch-modal w-full max-w-[980px] text-[#161513] overflow-hidden animate-reveal-up">
+        <div className="px-6 py-3.5 bg-[#161513] text-[#f6f2e8] flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight">LEAGUE TABLE (20 CLUBS)</h1>
-            <p className="text-[11px] font-mono text-[#E6E4DC]">
+            <h1 className="font-display text-3xl font-bold tracking-tight crt-bloom-ink">LEAGUE TABLE (20 CLUBS)</h1>
+            <p className="text-[11px] font-mono text-[#e3dac6]">
               Season {save.player.season} / Week {save.player.week} of {WEEKS_PER_SEASON} — Click any club for its dossier card
             </p>
           </div>
           <button
             type="button"
             onClick={onBack}
-            className="border border-[#F4F3EE] px-4 py-1.5 font-mono text-xs font-bold text-[#F4F3EE] hover:bg-[#2b2b2b]"
+            className="border border-[#f6f2e8] px-4 py-1.5 font-mono text-xs font-bold text-[#f6f2e8] hover:bg-[#f6f2e8] hover:text-[#161513]"
           >
             [ESC] BACK
           </button>
         </div>
 
-        <div className="px-6 py-2 border-b border-[#111111] bg-[#E6E4DC] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold">
+        <div className="px-6 py-2 border-b-2 border-[#161513] bg-[#e3dac6] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold">
           <span>{CUPS_FROZEN_BADGE}  /  {CONTINENTAL_FROZEN_BADGE}</span>
-          <span className="text-[#9A9890]">DIVIDERS: TOP 4 / BOTTOM 3 RELEGATION</span>
+          <span className="text-[#57534a]">DIVIDERS: TOP 4 / BOTTOM 3 RELEGATION</span>
         </div>
 
-        {/* Inline Club Card — zero nested modal */}
         {selectedClub && selectedRow && selectedEff && (
-          <div className="border-b border-[#111111] bg-[#E6E4DC] px-6 py-3.5 flex flex-wrap items-start justify-between gap-4 animate-reveal-up">
+          <div className="border-b-2 border-[#161513] bg-[#e3dac6] px-6 py-3.5 flex flex-wrap items-start justify-between gap-4 animate-reveal-up">
             <div>
               <div className="font-mono text-[10px] font-bold">
                 #{selectedRank} / {selectedClub.code} / {selectedClub.stadium ?? 'Municipal Ground'}
                 {selectedEff.isMeltdown && (
-                  <span className="ml-2 bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 text-[9px]">
+                  <span className="ml-2 bg-[#9e1b1b] text-[#f6f2e8] px-1.5 py-0.5 text-[9px]">
                     [MELTDOWN]
                   </span>
                 )}
@@ -72,28 +71,28 @@ export function LeagueTableScreen({ save, onBack }: LeagueTableScreenProps) {
             <div className="text-right font-mono text-xs flex flex-col items-end gap-1.5">
               {nextClubFix ? (
                 <div>
-                  <span className="text-[10px] text-[#9A9890] block">NEXT FIXTURE</span>
+                  <span className="text-[10px] text-[#57534a] block">NEXT FIXTURE</span>
                   <strong>
                     {getClubById(nextClubFix.homeClubId).code} vs {getClubById(nextClubFix.awayClubId).code} ({nextClubFix.dateLabel})
                   </strong>
                   {nextClubFix.rivalryTier === 'BITTER' && (
-                    <span className="ml-2 bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 text-[9px] font-bold">
+                    <span className="ml-2 bg-[#161513] text-[#f6f2e8] px-1.5 py-0.5 text-[9px] font-bold">
                       [BITTER RIVALS]
                     </span>
                   )}
                   {nextClubFix.rivalryTier === 'MODERATE' && (
-                    <span className="ml-2 border border-[#111111] px-1.5 py-0.5 text-[9px] font-bold">
+                    <span className="ml-2 border border-[#161513] px-1.5 py-0.5 text-[9px] font-bold">
                       [GRUDGE]
                     </span>
                   )}
                 </div>
               ) : (
-                <span className="text-[10px] text-[#9A9890]">Next club tie pending schedule draw.</span>
+                <span className="text-[10px] text-[#57534a]">Next club tie pending schedule draw.</span>
               )}
               <button
                 type="button"
                 onClick={() => setSelectedClubId(null)}
-                className="zine-btn px-2.5 py-0.5 text-[10px] font-bold"
+                className="sketch-btn px-2.5 py-0.5 text-[10px] font-bold"
               >
                 DISMISS
               </button>
@@ -101,10 +100,10 @@ export function LeagueTableScreen({ save, onBack }: LeagueTableScreenProps) {
           </div>
         )}
 
-        <div className="max-h-[62vh] overflow-auto px-4 sm:px-5 py-3 bg-[#F4F3EE]">
+        <div className="max-h-[62vh] overflow-auto px-4 sm:px-5 py-3 bg-[#f6f2e8]">
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
-              <tr className="border-b border-[#111111] text-[10px] font-mono text-[#9A9890]">
+              <tr className="border-b-2 border-[#161513] text-[10px] font-mono text-[#57534a]">
                 <th className="py-1.5 px-2 font-bold">#</th>
                 <th className="py-1.5 px-3 font-bold">CLUB</th>
                 <th className="py-1.5 px-2 font-bold text-right">P</th>
@@ -124,16 +123,16 @@ export function LeagueTableScreen({ save, onBack }: LeagueTableScreenProps) {
                 const isPlayer = row.clubId === save.player.clubId;
                 const isSelected = row.clubId === selectedClubId;
                 const gd = row.gf - row.ga;
-                const dividerTop = index === sorted.length - 3 ? 'border-t-2 border-t-[#111111]' : 'border-t border-t-[#111111]/15';
-                const dividerBottom = index === 3 ? 'border-b-2 border-b-[#111111]' : '';
+                const dividerTop = index === sorted.length - 3 ? 'border-t-2 border-t-[#161513]' : 'border-t border-t-[#161513]/15';
+                const dividerBottom = index === 3 ? 'border-b-2 border-b-[#161513]' : '';
                 return (
                   <tr
                     key={row.clubId}
                     onClick={() => setSelectedClubId((prev) => (prev === row.clubId ? null : row.clubId))}
                     className={`cursor-pointer transition-colors ${dividerTop} ${dividerBottom} ${
                       isPlayer || isSelected
-                        ? 'bg-[#111111] text-[#F4F3EE] font-bold'
-                        : 'text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EE]'
+                        ? 'bg-[#161513] text-[#f6f2e8] font-bold'
+                        : 'text-[#161513] hover:bg-[#161513] hover:text-[#f6f2e8]'
                     }`}
                   >
                     <td className="py-1.5 px-2">{index + 1}</td>

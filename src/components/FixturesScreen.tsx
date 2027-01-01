@@ -24,26 +24,26 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
 
   return (
     <div className="min-h-screen w-full pitch-backdrop px-4 sm:px-6 py-6 flex flex-col items-center justify-center">
-      <main className="zine-modal w-full max-w-[1040px] text-[#111111] overflow-hidden animate-reveal-up">
-        <div className="px-6 py-3.5 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-4">
+      <main className="sketch-modal w-full max-w-[1040px] text-[#161513] overflow-hidden animate-reveal-up">
+        <div className="px-6 py-3.5 bg-[#161513] text-[#f6f2e8] flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight">
+            <h1 className="font-display text-3xl font-bold tracking-tight crt-bloom-ink">
               SEASON {save.player.season} FIXTURES
             </h1>
-            <p className="text-[11px] font-mono text-[#E6E4DC]">
+            <p className="text-[11px] font-mono text-[#e3dac6]">
               {club.name} / 38-Week EPL Round-Robin / {CUPS_FROZEN_BADGE}
             </p>
           </div>
           <button
             type="button"
             onClick={onBack}
-            className="border border-[#F4F3EE] px-4 py-1.5 font-mono text-xs font-bold text-[#F4F3EE] hover:bg-[#2b2b2b]"
+            className="border border-[#f6f2e8] px-4 py-1.5 font-mono text-xs font-bold text-[#f6f2e8] hover:bg-[#f6f2e8] hover:text-[#161513]"
           >
             [ESC] BACK
           </button>
         </div>
 
-        <div className="px-6 py-2.5 border-b border-[#111111] bg-[#E6E4DC] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-2.5 border-b-2 border-[#161513] bg-[#e3dac6] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             {(['ALL', 'EPL', 'EUROPE'] as const).map((tab) => (
               <button
@@ -52,28 +52,28 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
                 onClick={() => setFilter(tab)}
                 className={
                   filter === tab
-                    ? 'zine-btn-ink px-3 py-1 font-mono text-[11px] font-bold'
-                    : 'zine-btn px-3 py-1 font-mono text-[11px] font-semibold'
+                    ? 'sketch-btn-primary px-3 py-1 font-mono text-[11px] font-bold'
+                    : 'sketch-btn px-3 py-1 font-mono text-[11px] font-semibold'
                 }
               >
                 {tab === 'ALL' ? `ALL (${save.fixtures.length})` : tab}
               </button>
             ))}
           </div>
-          <p className="text-[10px] font-mono text-[#9A9890]">
+          <p className="text-[10px] font-mono text-[#57534a]">
             DERBY = +1 DC &amp; 2x Trust swing / WINDY &amp; HEAVY = +1 Passing DC
           </p>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto px-4 sm:px-6 py-3 bg-[#F4F3EE]">
+        <div className="max-h-[60vh] overflow-y-auto px-4 sm:px-6 py-3 bg-[#f6f2e8]">
           {filtered.length === 0 ? (
-            <p className="py-12 text-center text-xs font-mono text-[#9A9890]">
-              {CONTINENTAL_FROZEN_BADGE} — UCL and Europa League are paused for v0.2.1.
+            <p className="py-12 text-center text-xs font-mono text-[#57534a]">
+              {CONTINENTAL_FROZEN_BADGE} — UCL and Europa League are paused for this season.
             </p>
           ) : (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#111111] text-[10px] font-mono text-[#9A9890]">
+                <tr className="border-b-2 border-[#161513] text-[10px] font-mono text-[#57534a]">
                   <th className="py-2 pr-3 font-bold">DATE</th>
                   <th className="py-2 px-2 font-bold">COMP</th>
                   <th className="py-2 px-3 font-bold">FIXTURE</th>
@@ -82,7 +82,7 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
                   <th className="py-2 pl-3 font-bold text-right">RESULT</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#111111]/20">
+              <tbody className="divide-y divide-[#161513]/20">
                 {filtered.map((fix) => {
                   const home = getClubById(fix.homeClubId);
                   const away = getClubById(fix.awayClubId);
@@ -93,8 +93,8 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
                   return (
                     <tr
                       key={fix.id}
-                      className={`hover:bg-[#111111] hover:text-[#F4F3EE] transition-colors ${
-                        isToday || isNext ? 'bg-[#E6E4DC] font-semibold' : ''
+                      className={`hover:bg-[#161513] hover:text-[#f6f2e8] transition-colors ${
+                        isToday || isNext ? 'bg-[#e3dac6] font-semibold' : ''
                       }`}
                     >
                       <td className="py-2 pr-3 font-mono text-xs tabular-nums whitespace-nowrap">
@@ -107,7 +107,7 @@ export function FixturesScreen({ save, options, onBack }: FixturesScreenProps) {
                         <div className="font-semibold flex flex-wrap items-center gap-2">
                           <span>{home.name} vs {away.name}</span>
                           {fix.rivalryTier === 'BITTER' && (
-                            <span className="bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 font-mono text-[9px] font-bold">
+                            <span className="bg-[#161513] text-[#f6f2e8] px-1.5 py-0.5 font-mono text-[9px] font-bold">
                               [BITTER RIVALS]
                             </span>
                           )}

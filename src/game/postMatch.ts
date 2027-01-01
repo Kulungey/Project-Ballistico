@@ -1,4 +1,18 @@
-import type { PostMatchDestination } from './types';
+import type {
+  Club,
+  Fixture,
+  PlayerState,
+  PostMatchDestination,
+  SaveData,
+  SundayBackPageData,
+  TunnelMicResult,
+  TunnelMicTone,
+} from './types';
+import { clampFame } from './state/fame';
+import { clampHeat } from './state/heat';
+import { evaluateCareerLadder, evaluateNoticeboardProgress } from './state/compass';
+import { archiveTabloidCutting, issueDressingRoomFine, maybeUnlockTerraceChant } from './state/scrapbook';
+import { generatePagerMessage, pushPagerMessage } from './state/phone';
 
 export interface PostMatchActionContext {
   won: boolean;
@@ -12,6 +26,8 @@ export interface PostMatchActionContext {
   hasDebtStress: boolean;
   hasTabloidHeat: boolean;
   rivalMatch: boolean;
+  heat?: number;
+  fame?: number;
 }
 
 /**
@@ -148,7 +164,32 @@ export function getDynamicPostMatchActions(
     });
   }
 
-  // Fill remaining slots up to 4 with smart tactical defaults
+  if ((ctx.heat ?? 0) >= 70 && actions.length < 4) {
+    actions.push({
+      id: 'ballistico_lap',
+      tag: '[BALLISTICO]',
+      label: 'Lead the Away-End Lap of Honour',
+      subtitle: 'Ride Ballistico Mode — surge Fame & Morale',
+      deltas: { morale: 5, form: 3, cohesion: 3 },
+      statusGrant: 'fired_up',
+      pressToneShift: 'MAVERICK',
+      quoteTemplate: 'Give me the ball in the 88th minute and get out of the way.',
+      outcomeText: 'Chants echo down the concourse long after the floodlights dim.',
+      log: 'Rode Ballistico Mode with a roaring lap in front of the fans.',
+    });
+  } else if ((ctx.heat ?? 0) <= -40 && actions.length < 4) {
+    actions.push({
+      id: 'tilt_reset_walk',
+      tag: '[TILT RESET]',
+      label: 'Walk Home in Drizzle Without Checking Phone',
+      subtitle: 'Break the Tilt spiral before Monday morning',
+      deltas: { morale: 4, stamina: 2, approval: 2 },
+      statusGrant: 'well_rested',
+      outcomeText: 'Forty quiet minutes under sodium streetlights. The red mist finally clears.',
+      log: 'Walked home in silence to break the Tilt spiral.',
+    });
+  }
+
   const fallbacks: PostMatchDestination[] = [
     {
       id: 'composure_vinyl',
@@ -189,7 +230,7 @@ export function getDynamicPostMatchActions(
       label: 'Alley Vending Drink & Cold Plunge',
       subtitle: 'Quick energy flush after ninety minutes',
       deltas: { stamina: 3, form: 2, approval: 2 },
-      outcomeText: 'Neon mystery can behind the stand. Legs feel suspiciously fresh.',
+      outcomeText: 'Mystery tonic behind the stand. Legs feel suspiciously fresh.',
       log: 'Did an ice plunge and grabbed a glowing alley tonic.',
     },
   ];
@@ -209,7 +250,7 @@ export function getDynamicPostMatchActions(
  */
 export function calculateMatchPressureDCAdjustment(params: {
   minute: number;
-  scoreDiff: number; // playerGoals - oppGoals
+  scoreDiff: number;
   isAway: boolean;
   isDerby: boolean;
   rivalHeat: number;
@@ -238,3 +279,230 @@ export function calculateMatchPressureDCAdjustment(params: {
     label: `${minute}' — ${scoreWord}${tags.length > 0 ? ` — ${tags.join(' / ')}` : ''}`,
   };
 }
+
+/**
+ * 1-question Post-Match Tunnel Mic resolver feeding directly into the Sunday Back Page.
+ */
+export function resolveTunnelMicChoice(params: {
+  tone: TunnelMicTone;
+  won: boolean;
+  drew: boolean;
+  isDerby: boolean;
+  playerGoals: number;
+  opponentName: string;
+}): TunnelMicResult {
+  const { tone, won, drew, isDerby, playerGoals, opponentName } = params;
+
+  if (tone === 'MEDIA_TRAINED') {
+    return {
+      tone,
+      quote: won
+        ? `Credit to the lads and the travelling support. We take it one cold rainy Tuesday at a time.`
+        : `Fair play to ${opponentName}, game of two halves. We dust ourselves off Monday morning.`,
+      verdictNote: 'Textbook club line — Gaffer nods from the corridor, press desk yawns.',
+      trustDelta: 4,
+      fameDelta: 1,
+      heatDelta: 0,
+      rivalHeatDelta: -3,
+      pressTone: 'HUMILITY',
+    };
+  }
+
+  if (tone === 'CHEEKY') {
+    const quote =
+      playerGoals > 0 && won
+        ? isDerby
+          ? `Tell ${opponentName} to check the scoreboard — that corner-flag knee slide was just the warm-up.`
+          : `Great touch for a big lad, yeah? Give me the ball in Fergie time and watch the net bulge.`
+        : drew
+          ? `We battered them everywhere except the dodgy bounce on that plastic-feeling turf.`
+          : `Ask their full-back why he needed two blokes and a prayer to stay near me.`;
+    return {
+      tone,
+      quote,
+      verdictNote: 'Soundbite went straight onto Teletext Page 302. Fame & Rival Heat spike!',
+      trustDelta: won ? 1 : -4,
+      fameDelta: 7,
+      heatDelta: won ? 8 : -2,
+      rivalHeatDelta: 12,
+      pressTone: 'MAVERICK',
+    };
+  }
+
+  // HOODIE
+  return {
+    tone,
+    quote: '[Grey hoodie pulled up — walked straight past the Sky Sports mic without breaking stride.]',
+    verdictNote: 'Ice-cold tunnel exit. Kept the red mist bottled, intrigued the back-page columnists.',
+    trustDelta: won ? 0 : -1,
+    fameDelta: 3,
+    heatDelta: 5,
+    rivalHeatDelta: 4,
+    pressTone: 'VILLAIN',
+  };
+}
+
+/**
+ * Post-match progression hook: updates Noticeboard mission, 5-Rung Career Ladder,
+ * Terrace Chant unlock, Scrapbook Cutting archival, Dressing-Room Fines, and reactive Pager inbox.
+ */
+export function applyPostMatchCultureProgression(params: {
+  save: SaveData;
+  player: PlayerState;
+  clubs: Club[];
+  fixture: Fixture;
+  backPage: SundayBackPageData;
+  won: boolean;
+  drew: boolean;
+  playerPlayed: boolean;
+  playerGoals: number;
+  playerAssists: number;
+  playerRating: number;
+  gotRed: boolean;
+  gotYellow: boolean;
+  leaguePosBefore: number;
+  leaguePosAfter: number;
+  tunnelMic?: TunnelMicResult | null;
+  rng?: () => number;
+}): {
+  player: PlayerState;
+  backPage: SundayBackPageData;
+  notes: string[];
+} {
+  const {
+    save,
+    clubs,
+    fixture,
+    won,
+    drew,
+    playerPlayed,
+    playerGoals,
+    playerAssists,
+    playerRating,
+    gotRed,
+    gotYellow,
+    leaguePosBefore,
+    leaguePosAfter,
+    tunnelMic,
+    rng = Math.random,
+  } = params;
+
+  let next = { ...params.player };
+  const notes: string[] = [];
+  const club = clubs.find((c) => c.id === next.clubId);
+
+  // 1. Apply Tunnel Mic effects if chosen
+  if (tunnelMic) {
+    const nextTrust = Math.max(0, Math.min(100, next.gafferTrust + tunnelMic.trustDelta));
+    next = {
+      ...next,
+      gafferTrust: nextTrust,
+      approval: nextTrust,
+      fame: clampFame((next.fame ?? 8) + tunnelMic.fameDelta),
+      heat: clampHeat((next.heat ?? 0) + tunnelMic.heatDelta),
+      rivalHeat: Math.max(0, Math.min(100, next.rivalHeat + tunnelMic.rivalHeatDelta)),
+      pressTone: tunnelMic.pressTone,
+      lastQuote: tunnelMic.quote,
+    };
+  }
+
+  // 2. Personal bests & Derby record & Cult Hero points
+  if (playerPlayed && playerRating > (next.bestMatchRating ?? 0)) {
+    next.bestMatchRating = Number(playerRating.toFixed(1));
+  }
+  if (fixture.isDerby) {
+    if (won) {
+      next.derbyWins = (next.derbyWins ?? 0) + 1;
+      next.cultHeroPoints = (next.cultHeroPoints ?? 0) + 12;
+    } else if (!drew) {
+      next.derbyLosses = (next.derbyLosses ?? 0) + 1;
+    }
+  }
+  if (playerPlayed && playerGoals > 0) {
+    next.cultHeroPoints = (next.cultHeroPoints ?? 0) + playerGoals * 4;
+  }
+  if ((next.cursedTrimDays ?? 0) > 0) {
+    next.cursedTrimDays = Math.max(0, (next.cursedTrimDays ?? 0) - 3);
+  }
+
+  // 3. Dressing-Room Fine triggers (Red Card or flamboyant Yellow Card)
+  if (gotRed) {
+    next = issueDressingRoomFine(next, 'Red card early bath', 200, fixture.matchweek);
+    notes.push('FINE PINNED: £200 (Red card early bath)');
+  } else if (gotYellow && playerGoals > 0 && rng() < 0.45) {
+    next = issueDressingRoomFine(next, 'Shirt-off corner-flag yellow', 150, fixture.matchweek);
+    notes.push('FINE PINNED: £150 (Shirt-off corner-flag yellow)');
+  }
+
+  // 4. Noticeboard Mission evaluation & auto-rotation
+  const nb = evaluateNoticeboardProgress(
+    { ...save, player: next },
+    clubs,
+    {
+      goalsScored: playerGoals,
+      assistsMade: playerAssists,
+      matchRating: playerPlayed ? playerRating : null,
+      wasCleanMatchWeek: !gotRed && !gotYellow && !next.scandalPending,
+      derbyContribution:
+        fixture.isDerby && (won || drew || playerGoals > 0 || playerAssists > 0) ? 1 : 0,
+    },
+    rng,
+  );
+  next = nb.player;
+  if (nb.updateNote) {
+    notes.push(nb.updateNote);
+  }
+
+  // 5. 5-Rung Career Ladder evaluation & Terrace Chant unlock
+  const ladder = evaluateCareerLadder(next);
+  const prevRung = next.careerLadderRung ?? 1;
+  next.careerLadderRung = ladder.rung;
+  if (ladder.rung > prevRung) {
+    notes.push(`CAREER LADDER PROMOTION: ${ladder.title.toUpperCase()}!`);
+  }
+
+  const chantCheck = maybeUnlockTerraceChant(next, club, {
+    ladderRung: ladder.rung,
+    wonDerby: Boolean(fixture.isDerby && won),
+    goalsScored: playerGoals,
+    assistsMade: playerAssists,
+  });
+  next = chantCheck.player;
+  if (chantCheck.unlockedNow && next.terraceChant) {
+    notes.push(`TERRACE CHANT UNLOCKED: "${next.terraceChant.title}"`);
+  }
+
+  // 6. Enrich Sunday Back Page & Archive Scrapbook Cutting
+  const enrichedBackPage: SundayBackPageData = {
+    ...params.backPage,
+    tunnelMicQuote: tunnelMic?.quote,
+    tunnelMicTone: tunnelMic?.tone,
+    leaguePosBefore,
+    leaguePosAfter,
+    missionUpdate: nb.updateNote ?? undefined,
+  };
+  next = archiveTabloidCutting(next, enrichedBackPage, next.season, fixture.matchweek);
+
+  // 7. Reactive Pager Message for the new week
+  const upcomingDerby = save.fixtures.some(
+    (f) => !f.played && f.id !== fixture.id && f.isDerby && f.matchweek === fixture.matchweek + 1,
+  );
+  const trigger = upcomingDerby
+    ? 'DERBY_EVE'
+    : fixture.matchweek === 3 || fixture.matchweek === 15
+      ? 'DEADLINE_DAY'
+      : playerPlayed && (playerRating >= 8.0 || playerGoals >= 2)
+        ? 'POST_MATCH_STAR'
+        : !won && !drew
+          ? 'POST_MATCH_LOSS'
+          : 'ROUTINE';
+  const pagerMsg = generatePagerMessage({ ...save, player: next }, clubs, trigger, rng);
+  next = pushPagerMessage(next, pagerMsg);
+
+  return {
+    player: next,
+    backPage: enrichedBackPage,
+    notes,
+  };
+}
+

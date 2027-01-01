@@ -1,0 +1,61 @@
+{
+  "agents": [
+    {
+      "id": "AGENT_FAMILY_REP",
+      "name": "Aunty Pauline (Family Rep)",
+      "roleTag": "Quiet Family Rep",
+      "fee_pct": 2,
+      "wage_mult": 0.96,
+      "sponsor_mult": 0.95,
+      "coach_patience_delta": 4,
+      "personality": "Zero tabloid leaks; brings homemade flapjacks to board meetings.",
+      "buff_summary": "Lowest 2% fee, +4 Coach patience, zero agent-caused leaks",
+      "tax_summary": "-4% wage leverage & slower transfer bidding wars",
+      "perk": "2% fee · +4 Coach patience · zero leaks · softer wage leverage."
+    },
+    {
+      "id": "AGENT_SHADY_UNCLE",
+      "name": "Uncle Baz (Shady Uncle)",
+      "roleTag": "Back-Alley Fixer",
+      "fee_pct": 6,
+      "wage_mult": 1.02,
+      "sponsor_mult": 1.08,
+      "coach_patience_delta": -3,
+      "escape_roll_mod": 2,
+      "shady_roll_mod": 1,
+      "personality": "Knows every back door, discount fixer, and burner phone in England.",
+      "buff_summary": "+2 Escape/Loan d20, +1 Shady checks, +8% sponsor deals",
+      "tax_summary": "-3 Coach patience & frosty boardroom trust",
+      "perk": "6% fee · +2 Escape/Loan rolls · +1 Shady checks · -3 Coach patience."
+    },
+    {
+      "id": "AGENT_LAWYER",
+      "name": "Barnaby Vance KC (The Lawyer)",
+      "roleTag": "Contract Shark",
+      "fee_pct": 12,
+      "wage_mult": 1.18,
+      "sponsor_mult": 1.0,
+      "coach_patience_delta": 0,
+      "legal_shield_mod": 2,
+      "deadline_roll_mod": -2,
+      "personality": "Ice-cold contract red-liner who reads every bonus clause twice.",
+      "buff_summary": "+18% contract wages, +2 Legal Shield on fines/appeals",
+      "tax_summary": "12% commission & -2 urgent Deadline-Day hustle rolls",
+      "perk": "12% fee · +18% wages · +2 Legal Shield · -2 Deadline hustle rolls."
+    },
+    {
+      "id": "AGENT_CLOUT_CHASER",
+      "name": "Chloe Hashtag (Clout Chaser)",
+      "roleTag": "Leaky Super-Agent",
+      "fee_pct": 12,
+      "wage_mult": 0.95,
+      "sponsor_mult": 1.25,
+      "coach_patience_delta": -10,
+      "media_roll_mod": 2,
+      "personality": "Leaks transfer rumours to tabloids before breakfast for clicks.",
+      "buff_summary": "+25% sponsor income, +2 Media & Viral Comeback rolls",
+      "tax_summary": "-10 Coach patience ceiling & -1 Training Focus in media weeks",
+      "perk": "12% fee · +25% sponsors · +2 Media checks · -10 Coach patience."
+    }
+  ]
+}

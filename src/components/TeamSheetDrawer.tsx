@@ -49,14 +49,14 @@ export function TeamSheetDrawer({
     bench: typeof sheet.homeBench,
   ) => (
     <div className="flex flex-col gap-3">
-      <div className="border-b border-[#111111] pb-1.5 flex items-baseline justify-between">
+      <div className="border-b-2 border-[#161513] pb-1.5 flex items-baseline justify-between">
         <span className="font-display text-2xl font-bold">{title.toUpperCase()}</span>
         <span className="font-mono text-[10px] font-bold">{code}</span>
       </div>
 
       <div>
-        <div className="font-mono text-[10px] text-[#9A9890] mb-1">STARTING XI</div>
-        <div className="border border-[#111111] divide-y divide-[#111111]">
+        <div className="font-mono text-[10px] text-[#57534a] mb-1">STARTING XI</div>
+        <div className="border-2 border-[#161513] divide-y divide-[#161513]">
           {xi.map((p) => {
             const isPlayer = p.statusTag === 'STARTING';
             const isRival = p.statusTag === 'RIVAL';
@@ -65,10 +65,10 @@ export function TeamSheetDrawer({
                 key={`${code}-xi-${p.number}`}
                 className={`px-2.5 py-1 text-xs flex flex-col gap-0.5 ${
                   isPlayer
-                    ? 'bg-[#111111] text-[#F4F3EE]'
+                    ? 'bg-[#161513] text-[#f6f2e8]'
                     : isRival
-                      ? 'bg-[#E6E4DC] text-[#111111]'
-                      : 'bg-[#F4F3EE] text-[#111111]'
+                      ? 'bg-[#e3dac6] text-[#161513]'
+                      : 'bg-[#f6f2e8] text-[#161513]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -79,8 +79,8 @@ export function TeamSheetDrawer({
                     <span
                       className={`shrink-0 font-mono text-[9px] font-bold px-1 border ${
                         isPlayer
-                          ? 'border-[#F4F3EE]'
-                          : 'border-[#111111] bg-[#111111] text-[#F4F3EE]'
+                          ? 'border-[#f6f2e8]'
+                          : 'border-[#161513] bg-[#161513] text-[#f6f2e8]'
                       }`}
                     >
                       {p.statusTag}
@@ -102,7 +102,7 @@ export function TeamSheetDrawer({
                   </div>
                 )}
                 {p.scoutNote && (
-                  <div className={`font-mono text-[9px] ${isPlayer ? 'text-[#E6E4DC]' : 'text-[#9A9890]'}`}>
+                  <div className={`font-mono text-[9px] ${isPlayer ? 'text-[#e3dac6]' : 'text-[#57534a]'}`}>
                     {p.scoutNote}
                   </div>
                 )}
@@ -113,15 +113,15 @@ export function TeamSheetDrawer({
       </div>
 
       <div>
-        <div className="font-mono text-[10px] text-[#9A9890] mb-1">BENCH (5)</div>
-        <div className="border border-[#111111] divide-y divide-[#111111]">
+        <div className="font-mono text-[10px] text-[#57534a] mb-1">BENCH (5)</div>
+        <div className="border-2 border-[#161513] divide-y divide-[#161513]">
           {bench.map((p) => {
             const highlight = p.statusTag === 'BENCH' || p.statusTag === 'DROPPED';
             return (
               <div
                 key={`${code}-b-${p.number}`}
                 className={`px-2.5 py-1 text-xs flex items-center justify-between gap-2 ${
-                  highlight ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE] text-[#111111]'
+                  highlight ? 'bg-[#161513] text-[#f6f2e8]' : 'bg-[#f6f2e8] text-[#161513]'
                 }`}
               >
                 <span className="font-mono tabular-nums text-[11px] truncate">
@@ -147,10 +147,10 @@ export function TeamSheetDrawer({
       aria-modal="true"
       aria-labelledby="teamsheet-title"
     >
-      <div className="zine-modal w-full max-w-[820px] max-h-[90vh] overflow-y-auto text-[#111111] animate-reveal-up">
-        <header className="px-5 py-3 bg-[#111111] text-[#F4F3EE] flex items-center justify-between gap-3">
+      <div className="sketch-modal w-full max-w-[820px] max-h-[90vh] overflow-y-auto text-[#161513] animate-reveal-up">
+        <header className="px-5 py-3 bg-[#161513] text-[#f6f2e8] crt-bloom-ink flex items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[10px] text-[#E6E4DC]">
+            <div className="font-mono text-[10px] text-[#e3dac6]">
               {fixture.competition} / {fixture.dateLabel} / {fixture.weather ?? 'DRY'}
               {fixture.isDerby && fixture.derbyLabel ? ` / ${fixture.derbyLabel}` : ''}
             </div>
@@ -159,40 +159,40 @@ export function TeamSheetDrawer({
             </h2>
           </div>
           <div className="flex items-center gap-3">
-            <span className="border border-[#F4F3EE] px-2 py-0.5 font-mono text-[10px] font-bold">
+            <span className="border border-[#f6f2e8] px-2 py-0.5 font-mono text-[10px] font-bold">
               YOU: {sheet.playerStamp}
             </span>
             <button
               type="button"
               onClick={onClose}
-              className="border border-[#F4F3EE] px-2.5 py-1 font-mono text-[10px] font-bold hover:bg-[#2b2b2b]"
+              className="border border-[#f6f2e8] px-2.5 py-1 font-mono text-[10px] font-bold hover:bg-[#f6f2e8] hover:text-[#161513]"
             >
               [ESC] CLOSE
             </button>
           </div>
         </header>
 
-        <div className="px-5 py-2 border-b border-[#111111] bg-[#E6E4DC] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+        <div className="px-5 py-2 border-b-2 border-[#161513] bg-[#e3dac6] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
           <span>
             GAFFER TRUST: <strong>{player.gafferTrust ?? player.approval}</strong> / RESPECT: <strong>{player.squadRespect ?? 42} {RESPECT_TIER_BADGES[getSquadRespectTier(player.squadRespect ?? 42)]}</strong> / SHARPNESS: <strong>{player.matchSharpness ?? 54}%</strong>
           </span>
           <span>
             ROOM: <strong>{player.dressingRoomMood ?? 'TENSE'}</strong>
             {(player.injuryDays ?? 0) > 0 && (
-              <span className="ml-2 bg-[#111111] text-[#F4F3EE] px-1.5 py-0.5 font-bold">
+              <span className="ml-2 bg-[#9e1b1b] text-[#f6f2e8] crt-bloom-red px-1.5 py-0.5 font-bold">
                 {player.injurySeverity ?? 'KNOCK'} — {player.injuryDays}D
               </span>
             )}
           </span>
         </div>
 
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 bg-[#F4F3EE]">
+        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 bg-[#f6f2e8]">
           {renderColumn(homeClub.name, homeClub.code, sheet.homeXI, sheet.homeBench)}
           {renderColumn(awayClub.name, awayClub.code, sheet.awayXI, sheet.awayBench)}
         </div>
 
         {(player.morningSkippedCount ?? 0) > 0 && (
-          <footer className="px-5 py-2.5 border-t border-[#111111] bg-[#E6E4DC] font-mono text-[11px]">
+          <footer className="px-5 py-2.5 border-t-2 border-[#161513] bg-[#e3dac6] font-mono text-[11px]">
             [!] Missed morning training ({player.morningSkippedCount}x) noted on Friday selection sheet.
           </footer>
         )}

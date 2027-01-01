@@ -1,41 +1,50 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ALL_CLUBS,
-  ALL_EVENTS,
   BITTER_RIVALRY_CHAOS_LINES,
   BUS_RIDE_HOME_SENTENCES,
   GENERIC_COMMENTARY,
-  GOAL_BONUS_AMOUNT,
   MATCH_PRE_RITUAL_GAFFER,
   TUNNEL_SENSORY_DETAILS,
   calculateMatchPressure,
   calculateMatchPressureDCAdjustment,
   evaluateTraitUnlock,
-  formatDeltasList,
   formatSigned,
+  generateSundayBackPage,
   generateTabloidHeadline,
+  getChalkboardZoneFromEvent,
   getClubById,
   getEffectiveClubOvr,
+  getHeatZone,
   getInjurySeverity,
   getMoodMatchCommentary,
   getRivalryTier,
   getSelectionInfo,
   getSquadTier,
-  hasStatus,
+  getTouchlineCameoConfig,
   pickAwayHotelChaosEvent,
   pickEventBySubtypes,
+  resolveCallYourShotImpact,
   resolveDiceRoll,
   resolveStepUpSpeech,
+  resolveTunnelMicChoice,
   shouldTriggerStepUp,
+  sortLeagueTable,
+  type CallYourShotResolution,
   type StepUpResolution,
 } from '../game/engine';
+import { isTitleDeciderMatch } from '../game/systems';
 import {
-  drawHeadspaceOptions,
-  drawPostMatchOptions,
-  pickEventWithWeekCooldown,
-  type HeadspaceOption,
-} from '../game/matchOptions';
-import { playCritFanfare, playInjurySnap, playPencilTap, playStampThud, playWhistle } from '../game/sound';
+  playBustBuzz,
+  playCritFanfare,
+  playCrowdSwell,
+  playInjurySnap,
+  playPencilTap,
+  playStampThud,
+  playTeletextTick,
+  playTunnelRoar,
+  playWhistle,
+} from '../game/sound';
 import type {
   DiceBreakdown,
   EventChoice,
@@ -50,14 +59,21 @@ import type {
   SaveData,
   StatDeltas,
   StatusId,
+  SundayBackPageData,
+  TunnelMicResult,
+  TunnelMicTone,
 } from '../game/types';
 import {
-  AnimatedDieBox,
   ChoiceButtonWithOdds,
-  formatDiceReceipt,
+  DiceResultPanel,
   useAnimatedRollDelay,
 } from './DiceRollWidget';
-import { PlaceholderArtBox } from './PlaceholderArtBox';
+import { TacticalChalkboard } from './match/TacticalChalkboard';
+import { CallYourShotDice } from './match/CallYourShotDice';
+import { PostMatchPhase } from './match/PostMatchPhase';
+import { TunnelScreen } from './match/TunnelScreen';
+import { TeletextTicker } from './match/TeletextTicker';
+import { TunnelMic } from './match/TunnelMic';
 import { TeamSheetDrawer } from './TeamSheetDrawer';
 
 interface MatchDayScreenProps {
@@ -80,10 +96,11 @@ interface MatchDayScreenProps {
     headlineOverride?: string;
     preMatchStatuses?: StatusId[];
     teamMoraleDelta?: number;
-    lastSeenWeekUpdates?: Record<string, number>;
-    usedHeadspaceIds?: string[];
-    usedPostMatchOptionIds?: string[];
-    openCasinoAfter?: boolean;
+    heatDelta?: number;
+    fameDelta?: number;
+    sundayBackPage?: SundayBackPageData;
+    rushBackAggravated?: boolean;
+    tunnelMicResult?: TunnelMicResult | null;
   }) => void;
 }
 
@@ -92,6 +109,42 @@ interface CommentaryLine {
   text: string;
   highlight?: 'event' | 'goal' | 'system';
 }
+
+type HeadspaceOption = {
+  id: 'steady' | 'fired' | 'sharp';
+  label: string;
+  note: string;
+  deltas: StatDeltas;
+  bonusLabel: string;
+  bonusValue: number;
+};
+
+const HEADSPACE_OPTIONS: HeadspaceOption[] = [
+  {
+    id: 'steady',
+    label: 'Keep breathing slow',
+    note: 'Steady hands on the first whistle (+1 roll bonus today).',
+    deltas: { morale: 1 },
+    bonusLabel: 'HEADSPACE STEADY',
+    bonusValue: 1,
+  },
+  {
+    id: 'fired',
+    label: 'Stare at the tunnel floor',
+    note: 'Tighter focus for duels and challenges (+1 roll bonus, -1 Stamina).',
+    deltas: { form: 2, stamina: -1 },
+    bonusLabel: 'HEADSPACE LOCKED',
+    bonusValue: 1,
+  },
+  {
+    id: 'sharp',
+    label: 'Nod once at the marker',
+    note: 'Rival edge — calm confidence before kickoff (+1 Trust).',
+    deltas: { approval: 1 },
+    bonusLabel: 'HEADSPACE EDGE',
+    bonusValue: 1,
+  },
+];
 
 function getTempoState(
   homeGoals: number,
@@ -123,7 +176,12 @@ export function MatchDayScreen({
     [fixture.rivalryTier, homeClub.id, awayClub.id],
   );
   const isDerby = Boolean(fixture.isDerby) || rivalryTier === 'BITTER';
-  const isTitleDecider = fixture.competition === 'EPL' && fixture.matchweek >= 34;
+  const playerTableRank = useMemo(() => {
+    const sorted = sortLeagueTable(save.league ?? []);
+    const idx = sorted.findIndex((row) => row.clubId === playerClub.id);
+    return idx >= 0 ? idx + 1 : 99;
+  }, [save.league, playerClub.id]);
+  const isTitleDecider = isTitleDeciderMatch(fixture.competition, fixture.matchweek, playerTableRank);
   const playerEff = useMemo(
     () => getEffectiveClubOvr(playerClub, save.clubStates?.[playerClub.id]),
     [playerClub, save.clubStates],
@@ -194,6 +252,10 @@ export function MatchDayScreen({
   );
   const [stepUpChoice, setStepUpChoice] = useState<'none' | 'speech' | 'quiet'>('none');
   const [stepUpResult, setStepUpResult] = useState<StepUpResolution | null>(null);
+  const [tunnelWalkedOut, setTunnelWalkedOut] = useState(false);
+  const [tickerClearedMinute, setTickerClearedMinute] = useState<number | null>(null);
+  const [lastMomentMinute, setLastMomentMinute] = useState(0);
+  const [tunnelMicResult, setTunnelMicResult] = useState<TunnelMicResult | null>(null);
 
   const [minute, setMinute] = useState(0);
   const [homeGoals, setHomeGoals] = useState(0);
@@ -210,6 +272,17 @@ export function MatchDayScreen({
   const [unlockedTraitIds, setUnlockedTraitIds] = useState<string[]>([]);
   const [clearedBottleJob, setClearedBottleJob] = useState(false);
   const [rolling, setRolling] = useState(false);
+  const [matchHeatDelta, setMatchHeatDelta] = useState(0);
+  const [matchFameDelta, setMatchFameDelta] = useState(0);
+  const [ballisticoLanded, setBallisticoLanded] = useState(0);
+  const [ballisticoBottled, setBallisticoBottled] = useState(0);
+  const [rushBackAggravated, setRushBackAggravated] = useState(false);
+
+  const cameoConfig = useMemo(
+    () => getTouchlineCameoConfig(selection.status, save.player.injuryDays),
+    [selection.status, save.player.injuryDays],
+  );
+  const isPlayerBallistico = getHeatZone(save.player.heat ?? 0) === 'BALLISTICO';
 
   // Micro-animation flash stamp & shake on major match moments
   const [flashStamp, setFlashStamp] = useState<string | null>(isDerby ? 'DERBY!' : null);
@@ -307,43 +380,20 @@ export function MatchDayScreen({
     return initial;
   });
 
-  const eventMinutesRef = useRef<number[]>(
-    selection.status === 'starter'
-      ? [24, 58, 84]
-      : selection.status === 'sub'
-        ? [62, 85]
-        : [],
-  );
+  const eventMinutesRef = useRef<number[]>(cameoConfig.eventMinutes);
+  useEffect(() => {
+    if (playThroughPain && canPlayHurt) {
+      eventMinutesRef.current = [64, 84];
+    } else {
+      eventMinutesRef.current = cameoConfig.eventMinutes;
+    }
+  }, [playThroughPain, canPlayHurt, cameoConfig.eventMinutes]);
   const triggeredMinutesRef = useRef<Set<number>>(new Set());
   const usedEventIdsRef = useRef<string[]>([...save.lastEventIds]);
-  const lastSeenWeekRef = useRef<Record<string, number>>({ ...(save.lastSeenWeek ?? {}) });
 
-  const [headspaceChoices] = useState<HeadspaceOption[]>(() =>
-    drawHeadspaceOptions(
-      {
-        rivalryTier,
-        weather: fixture.weather ?? 'DRY',
-        isAway: !playerIsHome,
-        originTraitId: save.player.originTraitId,
-        activeStatusIds: (save.player.activeStatuses ?? []).map((s) => s.id),
-        oppIsMeltdown: oppEff.isMeltdown,
-        isUnderdog: oppEff.effectiveOvr - playerEff.effectiveOvr >= 8,
-      },
-      save.lastHeadspaceIds ?? [],
-    ),
+  const [preEvent] = useState<GameEvent>(() =>
+    pickEventBySubtypes(['pre_match'], usedEventIdsRef.current),
   );
-
-  const [preEvent] = useState<GameEvent>(() => {
-    const picked = pickEventWithWeekCooldown({
-      allEvents: ALL_EVENTS,
-      subtypes: ['pre_match'],
-      predicate: (ev) => !ev.quiet,
-      lastSeenWeek: lastSeenWeekRef.current,
-      currentWeek: fixture.matchweek,
-    });
-    lastSeenWeekRef.current = picked.nextLastSeenWeek;
-    return picked.event;
-  });
   const [preResolved, setPreResolved] = useState<{
     dice: DiceBreakdown;
     outcome: EventOutcome;
@@ -354,19 +404,12 @@ export function MatchDayScreen({
     dice: DiceBreakdown;
     outcome: EventOutcome;
     traitNote?: string;
+    impact?: CallYourShotResolution;
   } | null>(null);
 
-  const [postEvent] = useState<GameEvent>(() => {
-    const picked = pickEventWithWeekCooldown({
-      allEvents: ALL_EVENTS,
-      subtypes: ['post_match'],
-      predicate: (ev) => !ev.quiet,
-      lastSeenWeek: lastSeenWeekRef.current,
-      currentWeek: fixture.matchweek,
-    });
-    lastSeenWeekRef.current = picked.nextLastSeenWeek;
-    return picked.event;
-  });
+  const [postEvent] = useState<GameEvent>(() =>
+    pickEventBySubtypes(['post_match'], usedEventIdsRef.current),
+  );
   const [postResolved, setPostResolved] = useState<{
     dice: DiceBreakdown;
     outcome: EventOutcome;
@@ -533,14 +576,19 @@ export function MatchDayScreen({
           return Math.max(8, Math.min(92, Math.round(p + swing)));
         });
 
-        if (selection.status === 'sub' && next === 55 && !playerOnPitch) {
+        const cameoMinute = cameoConfig.isCameo ? cameoConfig.entryMinute : 75;
+        if (
+          (selection.status === 'sub' || (playThroughPain && canPlayHurt)) &&
+          next === cameoMinute &&
+          !playerOnPitch
+        ) {
           setPlayerOnPitch(true);
           triggerStamp('CAMEO ON', false);
           setCommentary((prev) => [
             ...prev,
             {
-              minute: 55,
-              text: `Bench cameo: ${save.player.name} steps onto the grass with fresh legs.`,
+              minute: cameoMinute,
+              text: `Touchline cameo (${cameoMinute}'): ${save.player.name} steps onto the grass — 15 minutes to steal the headlines.`,
               highlight: 'event',
             },
           ]);
@@ -550,6 +598,7 @@ export function MatchDayScreen({
           eventMinutesRef.current.includes(next) &&
           !triggeredMinutesRef.current.has(next)
         ) {
+          if (!playerOnPitch) setPlayerOnPitch(true);
           triggerLiveEventAt(next);
           return next;
         }
@@ -700,10 +749,18 @@ export function MatchDayScreen({
   );
 
   const handleResolveLiveChoice = useCallback(
-    (choice: EventChoice) => {
+    (choice: EventChoice, isBallistico = false, customCtx?: RollContext) => {
       if (!liveEvent) return;
-      const dice = resolveDiceRoll(save.player, choice, undefined, buildCtx(liveEvent, minute));
+      const rollCtx = customCtx ?? buildCtx(liveEvent, minute);
+      const dice = resolveDiceRoll(save.player, choice, undefined, rollCtx);
       const outcome = choice.outcomes[dice.tier];
+      const impact = resolveCallYourShotImpact({
+        player: save.player,
+        dice,
+        outcome,
+        isBallistico,
+        isDerby,
+      });
       triggerRollAnim();
 
       const stakesMult = isDecisiveModal ? 2 : 1;
@@ -722,25 +779,41 @@ export function MatchDayScreen({
           : `Trait unlocked: ${traitEval.unlocked.label} (${traitEval.unlocked.effectText})`;
       }
 
-      setLiveResolved({ dice, outcome, traitNote });
-      accumulateEventDeltas(outcome.deltas);
+      setLiveResolved({ dice, outcome, traitNote, impact });
+      accumulateEventDeltas({
+        ...outcome.deltas,
+        stamina: (outcome.deltas.stamina ?? 0) - impact.energyBurned,
+      });
+      setMatchHeatDelta((h) => h + impact.heatDelta);
+      setMatchFameDelta((f) => f + impact.fameDelta);
+      if (isBallistico) {
+        if (dice.tier === 'critical_success' || dice.tier === 'success') {
+          setBallisticoLanded((n) => n + 1);
+        } else {
+          setBallisticoBottled((n) => n + 1);
+        }
+      }
+      if (playThroughPain && canPlayHurt && (dice.tier === 'critical_fail' || (outcome.deltas.injuryDays ?? 0) > 0)) {
+        setRushBackAggravated(true);
+      }
 
       const gDelta = outcome.deltas.goals ?? 0;
       const aDelta = outcome.deltas.assists ?? 0;
       const yDelta = outcome.deltas.yellowCards ?? 0;
 
-      if (dice.roll === 20) {
-        triggerStamp('NAT 20!', true);
+      if (dice.roll === 20 || impact.stamp === 'SCREAMER' || impact.stamp === 'UNTOUCHABLE') {
+        triggerStamp(impact.stamp, true);
         playCritFanfare(sfxEnabled);
+        playCrowdSwell(sfxEnabled);
       } else if ((outcome.deltas.injuryDays ?? 0) > 0) {
-        triggerStamp('KNOCK!', true);
+        triggerStamp('STRAINED', true);
         playInjurySnap(sfxEnabled);
+      } else if (impact.stampTone === 'red') {
+        triggerStamp(impact.stamp, true);
+        playBustBuzz(sfxEnabled);
       } else if (gDelta > 0) {
         triggerStamp('GOAL!', true);
-        playStampThud(sfxEnabled);
-      } else if (yDelta > 0) {
-        triggerStamp('BOOKED!', true);
-        playStampThud(sfxEnabled);
+        playCrowdSwell(sfxEnabled);
       } else {
         playStampThud(sfxEnabled);
       }
@@ -775,17 +848,17 @@ export function MatchDayScreen({
       }
 
       if (dice.tier === 'critical_success') {
-        setPlayerRating((r) => Math.min(10, +(r + 1.1 * (stakesMult === 2 ? 1.2 : 1)).toFixed(1)));
-        setApprovalDelta((d) => d + 5 * stakesMult);
+        setPlayerRating((r) => Math.min(10, +(r + (1.1 + impact.ratingBoost) * (stakesMult === 2 ? 1.2 : 1)).toFixed(1)));
+        setApprovalDelta((d) => d + (5 + impact.approvalBoost) * stakesMult);
       } else if (dice.tier === 'success') {
-        setPlayerRating((r) => Math.min(10, +(r + 0.5 * (stakesMult === 2 ? 1.2 : 1)).toFixed(1)));
-        setApprovalDelta((d) => d + 3 * stakesMult);
+        setPlayerRating((r) => Math.min(10, +(r + (0.5 + impact.ratingBoost) * (stakesMult === 2 ? 1.2 : 1)).toFixed(1)));
+        setApprovalDelta((d) => d + (3 + impact.approvalBoost) * stakesMult);
       } else if (dice.tier === 'fail') {
-        setPlayerRating((r) => Math.max(4, +(r - 0.3 * (stakesMult === 2 ? 1.3 : 1)).toFixed(1)));
-        setApprovalDelta((d) => d - 1 * stakesMult);
+        setPlayerRating((r) => Math.max(4, +(r - 0.3 * (stakesMult === 2 ? 1.3 : 1) + impact.ratingBoost).toFixed(1)));
+        setApprovalDelta((d) => d + (-1 + impact.approvalBoost) * stakesMult);
       } else {
-        setPlayerRating((r) => Math.max(4, +(r - 0.8).toFixed(1)));
-        setApprovalDelta((d) => d - 4 * stakesMult);
+        setPlayerRating((r) => Math.max(4, +(r - 0.8 + impact.ratingBoost).toFixed(1)));
+        setApprovalDelta((d) => d + (-4 + impact.approvalBoost) * stakesMult);
         if (playerIsHome) {
           setAwayGoals((g) => g + 1);
           setPitchPressure(12);
@@ -795,7 +868,21 @@ export function MatchDayScreen({
         }
       }
     },
-    [liveEvent, save.player, buildCtx, minute, triggerRollAnim, isDecisiveModal, triggerStamp, sfxEnabled, yellowsThisMatch, playerIsHome],
+    [
+      liveEvent,
+      save.player,
+      buildCtx,
+      minute,
+      isDerby,
+      triggerRollAnim,
+      isDecisiveModal,
+      playThroughPain,
+      canPlayHurt,
+      triggerStamp,
+      sfxEnabled,
+      yellowsThisMatch,
+      playerIsHome,
+    ],
   );
 
   const handleResumeAfterLiveEvent = useCallback(() => {
@@ -900,25 +987,67 @@ export function MatchDayScreen({
     return `${bName} sits next to you on the back row and shares the spare headphones.`;
   }, [save.player.buddy?.name, playerGoals, gotRed, won, drew]);
 
-  const postMatchChoices = useMemo(() => {
-    if (phase !== 'POST_MATCH') return [];
-    return drawPostMatchOptions(
-      {
-        won,
-        drew,
-        rating: playerRating,
-        rivalryTier,
-        cash: save.player.cash,
-        isInjured: save.player.injuryDays > 0 || (eventStatDeltas.injuryDays ?? 0) > 0,
-        hasTabloidHeat: hasStatus(save.player, 'tabloid_heat'),
-        hasTilted: hasStatus(save.player, 'tilted'),
-        financialDistress: Boolean(save.player.financialDistress),
-      },
-      save.lastPostMatchOptionIds ?? [],
-    );
-    // Intentionally lock choices when entering POST_MATCH so selection never re-shuffles them.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+  const backPageData = useMemo<SundayBackPageData | null>(() => {
+    if (phase !== 'POST_MATCH') return null;
+    const totalHeatDelta = matchHeatDelta + (won ? 8 : drew ? 1 : -10) + (tunnelMicResult?.heatDelta ?? 0);
+    const totalFameDelta =
+      matchFameDelta + (playerGoals > 0 ? 4 : 1) + (isDerby ? 3 : 0) + (tunnelMicResult?.fameDelta ?? 0);
+    const base = generateSundayBackPage({
+      player: save.player,
+      homeCode: homeClub.code,
+      awayCode: awayClub.code,
+      homeGoals,
+      awayGoals,
+      won,
+      drew,
+      isDerby,
+      playerGoals,
+      playerAssists,
+      playerRating,
+      playerPlayed: selection.status !== 'reserve' || (playThroughPain && canPlayHurt) || playerOnPitch,
+      gotRed,
+      ballisticoCallsLanded: ballisticoLanded,
+      ballisticoCallsBottled: ballisticoBottled,
+      stubsUsed: save.player.matchTicketStubs ?? [],
+      fameDelta: totalFameDelta,
+      heatDelta: totalHeatDelta,
+      opponentName: oppClub.name,
+    });
+    const sortedBefore = sortLeagueTable(save.league);
+    const posBefore = Math.max(1, sortedBefore.findIndex((r) => r.clubId === save.player.clubId) + 1);
+    return {
+      ...base,
+      tunnelMicQuote: tunnelMicResult?.quote,
+      tunnelMicTone: tunnelMicResult?.tone,
+      leaguePosBefore: posBefore,
+      leaguePosAfter: won ? Math.max(1, posBefore - 1) : drew ? posBefore : Math.min(20, posBefore + 1),
+    };
+  }, [
+    phase,
+    matchHeatDelta,
+    matchFameDelta,
+    won,
+    drew,
+    isDerby,
+    playerGoals,
+    playerAssists,
+    playerRating,
+    selection.status,
+    playThroughPain,
+    canPlayHurt,
+    playerOnPitch,
+    gotRed,
+    ballisticoLanded,
+    ballisticoBottled,
+    save.player,
+    save.league,
+    homeClub.code,
+    awayClub.code,
+    homeGoals,
+    awayGoals,
+    oppClub.name,
+    tunnelMicResult,
+  ]);
 
   const handleFinish = useCallback(() => {
     playPencilTap(sfxEnabled);
@@ -926,11 +1055,12 @@ export function MatchDayScreen({
     if (bitterChaos?.status) preMatchStatuses.push(bitterChaos.status);
     if (stepUpResult?.statusGrant) preMatchStatuses.push(stepUpResult.statusGrant);
     if (stepUpResult?.bonusStatus) preMatchStatuses.push(stepUpResult.bonusStatus);
-    if (headspace?.statusGrant) preMatchStatuses.push(headspace.statusGrant);
+    const totalHeatDelta = matchHeatDelta + (won ? 8 : drew ? 1 : -10);
+    const totalFameDelta = matchFameDelta + (playerGoals > 0 ? 4 : 1) + (isDerby ? 3 : 0);
     onCompleteMatchday({
       homeGoals,
       awayGoals,
-      playerPlayed: selection.status !== 'reserve' || (playThroughPain && canPlayHurt),
+      playerPlayed: selection.status !== 'reserve' || (playThroughPain && canPlayHurt) || playerOnPitch,
       playerGoals,
       playerAssists,
       playerRating: +playerRating.toFixed(1),
@@ -940,13 +1070,14 @@ export function MatchDayScreen({
       gotRed,
       unlockedTraitIds,
       clearedBottleJob,
-      headlineOverride: stepUpResult?.headline ?? previewHeadline,
+      headlineOverride: backPageData?.headline ?? stepUpResult?.headline ?? previewHeadline,
       preMatchStatuses,
       teamMoraleDelta: stepUpResult?.moraleDelta ?? 0,
-      lastSeenWeekUpdates: lastSeenWeekRef.current,
-      usedHeadspaceIds: headspaceChoices.map((h) => h.id),
-      usedPostMatchOptionIds: postMatchChoices.map((p) => p.id),
-      openCasinoAfter: Boolean(selectedDest?.shortcutCasino),
+      heatDelta: totalHeatDelta,
+      fameDelta: totalFameDelta,
+      sundayBackPage: backPageData ?? undefined,
+      rushBackAggravated: playThroughPain && canPlayHurt ? rushBackAggravated : undefined,
+      tunnelMicResult,
     });
   }, [
     sfxEnabled,
@@ -956,8 +1087,10 @@ export function MatchDayScreen({
     selection.status,
     playThroughPain,
     canPlayHurt,
+    playerOnPitch,
     playerGoals,
     playerAssists,
+    tunnelMicResult,
     playerRating,
     approvalDelta,
     eventStatDeltas,
@@ -965,12 +1098,16 @@ export function MatchDayScreen({
     gotRed,
     unlockedTraitIds,
     clearedBottleJob,
+    backPageData,
     previewHeadline,
     bitterChaos,
     stepUpResult,
-    headspace,
-    headspaceChoices,
-    postMatchChoices,
+    matchHeatDelta,
+    matchFameDelta,
+    won,
+    drew,
+    isDerby,
+    rushBackAggravated,
   ]);
 
   // Keyboard shortcuts: 1/2/3 pick choice, Enter/Space advance/resume, Esc closes Team Sheet
@@ -983,10 +1120,17 @@ export function MatchDayScreen({
       if (teamSheetOpen) return;
 
       if (phase === 'PRE_MATCH') {
+        if (!tunnelWalkedOut) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setTunnelWalkedOut(true);
+          }
+          return;
+        }
         if (!headspace && selection.status !== 'reserve') {
-          if (e.key === '1' && headspaceChoices[0]) handlePickHeadspace(headspaceChoices[0]);
-          if (e.key === '2' && headspaceChoices[1]) handlePickHeadspace(headspaceChoices[1]);
-          if (e.key === '3' && headspaceChoices[2]) handlePickHeadspace(headspaceChoices[2]);
+          if (e.key === '1') handlePickHeadspace(HEADSPACE_OPTIONS[0]);
+          if (e.key === '2') handlePickHeadspace(HEADSPACE_OPTIONS[1]);
+          if (e.key === '3') handlePickHeadspace(HEADSPACE_OPTIONS[2]);
           return;
         }
         if (selection.status !== 'reserve' && !preResolved) {
@@ -1021,7 +1165,7 @@ export function MatchDayScreen({
           if (idx >= 0 && postEvent.choices[idx]) handleResolvePostChoice(postEvent.choices[idx]);
           return;
         }
-        if ((e.key === 'Enter' || e.key === ' ') && !rolling && selectedDest) {
+        if ((e.key === 'Enter' || e.key === ' ') && !rolling && selectedDest && tunnelMicResult) {
           e.preventDefault();
           handleFinish();
         }
@@ -1032,6 +1176,7 @@ export function MatchDayScreen({
   }, [
     teamSheetOpen,
     phase,
+    tunnelWalkedOut,
     headspace,
     selection.status,
     preResolved,
@@ -1043,6 +1188,7 @@ export function MatchDayScreen({
     postResolved,
     postEvent.choices,
     selectedDest,
+    tunnelMicResult,
     handlePickHeadspace,
     handleResolvePreChoice,
     handleResolveLiveChoice,
@@ -1054,48 +1200,59 @@ export function MatchDayScreen({
   const nextKeyMinute = eventMinutesRef.current.find(
     (m) => m > minute && !triggeredMinutesRef.current.has(m),
   );
+  const livePressureAdj = useMemo(
+    () =>
+      calculateMatchPressureDCAdjustment({
+        minute,
+        scoreDiff: playerIsHome ? homeGoals - awayGoals : awayGoals - homeGoals,
+        isAway: !playerIsHome,
+        isDerby,
+        rivalHeat: save.player.rivalHeat ?? 35,
+      }),
+    [minute, playerIsHome, homeGoals, awayGoals, isDerby, save.player.rivalHeat],
+  );
 
   return (
     <div className="min-h-screen w-full pitch-backdrop px-4 sm:px-6 py-5 flex flex-col items-center justify-center">
       <main
-        className={`zine-modal w-full max-w-[1040px] text-[#111111] overflow-hidden relative ${
+        className={`sketch-modal w-full max-w-[1040px] text-[#161513] overflow-hidden relative ${
           shakeScreen ? 'animate-zine-shake' : ''
         }`}
       >
         {/* Inverted flash stamp overlay */}
         {flashStamp && (
-          <div className="pointer-events-none absolute top-16 right-6 z-40 animate-zine-stamp border border-[#F4F3EE] bg-[#111111] text-[#F4F3EE] px-4 py-1.5 font-display text-2xl font-bold tracking-wider">
+          <div className="pointer-events-none absolute top-16 right-6 z-40 animate-zine-stamp border-2 border-[#f6f2e8] bg-[#161513] text-[#f6f2e8] px-4 py-1.5 font-hand text-2xl font-bold tracking-wider">
             {flashStamp}
           </div>
         )}
 
         {/* Scoreboard Header */}
-        <header className="px-5 py-3.5 bg-[#111111] text-[#F4F3EE] flex flex-wrap items-center justify-between gap-3">
+        <header className="px-5 py-3.5 bg-[#161513] text-[#f6f2e8] flex flex-wrap items-center justify-between gap-3 crt-surface">
           <div className="flex flex-col">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#E6E4DC]">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#e3dac6]">
               <span>
                 {fixture.competition} / {fixture.dateLabel} / {fixture.kickoff} / WX: {weather}
               </span>
               {rivalryTier === 'BITTER' && (
-                <span className="border border-[#F4F3EE] bg-[#F4F3EE] text-[#111111] px-1.5 py-0.5 font-bold">
+                <span className="border border-[#f6f2e8] bg-[#f6f2e8] text-[#161513] px-1.5 py-0.5 font-bold">
                   [BITTER RIVALS]
                 </span>
               )}
               {rivalryTier === 'MODERATE' && (
-                <span className="border border-[#F4F3EE] px-1.5 py-0.5 font-bold">
+                <span className="border border-[#f6f2e8] px-1.5 py-0.5 font-bold">
                   [GRUDGE]
                 </span>
               )}
-              <span className="border border-[#9A9890] px-1.5 py-0.5 font-bold">
+              <span className="border border-[#57534a] px-1.5 py-0.5 font-bold">
                 PRESSURE {pressureInfo.pressure}/10
               </span>
               {isRivalMatch && (
-                <span className="border border-[#F4F3EE] px-1.5 py-0.5 font-bold">
+                <span className="border border-[#f6f2e8] px-1.5 py-0.5 font-bold">
                   RIVAL
                 </span>
               )}
             </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight crt-bloom-title">
               {homeClub.code} {homeGoals} — {awayGoals} {awayClub.code}
             </h1>
           </div>
@@ -1104,17 +1261,17 @@ export function MatchDayScreen({
             <button
               type="button"
               onClick={() => setTeamSheetOpen(true)}
-              className="border border-[#F4F3EE] px-2.5 py-1 text-[10px] font-bold hover:bg-[#F4F3EE] hover:text-[#111111] transition-colors"
+              className="border border-[#f6f2e8] px-2.5 py-1 text-[10px] font-bold hover:bg-[#f6f2e8] hover:text-[#161513] transition-colors"
             >
               TEAM SHEET
             </button>
-            <span className={phase === 'PRE_MATCH' ? 'underline underline-offset-4 font-bold' : 'text-[#9A9890]'}>
+            <span className={phase === 'PRE_MATCH' ? 'underline underline-offset-4 font-bold' : 'text-[#57534a]'}>
               1. PRE
             </span>
-            <span className={phase === 'MATCH' ? 'underline underline-offset-4 font-bold' : 'text-[#9A9890]'}>
+            <span className={phase === 'MATCH' ? 'underline underline-offset-4 font-bold' : 'text-[#57534a]'}>
               2. MATCH
             </span>
-            <span className={phase === 'POST_MATCH' ? 'underline underline-offset-4 font-bold' : 'text-[#9A9890]'}>
+            <span className={phase === 'POST_MATCH' ? 'underline underline-offset-4 font-bold' : 'text-[#57534a]'}>
               3. POST
             </span>
           </div>
@@ -1122,15 +1279,15 @@ export function MatchDayScreen({
 
         {/* Active Statuses Strip (0.2 Buffs / Debuffs) */}
         {(save.player.activeStatuses ?? []).length > 0 && (
-          <div className="px-5 py-1.5 border-b border-[#111111] bg-[#E6E4DC] flex flex-wrap items-center gap-1.5 font-mono text-[9px]">
-            <span className="font-bold text-[#9A9890]">STATUS:</span>
+          <div className="px-5 py-1.5 border-b border-[#161513] bg-[#e3dac6] flex flex-wrap items-center gap-1.5 font-mono text-[9px]">
+            <span className="font-bold text-[#57534a]">STATUS:</span>
             {(save.player.activeStatuses ?? []).map((st) => (
               <span
                 key={st.id}
-                className={`border border-[#111111] px-1.5 py-0.5 font-bold ${
+                className={`border border-[#161513] px-1.5 py-0.5 font-bold ${
                   st.kind === 'buff'
-                    ? 'bg-[#111111] text-[#F4F3EE]'
-                    : 'bg-[#F4F3EE] text-[#111111]'
+                    ? 'bg-[#161513] text-[#f6f2e8]'
+                    : 'bg-[#f6f2e8] text-[#161513]'
                 }`}
               >
                 {st.label.toUpperCase()} ({st.daysLeft}D)
@@ -1140,13 +1297,49 @@ export function MatchDayScreen({
         )}
 
         {/* PHASE 1: PRE-MATCH */}
-        {phase === 'PRE_MATCH' && (
-          <div className="p-5 sm:p-6 flex flex-col gap-4 bg-[#F4F3EE]">
+        {phase === 'PRE_MATCH' && !tunnelWalkedOut && (
+          <div className="p-5 sm:p-6 bg-[#f6f2e8]">
+            <TunnelScreen
+              fixture={fixture}
+              player={save.player}
+              homeClub={homeClub}
+              awayClub={awayClub}
+              selectionLabel={
+                selection.blockedReason === 'suspended'
+                  ? 'STANDS (SUSPENDED)'
+                  : selection.blockedReason === 'injured'
+                    ? 'STANDS (INJURED)'
+                    : selection.status === 'starter'
+                      ? 'STARTING XI'
+                      : 'BENCH CAMEO'
+              }
+              weatherLabel={fixture.weather ?? 'DRY'}
+              isDerby={isDerby}
+              opponentScouting={
+                oppClub.scoutingNote ??
+                `${oppClub.name} (${oppEff.effectiveOvr} OVR · ${(oppClub.playstyle ?? 'BALANCED').replace('_', ' ')}) led by ${oppClub.manager ?? 'their boss'}.`
+              }
+              rivalCallout={
+                save.player.rival && save.player.rival.clubId === oppClub.id
+                  ? `${save.player.rival.name} starts opposite you — expect fireworks.`
+                  : null
+              }
+              loadedStubs={save.player.matchTicketStubs ?? []}
+              onWalkOut={() => {
+                playTunnelRoar(sfxEnabled);
+                setTunnelWalkedOut(true);
+              }}
+            />
+          </div>
+        )}
+
+        {phase === 'PRE_MATCH' && tunnelWalkedOut && (
+          <div className="p-5 sm:p-6 flex flex-col gap-4 bg-[#f6f2e8]">
             {/* Mandatory Bitter Rivalry Chaos Roll */}
             {bitterChaos && (
-              <div className="border border-[#111111] bg-[#111111] text-[#F4F3EE] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+              <div className="border border-[#161513] bg-[#161513] text-[#f6f2e8] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
                 <span>
-                  <strong className="bg-[#F4F3EE] text-[#111111] px-1 py-0.5 mr-1.5">
+                  <strong className="bg-[#f6f2e8] text-[#161513] px-1 py-0.5 mr-1.5">
                     [BITTER RIVALS CHAOS]
                   </strong>
                   {bitterChaos.line}
@@ -1159,10 +1352,10 @@ export function MatchDayScreen({
 
             {/* 1/3 Pre-Match STEP UP Rally Speech Event */}
             {stepUpTriggered && (
-              <div className="border border-[#111111] bg-[#F4F3EE] px-3.5 py-2.5 flex flex-col gap-2 font-mono text-[10px]">
+              <div className="border border-[#161513] bg-[#f6f2e8] px-3.5 py-2.5 flex flex-col gap-2 font-mono text-[10px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    <strong className="bg-[#111111] text-[#F4F3EE] px-1 py-0.5 mr-1.5">
+                    <strong className="bg-[#161513] text-[#f6f2e8] px-1 py-0.5 mr-1.5">
                       [STEP UP]
                     </strong>
                     Silent dressing room before kickoff. {playerClub.name} ({playerEff.effectiveOvr} OVR / Morale {playerEff.morale}) vs {oppClub.name} ({oppEff.effectiveOvr} OVR).
@@ -1190,7 +1383,7 @@ export function MatchDayScreen({
                           playPencilTap(sfxEnabled);
                         }
                       }}
-                      className="zine-btn-ink px-2.5 py-1 text-[10px] font-bold"
+                      className="sketch-btn-primary px-2.5 py-1 text-[10px] font-bold"
                     >
                       ▸ Give the Rally Speech (COM Check)
                     </button>
@@ -1200,17 +1393,17 @@ export function MatchDayScreen({
                         setStepUpChoice('quiet');
                         playPencilTap(sfxEnabled);
                       }}
-                      className="zine-btn px-2.5 py-1 text-[10px] font-bold"
+                      className="sketch-btn px-2.5 py-1 text-[10px] font-bold"
                     >
                       Keep Your Head Down
                     </button>
                   </div>
                 ) : stepUpChoice === 'quiet' ? (
-                  <div className="text-[#9A9890]">
+                  <div className="text-[#57534a]">
                     You lace your boots in silence. Nobody looks up.
                   </div>
                 ) : stepUpResult ? (
-                  <div className="border-t border-[#111111] pt-1.5 text-[#111111]">
+                  <div className="border-t border-[#161513] pt-1.5 text-[#161513]">
                     <strong>
                       d20({stepUpResult.rolled}) + COM({stepUpResult.composureMod}) + RSP({stepUpResult.respectBonus}) + ORG({stepUpResult.originBonus}) = {stepUpResult.total} vs DC {stepUpResult.dc}
                     </strong>{' '}
@@ -1222,9 +1415,9 @@ export function MatchDayScreen({
 
             {/* Away-Day Hotel Chaos Strip */}
             {awayChaos && (
-              <div className="border border-[#111111] bg-[#E6E4DC] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+              <div className="border border-[#161513] bg-[#e3dac6] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
                 <span>
-                  <strong className="bg-[#111111] text-[#F4F3EE] px-1 py-0.5 mr-1.5">
+                  <strong className="bg-[#161513] text-[#f6f2e8] px-1 py-0.5 mr-1.5">
                     {awayChaos.counteredByItemId === 'noise_headphones' ? '[FIREWORKS]' : '[AWAY HOTEL]'}
                   </strong>
                   {awayChaos.title}: {hasNoiseCans && awayChaos.counteredByItemId === 'noise_headphones'
@@ -1236,41 +1429,41 @@ export function MatchDayScreen({
 
             {/* Play Through the Pain Gamble */}
             {canPlayHurt && (
-              <div className="border border-[#111111] bg-[#F4F3EE] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+              <div className="border border-[#161513] bg-[#f6f2e8] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
                 <span>
                   <strong>[{injurySeverity}]</strong> {save.player.injuryDays}D left. Gamble: play hurt (-2 rolls, risk longer spell / +6 Trust &amp; Fired Up on goal).
                 </span>
                 <button
                   type="button"
                   onClick={() => setPlayThroughPain((p) => !p)}
-                  className={playThroughPain ? 'zine-btn-ink px-2.5 py-1 text-[10px] font-bold' : 'zine-btn px-2.5 py-1 text-[10px] font-bold'}
+                  className={playThroughPain ? 'sketch-btn-primary px-2.5 py-1 text-[10px] font-bold' : 'sketch-btn px-2.5 py-1 text-[10px] font-bold'}
                 >
                   {playThroughPain ? '[x] PLAYING HURT' : '▸ PLAY THROUGH PAIN'}
                 </button>
               </div>
             )}
             {/* Tight Pre-Match Ritual Card */}
-            <div className="border border-[#111111] bg-[#E6E4DC] p-4 grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className="border border-[#161513] bg-[#e3dac6] p-4 grid grid-cols-1 md:grid-cols-12 gap-4">
               <div className="md:col-span-8 flex flex-col gap-1.5">
-                <div className="font-mono text-[10px] text-[#9A9890]">
+                <div className="font-mono text-[10px] text-[#57534a]">
                   PRE-MATCH RITUAL / {playerClub.stadium ?? 'HOME GROUND'}
                 </div>
-                <p className="text-xs leading-relaxed text-[#111111]">{tunnelDetail}</p>
-                <div className="border-t border-[#111111] pt-2 mt-1 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-xs leading-relaxed text-[#161513]">{tunnelDetail}</p>
+                <div className="border-t border-[#161513] pt-2 mt-1 flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold">
                     Gaffer: &ldquo;{gafferRitual.line}&rdquo;
                   </span>
-                  <span className="font-mono text-[10px] font-bold border border-[#111111] bg-[#F4F3EE] px-1.5 py-0.5">
+                  <span className="font-mono text-[10px] font-bold border border-[#161513] bg-[#f6f2e8] px-1.5 py-0.5">
                     {gafferRitual.label.toUpperCase()}
                   </span>
                 </div>
               </div>
-              <div className="md:col-span-4 border-t md:border-t-0 md:border-l border-[#111111] pt-2 md:pt-0 md:pl-4 flex flex-col justify-between font-mono text-[11px]">
+              <div className="md:col-span-4 border-t md:border-t-0 md:border-l border-[#161513] pt-2 md:pt-0 md:pl-4 flex flex-col justify-between font-mono text-[11px]">
                 <div>
-                  <div className="text-[10px] text-[#9A9890]">VERDICT</div>
+                  <div className="text-[10px] text-[#57534a]">VERDICT</div>
                   <div className="font-display text-2xl font-bold leading-none">{selection.label}</div>
                 </div>
-                <div className="text-[10px] text-[#111111] mt-1 tabular-nums">
+                <div className="text-[10px] text-[#161513] mt-1 tabular-nums">
                   SCORE {selection.score} / START {selection.starterThreshold} / TRUST {save.player.approval}
                 </div>
               </div>
@@ -1278,23 +1471,20 @@ export function MatchDayScreen({
 
             {selection.status !== 'reserve' && !headspace && (
               <div className="flex flex-col gap-2">
-                <div className="font-mono text-[10px] font-bold text-[#9A9890]">
-                  TUNNEL HEADSPACE — 3 OF 18 DRAWN [1/2/3]
+                <div className="font-mono text-[10px] font-bold text-[#57534a]">
+                  TUNNEL HEADSPACE — PICK ONE [1/2/3]
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                  {headspaceChoices.map((opt, idx) => (
+                  {HEADSPACE_OPTIONS.map((opt, idx) => (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => handlePickHeadspace(opt)}
-                      className="zine-btn p-3 text-left flex flex-col gap-1"
+                      className="sketch-btn p-3 text-left flex flex-col gap-1"
                     >
-                      <div className="flex items-center justify-between font-mono text-[10px] font-bold text-[#9A9890]">
-                        <span>[{idx + 1}] {opt.tag}</span>
-                        <span>+{opt.bonusValue}</span>
-                      </div>
-                      <span className="text-sm font-semibold leading-snug">{opt.label}</span>
-                      <span className="text-[11px] opacity-80 leading-snug">{opt.note}</span>
+                      <span className="font-mono text-[10px] font-bold text-[#57534a]">[{idx + 1}]</span>
+                      <span className="text-sm font-semibold">{opt.label}</span>
+                      <span className="text-[11px] text-[#57534a]">{opt.note}</span>
                     </button>
                   ))}
                 </div>
@@ -1303,7 +1493,17 @@ export function MatchDayScreen({
 
             {selection.status !== 'reserve' && headspace ? (
               <div className="flex flex-col gap-3">
-                <PlaceholderArtBox label={preEvent.illustration_placeholder} className="h-32" />
+                <TacticalChalkboard
+                  zone="MIDFIELD"
+                  minute={0}
+                  pitchPressure={50}
+                  tempo={tempo}
+                  homeCode={homeClub.code}
+                  awayCode={awayClub.code}
+                  isDerby={isDerby}
+                  isBallistico={isPlayerBallistico}
+                  momentTitle={cameoConfig.banner}
+                />
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="font-display text-2xl font-bold">{preEvent.title}</h2>
                   <span className="font-mono text-[10px] font-bold">
@@ -1312,7 +1512,7 @@ export function MatchDayScreen({
                 </div>
                 {!preResolved ? (
                   <>
-                    <p className="text-sm text-[#111111] max-w-[68ch]">{preEvent.description}</p>
+                    <p className="text-sm text-[#161513] max-w-[68ch]">{preEvent.description}</p>
                     <div className="flex flex-col gap-2">
                       {preEvent.choices.map((c, idx) => (
                         <ChoiceButtonWithOdds
@@ -1327,25 +1527,26 @@ export function MatchDayScreen({
                     </div>
                   </>
                 ) : (
-                  <div className="zine-inset p-3.5 flex flex-col gap-2.5">
-                    <AnimatedDieBox
-                      finalRoll={preResolved.dice.roll}
-                      rolling={rolling}
-                      stampLabel={preResolved.dice.stampLabel}
-                    />
-                    {!rolling && (
-                      <>
-                        <div className="font-mono text-[11px] tabular-nums">
-                          {formatDiceReceipt(preResolved.dice)}
-                        </div>
-                        <p className="text-sm">{preResolved.outcome.text}</p>
-                      </>
-                    )}
-                  </div>
+                  <DiceResultPanel
+                    dice={preResolved.dice}
+                    text={preResolved.outcome.text}
+                    rolling={rolling}
+                    sfxEnabled={sfxEnabled}
+                  />
                 )}
               </div>
             ) : selection.status === 'reserve' ? (
-              <PlaceholderArtBox label="FIG. 06 / EMPTY DUGOUT ROW" className="h-40" />
+              <TacticalChalkboard
+                zone="DEFENSE"
+                minute={0}
+                pitchPressure={35}
+                tempo={tempo}
+                homeCode={homeClub.code}
+                awayCode={awayClub.code}
+                isDerby={isDerby}
+                isBallistico={isPlayerBallistico}
+                momentTitle={cameoConfig.banner}
+              />
             ) : null}
 
             <div className="flex justify-end pt-1">
@@ -1356,7 +1557,7 @@ export function MatchDayScreen({
                   playWhistle(sfxEnabled);
                   setPhase('MATCH');
                 }}
-                className="zine-btn-ink px-6 py-2.5 text-sm font-semibold"
+                className="sketch-btn-primary px-6 py-2.5 text-sm font-semibold"
               >
                 Kickoff Match [ENTER] ▸
               </button>
@@ -1366,14 +1567,14 @@ export function MatchDayScreen({
 
         {/* PHASE 2: LIVE MATCH WINDOW */}
         {phase === 'MATCH' && (
-          <div className="p-5 sm:p-6 flex flex-col gap-3.5 bg-[#F4F3EE]">
+          <div className="p-5 sm:p-6 flex flex-col gap-3.5 bg-[#f6f2e8]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-4">
                 <div className="font-display text-5xl font-bold tabular-nums min-w-[74px]">
                   {minute}&apos;
                 </div>
                 <div className="text-xs">
-                  <div className="font-bold text-[#111111] flex items-center gap-2">
+                  <div className="font-bold text-[#161513] flex items-center gap-2">
                     <span>
                       {gotRed
                         ? 'SENT OFF'
@@ -1388,18 +1589,18 @@ export function MatchDayScreen({
                                 : 'Bench cameo pending (55\')'}
                     </span>
                     <span
-                      className={`font-mono text-[10px] px-1.5 py-0.5 border border-[#111111] ${
+                      className={`font-mono text-[10px] px-1.5 py-0.5 border border-[#161513] ${
                         tempo === 'HEATED'
-                          ? 'bg-[#111111] text-[#F4F3EE]'
+                          ? 'bg-[#161513] text-[#f6f2e8]'
                           : tempo === 'TIGHT'
-                            ? 'bg-[#E6E4DC] text-[#111111]'
-                            : 'bg-[#F4F3EE] text-[#9A9890]'
+                            ? 'bg-[#e3dac6] text-[#161513]'
+                            : 'bg-[#f6f2e8] text-[#57534a]'
                       }`}
                     >
                       TEMPO: {tempo}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-[#9A9890] tabular-nums">
+                  <div className="font-mono text-[11px] text-[#57534a] tabular-nums">
                     G {playerGoals} / A {playerAssists} / TRUST {formatSigned(approvalDelta)}
                     {yellowsThisMatch > 0 ? ` / YC ${yellowsThisMatch}` : ''}
                   </div>
@@ -1411,7 +1612,7 @@ export function MatchDayScreen({
                   type="button"
                   onClick={handleSkipToKeyMoment}
                   disabled={liveEvent !== null || minute >= 90 || gotRed}
-                  className="zine-btn-ink px-3 py-1.5 text-xs font-semibold"
+                  className="sketch-btn-primary px-3 py-1.5 text-xs font-semibold"
                 >
                   {nextKeyMinute !== undefined ? 'Next Key Moment ▸' : 'Skip to FT ▸'}
                 </button>
@@ -1419,7 +1620,7 @@ export function MatchDayScreen({
                   type="button"
                   onClick={() => setPaused((p) => !p)}
                   disabled={liveEvent !== null}
-                  className="zine-btn px-3 py-1.5 text-xs font-semibold"
+                  className="sketch-btn px-3 py-1.5 text-xs font-semibold"
                 >
                   {paused ? 'Resume' : 'Pause'}
                 </button>
@@ -1434,8 +1635,8 @@ export function MatchDayScreen({
                     onClick={() => setSpeed(s.val)}
                     className={
                       speed === s.val
-                        ? 'zine-btn-ink px-2.5 py-1.5 font-mono text-[11px] font-bold'
-                        : 'zine-btn px-2.5 py-1.5 font-mono text-[11px] font-semibold'
+                        ? 'sketch-btn-primary px-2.5 py-1.5 font-mono text-[11px] font-bold'
+                        : 'sketch-btn px-2.5 py-1.5 font-mono text-[11px] font-semibold'
                     }
                   >
                     {s.label}
@@ -1445,7 +1646,7 @@ export function MatchDayScreen({
                   <button
                     type="button"
                     onClick={() => setMinute(90)}
-                    className="zine-btn px-3 py-1.5 text-xs font-semibold"
+                    className="sketch-btn px-3 py-1.5 text-xs font-semibold"
                   >
                     Full Time
                   </button>
@@ -1454,56 +1655,47 @@ export function MatchDayScreen({
             </div>
 
             {/* Pitch Pressure Bar with live Clutch DC indicator */}
-            <div className="border border-[#111111] bg-[#E6E4DC] px-3 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#111111] mb-1">
+            <div className="border border-[#161513] bg-[#e3dac6] px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#161513] mb-1">
                 <span>{homeClub.code} BOX</span>
                 <span className="font-bold">
-                  {calculateMatchPressureDCAdjustment({
-                    minute,
-                    scoreDiff: playerIsHome ? homeGoals - awayGoals : awayGoals - homeGoals,
-                    isAway: !playerIsHome,
-                    isDerby,
-                    rivalHeat: save.player.rivalHeat ?? 35,
-                  }).label}
-                  {calculateMatchPressureDCAdjustment({
-                    minute,
-                    scoreDiff: playerIsHome ? homeGoals - awayGoals : awayGoals - homeGoals,
-                    isAway: !playerIsHome,
-                    isDerby,
-                    rivalHeat: save.player.rivalHeat ?? 35,
-                  }).dcBonus > 0
-                    ? ` (DC +${
-                        calculateMatchPressureDCAdjustment({
-                          minute,
-                          scoreDiff: playerIsHome ? homeGoals - awayGoals : awayGoals - homeGoals,
-                          isAway: !playerIsHome,
-                          isDerby,
-                          rivalHeat: save.player.rivalHeat ?? 35,
-                        }).dcBonus
-                      })`
-                    : ''}
+                  {livePressureAdj.label}
+                  {livePressureAdj.dcBonus > 0 ? ` (DC +${livePressureAdj.dcBonus})` : ''}
                 </span>
                 <span>{awayClub.code} BOX</span>
               </div>
               <div className="relative h-5 w-full flex items-center">
                 <svg viewBox="0 0 600 20" className="w-full h-5" preserveAspectRatio="none" aria-hidden="true">
-                  <line x1="0" y1="10" x2="600" y2="10" stroke="#111111" strokeWidth="1" strokeDasharray="6 4" />
-                  <line x1="300" y1="2" x2="300" y2="18" stroke="#111111" strokeWidth="1" />
-                  <rect x="0" y="3" width="22" height="14" fill="none" stroke="#111111" strokeWidth="1" />
-                  <rect x="578" y="3" width="22" height="14" fill="none" stroke="#111111" strokeWidth="1" />
+                  <line x1="0" y1="10" x2="600" y2="10" stroke="#161513" strokeWidth="1" strokeDasharray="6 4" />
+                  <line x1="300" y1="2" x2="300" y2="18" stroke="#161513" strokeWidth="1" />
+                  <rect x="0" y="3" width="22" height="14" fill="none" stroke="#161513" strokeWidth="1" />
+                  <rect x="578" y="3" width="22" height="14" fill="none" stroke="#161513" strokeWidth="1" />
                 </svg>
                 <span
                   aria-label={`Ball pressure ${pitchPressure}%`}
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#111111] border border-[#F4F3EE] animate-ball-pulse transition-all duration-200"
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#161513] border border-[#f6f2e8] animate-ball-pulse transition-all duration-200"
                   style={{ left: `${pitchPressure}%` }}
                 />
               </div>
             </div>
 
+            {/* Live Tactical Chalkboard */}
+            <TacticalChalkboard
+              zone={getChalkboardZoneFromEvent(liveEvent, pitchPressure)}
+              minute={minute}
+              pitchPressure={pitchPressure}
+              tempo={tempo}
+              homeCode={homeClub.code}
+              awayCode={awayClub.code}
+              isDerby={isDerby}
+              isBallistico={isPlayerBallistico}
+              momentTitle={cameoConfig.banner}
+            />
+
             {/* Match Clock Bar */}
-            <div className="h-2 w-full border border-[#111111] bg-[#F4F3EE] overflow-hidden">
+            <div className="h-2 w-full border border-[#161513] bg-[#f6f2e8] overflow-hidden">
               <div
-                className="h-full bg-[#111111] transition-all duration-150"
+                className="h-full bg-[#161513] transition-all duration-150"
                 style={{ width: `${(minute / 90) * 100}%` }}
               />
             </div>
@@ -1511,7 +1703,7 @@ export function MatchDayScreen({
             {/* Streaming Commentary Feed */}
             <div
               ref={feedRef}
-              className="h-56 overflow-y-auto border border-[#111111] bg-[#F4F3EE] p-3.5 flex flex-col gap-2 text-xs sm:text-sm"
+              className="h-44 overflow-y-auto border-2 border-[#161513] bg-[#f6f2e8] p-3 flex flex-col gap-1.5 text-xs sm:text-sm"
               aria-live="polite"
             >
               {commentary.map((line, idx) => (
@@ -1519,10 +1711,10 @@ export function MatchDayScreen({
                   key={`${line.minute}-${idx}`}
                   className={`flex gap-3 ${
                     line.highlight === 'goal'
-                      ? 'font-bold text-[#111111] underline underline-offset-2'
+                      ? 'font-bold text-[#161513] underline underline-offset-2'
                       : line.highlight === 'event' || line.highlight === 'system'
-                        ? 'font-semibold text-[#111111]'
-                        : 'text-[#9A9890]'
+                        ? 'font-semibold text-[#161513]'
+                        : 'text-[#57534a]'
                   }`}
                 >
                   <span className="font-mono tabular-nums text-[11px] w-8 shrink-0 pt-0.5 font-bold">
@@ -1533,103 +1725,103 @@ export function MatchDayScreen({
               ))}
             </div>
 
-            {/* Mid-Match Interactive Event Popup (Full-width inverted banner when DECISIVE!) */}
-            {liveEvent && (
+            {/* Mid-Match Teletext Broadcast Ticker + Tactical Chalkboard Event Popup */}
+            {liveEvent && tickerClearedMinute !== minute && (
               <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Live Teletext Broadcast Feed"
+              >
+                <div className="w-full max-w-[660px]">
+                  <TeletextTicker
+                    fromMinute={Math.max(1, lastMomentMinute)}
+                    toMinute={minute}
+                    homeCode={homeClub.code}
+                    awayCode={awayClub.code}
+                    homeGoals={homeGoals}
+                    awayGoals={awayGoals}
+                    weather={fixture.weather ?? 'DRY'}
+                    instant={speed === 4}
+                    onTickSfx={() => playTeletextTick(sfxEnabled)}
+                    onComplete={() => {
+                      playCrowdSwell(sfxEnabled, isDecisiveModal ? 'high' : 'low');
+                      setLastMomentMinute(minute);
+                      setTickerClearedMinute(minute);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {liveEvent && tickerClearedMinute === minute && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="live-event-title"
               >
-                <div className="zine-modal w-full max-w-[680px] max-h-[92vh] overflow-y-auto text-[#111111] animate-reveal-up">
+                <div className="sketch-modal w-full max-w-[720px] max-h-[92vh] overflow-y-auto text-[#161513] animate-reveal-up">
                   <div
-                    className={`px-5 py-3 flex items-center justify-between font-mono text-xs ${
+                    className={`px-5 py-3 flex items-center justify-between font-mono text-xs crt-surface ${
                       isDecisiveModal
-                        ? 'bg-[#111111] text-[#F4F3EE] border-b border-[#F4F3EE]'
-                        : 'bg-[#111111] text-[#F4F3EE]'
+                        ? 'bg-[#9e1b1b] text-[#f6f2e8] border-b-2 border-[#161513] crt-bloom-red'
+                        : 'bg-[#161513] text-[#f6f2e8]'
                     }`}
                   >
-                    <span className="font-bold">
-                      {isDecisiveModal ? '[!] DECISIVE MOMENT' : 'MATCH EVENT'} / {minute}&apos;
+                    <span className="font-bold crt-bloom-ink">
+                      {isDecisiveModal ? '[!] DECISIVE MOMENT' : 'MATCH MOMENT'} · {minute}&apos;
                     </span>
-                    <span>
+                    <span className="font-bold crt-bloom-ink">
                       {homeClub.code} {homeGoals} — {awayGoals} {awayClub.code}
                     </span>
                   </div>
 
                   {isDecisiveModal && (
-                    <div className="w-full bg-[#111111] text-[#F4F3EE] px-5 py-2 font-mono text-[10px] border-b border-[#111111]">
-                      DOUBLE STAKES: Manager Trust and Rating swing harder on this roll.
+                    <div className="w-full bg-[#161513] text-[#f6f2e8] px-5 py-1.5 font-mono text-[10px] font-bold border-b border-[#161513]">
+                      DOUBLE STAKES: Manager Trust, Heat, and Rating swing harder on this roll.
                     </div>
                   )}
 
-                  <div className="p-5 flex flex-col gap-3.5 bg-[#F4F3EE]">
-                    <PlaceholderArtBox label={liveEvent.illustration_placeholder} className="h-36" />
-                    <h2 id="live-event-title" className="font-display text-3xl font-bold">
+                  <div className="p-4 sm:p-5 flex flex-col gap-3 bg-[#f6f2e8]">
+                    <TacticalChalkboard
+                      zone={getChalkboardZoneFromEvent(liveEvent, pitchPressure)}
+                      minute={minute}
+                      pitchPressure={pitchPressure}
+                      tempo={tempo}
+                      homeCode={homeClub.code}
+                      awayCode={awayClub.code}
+                      isDerby={isDerby}
+                      isBallistico={isPlayerBallistico}
+                      momentTitle={liveEvent.title}
+                    />
+                    <h2 id="live-event-title" className="font-display text-3xl font-bold leading-none">
                       {liveEvent.title}
                     </h2>
+                    {!liveResolved && <p className="text-sm leading-snug">{liveEvent.description}</p>}
 
-                    {!liveResolved ? (
-                      <>
-                        <p className="text-sm">{liveEvent.description}</p>
-                        <div className="flex flex-col gap-2">
-                          {liveEvent.choices.map((c, idx) => (
-                            <ChoiceButtonWithOdds
-                              key={c.id}
-                              choice={c}
-                              index={idx}
-                              player={save.player}
-                              ctx={buildCtx(liveEvent, minute)}
-                              onSelect={handleResolveLiveChoice}
-                            />
-                          ))}
-                        </div>
-                      </>
-                    ) : (
-                      <div className="flex flex-col gap-3">
-                        <div className="zine-inset p-3.5 flex flex-col gap-2.5">
-                          <AnimatedDieBox
-                            finalRoll={liveResolved.dice.roll}
-                            rolling={rolling}
-                            stampLabel={liveResolved.dice.stampLabel}
-                          />
-                          {!rolling && (
-                            <div className="font-mono text-[11px] tabular-nums">
-                              {formatDiceReceipt(liveResolved.dice)}
-                            </div>
-                          )}
-                        </div>
-                        {!rolling && (
-                          <>
-                            <p className="text-sm">{liveResolved.outcome.text}</p>
-                            {liveResolved.traitNote && (
-                              <div className="border border-[#111111] bg-[#111111] text-[#F4F3EE] px-3 py-1.5 font-mono text-[11px] font-bold">
-                                {liveResolved.traitNote}
-                              </div>
-                            )}
-                            <div className="flex flex-wrap gap-3 font-mono text-[11px] font-bold">
-                              {formatDeltasList(liveResolved.outcome.deltas).map((d) => (
-                                <span
-                                  key={d.label}
-                                  className={d.positive ? 'text-[#111111]' : 'text-[#9A9890] line-through'}
-                                >
-                                  {d.label} {d.value}
-                                </span>
-                              ))}
-                            </div>
-                            <div className="flex justify-end pt-1">
-                              <button
-                                type="button"
-                                onClick={handleResumeAfterLiveEvent}
-                                className="zine-btn-ink px-5 py-2 text-xs font-semibold"
-                              >
-                                Resume Match [ENTER] ▸
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
+                    <CallYourShotDice
+                      choices={liveEvent.choices}
+                      player={save.player}
+                      baseCtx={buildCtx(liveEvent, minute)}
+                      stubs={save.player.matchTicketStubs ?? []}
+                      rolling={rolling}
+                      sfxEnabled={sfxEnabled}
+                      resolved={
+                        liveResolved
+                          ? {
+                              dice: liveResolved.dice,
+                              text: liveResolved.outcome.text,
+                              traitNote: liveResolved.traitNote,
+                              impact: liveResolved.impact,
+                            }
+                          : null
+                      }
+                      onSelectChoice={(choice, isBallistico, ctx) =>
+                        handleResolveLiveChoice(choice, isBallistico, ctx)
+                      }
+                      onContinue={handleResumeAfterLiveEvent}
+                    />
                   </div>
                 </div>
               </div>
@@ -1637,164 +1829,62 @@ export function MatchDayScreen({
           </div>
         )}
 
-        {/* PHASE 3: POST-MATCH */}
-        {phase === 'POST_MATCH' && (
-          <div className="p-5 sm:p-6 flex flex-col gap-4 bg-[#F4F3EE]">
-            {/* 4-Word Back Page Headline + Goal Bonus Stamp */}
-            <div className="border border-[#111111] bg-[#111111] text-[#F4F3EE] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-[10px] font-mono text-[#E6E4DC]">BACK PAGE</div>
-                <div className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                  {previewHeadline}
-                </div>
-              </div>
-              {playerGoals > 0 && (
-                <span className="border border-[#F4F3EE] bg-[#F4F3EE] text-[#111111] px-2.5 py-1 font-mono text-xs font-bold animate-stamp-settle">
-                  £{GOAL_BONUS_AMOUNT * playerGoals} GOAL BONUS
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-3 border-b border-[#111111]">
-              <div>
-                <div className="text-[10px] font-mono text-[#9A9890]">FULL TIME</div>
-                <div className="font-display text-3xl font-bold tabular-nums">
-                  {homeGoals} — {awayGoals}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-mono text-[#9A9890]">RATING</div>
-                <div className="font-display text-3xl font-bold tabular-nums">
-                  {selection.status === 'reserve' ? '—' : playerRating.toFixed(1)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-mono text-[#9A9890]">G / A</div>
-                <div className="font-display text-3xl font-bold tabular-nums">
-                  {playerGoals} / {playerAssists}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] font-mono text-[#9A9890]">TRUST</div>
-                <div className="font-display text-3xl font-bold tabular-nums">
-                  {formatSigned(approvalDelta)}
-                </div>
-              </div>
-            </div>
-
-            {/* Aftertaste: Gaffer + Buddy */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              <div className="border border-[#111111] bg-[#E6E4DC] p-3">
-                <div className="font-mono text-[10px] text-[#9A9890]">GAFFER</div>
-                <p className="mt-1 font-medium">&ldquo;{gafferAftertaste}&rdquo;</p>
-              </div>
-              <div className="border border-[#111111] bg-[#E6E4DC] p-3">
-                <div className="font-mono text-[10px] text-[#9A9890]">LOCKER CORRIDOR</div>
-                <p className="mt-1 font-medium">{buddyReaction}</p>
-              </div>
-            </div>
-
-            <section className="flex flex-col gap-2.5">
-              <h2 className="text-[10px] font-mono font-bold text-[#9A9890]">
-                POST-MATCH / {postEvent.title.toUpperCase()}
-              </h2>
-              {!postResolved ? (
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm">{postEvent.description}</p>
-                  {postEvent.choices.map((c, idx) => (
-                    <ChoiceButtonWithOdds
-                      key={c.id}
-                      choice={c}
-                      index={idx}
-                      player={save.player}
-                      ctx={buildCtx(postEvent, 90, false)}
-                      onSelect={handleResolvePostChoice}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="zine-inset p-3.5 flex flex-col gap-2 text-xs">
-                  <AnimatedDieBox
-                    finalRoll={postResolved.dice.roll}
-                    rolling={rolling}
-                    stampLabel={postResolved.dice.stampLabel}
-                  />
-                  {!rolling && (
-                    <>
-                      <div className="font-mono text-[10px] tabular-nums">
-                        {formatDiceReceipt(postResolved.dice)}
-                      </div>
-                      <p className="text-sm">
-                        <strong>{postResolved.dice.tierLabel.toUpperCase()}</strong> — {postResolved.outcome.text}
-                      </p>
-                    </>
-                  )}
-                </div>
-              )}
-            </section>
-
-            <section className="flex flex-col gap-2">
-              <h2 className="text-[10px] font-mono font-bold text-[#9A9890]">
-                AFTER THE WHISTLE — 4 OF 20 DRAWN (NON-REPEATING)
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {postMatchChoices.map((dest) => {
-                  const active = selectedDest?.id === dest.id;
-                  return (
-                    <button
-                      key={dest.id}
-                      type="button"
-                      onClick={() => {
-                        playPencilTap(sfxEnabled);
-                        setSelectedDest(dest);
-                      }}
-                      aria-pressed={active}
-                      className={`border border-[#111111] p-3 text-left transition-colors ${
-                        active ? 'bg-[#111111] text-[#F4F3EE]' : 'bg-[#F4F3EE] text-[#111111] hover:bg-[#E6E4DC]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        {dest.tag && (
-                          <span
-                            className={`font-mono text-[9px] font-bold px-1 border ${
-                              active
-                                ? 'border-[#F4F3EE] bg-[#F4F3EE] text-[#111111]'
-                                : 'border-[#111111] bg-[#111111] text-[#F4F3EE]'
-                            }`}
-                          >
-                            {dest.tag}
-                          </span>
-                        )}
-                        <span className="text-sm font-semibold">{dest.label}</span>
-                      </div>
-                      <div className={`text-[11px] mt-0.5 ${active ? 'text-[#E6E4DC]' : 'text-[#9A9890]'}`}>
-                        {dest.subtitle}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              {selectedDest && (
-                <p className="text-xs font-medium text-[#111111]">
-                  ▸ {selectedDest.outcomeText}
-                </p>
-              )}
-            </section>
-
-            <div className="border-t border-[#111111] pt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="font-mono text-[11px] text-[#9A9890] max-w-[54ch]">
-                {busRideSentence}
-              </p>
-              <button
-                type="button"
-                disabled={!postResolved || !selectedDest || rolling}
-                onClick={handleFinish}
-                className="zine-btn-ink px-6 py-2.5 text-sm font-semibold"
-              >
-                Return to Hub [ENTER] ▸
-              </button>
-            </div>
+        {/* PHASE 3: POST-MATCH (Step A: Tunnel Mic -> Step B: Printed Sunday Back Page) */}
+        {phase === 'POST_MATCH' && !tunnelMicResult && (
+          <div className="p-5 sm:p-6 bg-[#f6f2e8]">
+            <TunnelMic
+              opponentName={oppClub.name}
+              won={won}
+              drew={drew}
+              playerGoals={playerGoals}
+              onSelectTone={(tone: TunnelMicTone) => {
+                const res = resolveTunnelMicChoice({
+                  tone,
+                  won,
+                  drew,
+                  isDerby,
+                  playerGoals,
+                  opponentName: oppClub.name,
+                });
+                playStampThud(sfxEnabled);
+                setTunnelMicResult(res);
+              }}
+            />
           </div>
+        )}
+
+        {phase === 'POST_MATCH' && tunnelMicResult && (
+          <PostMatchPhase
+            player={save.player}
+            clubName={playerClub.name}
+            backPageData={backPageData}
+            homeGoals={homeGoals}
+            awayGoals={awayGoals}
+            won={won}
+            drew={drew}
+            isDerby={isDerby}
+            isRivalMatch={isRivalMatch}
+            gotRed={gotRed}
+            playerGoals={playerGoals}
+            playerAssists={playerAssists}
+            playerRating={playerRating}
+            playerOnPitch={playerOnPitch}
+            isReserve={selection.status === 'reserve'}
+            approvalDelta={approvalDelta}
+            eventStatDeltas={eventStatDeltas}
+            gafferAftertaste={gafferAftertaste}
+            buddyReaction={buddyReaction}
+            busRideSentence={busRideSentence}
+            postEvent={postEvent}
+            postEventCtx={buildCtx(postEvent, 90, false)}
+            postResolved={postResolved}
+            selectedDest={selectedDest}
+            rolling={rolling}
+            sfxEnabled={sfxEnabled}
+            onResolvePostChoice={handleResolvePostChoice}
+            onSelectDest={setSelectedDest}
+            onFinish={handleFinish}
+          />
         )}
       </main>
 

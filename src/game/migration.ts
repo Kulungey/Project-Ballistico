@@ -1,10 +1,9 @@
-import type { Club, OriginTraitId, SaveData } from './types';
+import type { Club, SaveData } from './types';
 import { affinityToScore, generateBuddyAndRival, normalizeInjuryState } from './systems';
 import { getDressingRoomMood, getInjurySeverity } from './statuses';
 import { syncDebtTotal } from './economy';
 import { generateDailyNewsFeed, NEWS_FEED_SIZE } from './newsPool';
 import {
-  ORIGIN_TRAITS,
   buildClubTeammates,
   computeInitialSquadRespect,
   createInitialClubStates,
@@ -99,16 +98,6 @@ export function migrateSave(
       ? Math.max(20, Math.min(100, rawPlayer.matchSharpness))
       : Math.max(30, Math.min(90, rawPlayer.stats?.form ?? 52));
 
-  const rawRecord = rawPlayer as unknown as Record<string, unknown>;
-  const rawOriginCandidate =
-    rawPlayer.originTraitId ??
-    (typeof rawRecord.originTrait === 'string' ? rawRecord.originTrait : undefined) ??
-    (typeof rawRecord.origin_trait_id === 'string' ? rawRecord.origin_trait_id : undefined);
-  const resolvedOriginTraitId =
-    rawOriginCandidate && rawOriginCandidate in ORIGIN_TRAITS
-      ? (rawOriginCandidate as OriginTraitId)
-      : undefined;
-
   const player: SaveData['player'] = {
     ...normalizedInjury,
     approval: gafferTrust,
@@ -152,16 +141,47 @@ export function migrateSave(
     derbyPoints: rawPlayer.derbyPoints ?? 0,
     ratingSum: rawPlayer.ratingSum ?? 0,
     ratedApps: rawPlayer.ratedApps ?? 0,
-    originTraitId: resolvedOriginTraitId,
+    originTraitId: rawPlayer.originTraitId,
     squadRespect:
       typeof rawPlayer.squadRespect === 'number'
         ? Math.max(0, Math.min(100, rawPlayer.squadRespect))
-        : computeInitialSquadRespect(rawPlayer.age ?? 18, resolvedOriginTraitId),
+        : computeInitialSquadRespect(rawPlayer.age ?? 18, rawPlayer.originTraitId),
     heavyLegsImmuneUsedWeek: rawPlayer.heavyLegsImmuneUsedWeek ?? 0,
     teammates:
       Array.isArray(rawPlayer.teammates) && rawPlayer.teammates.length > 0
         ? rawPlayer.teammates
-        : buildClubTeammates(buddy.name, rawPlayer.age ?? 18, resolvedOriginTraitId),
+        : buildClubTeammates(buddy.name, rawPlayer.age ?? 18, rawPlayer.originTraitId),
+    heat: typeof rawPlayer.heat === 'number' && Number.isFinite(rawPlayer.heat)
+      ? Math.max(-100, Math.min(100, Math.round(rawPlayer.heat)))
+      : 0,
+    fame: typeof rawPlayer.fame === 'number' && Number.isFinite(rawPlayer.fame)
+      ? Math.max(0, Math.min(100, Math.round(rawPlayer.fame)))
+      : 8,
+    careerTags: Array.isArray(rawPlayer.careerTags) ? rawPlayer.careerTags : [],
+    weekBeat: rawPlayer.weekBeat ?? (rawPlayer.morningDone ? 'CITY_NIGHT' : 'TRAINING_GROUND'),
+    matchTicketStubs: Array.isArray(rawPlayer.matchTicketStubs) ? rawPlayer.matchTicketStubs : [],
+    activeSponsor: rawPlayer.activeSponsor ?? null,
+    activeGrudges: Array.isArray(rawPlayer.activeGrudges) ? rawPlayer.activeGrudges : [],
+    scandalPending: rawPlayer.scandalPending ?? null,
+    casinoTrips: rawPlayer.casinoTrips ?? 0,
+    sharpSessionsTotal: rawPlayer.sharpSessionsTotal ?? 0,
+    studSetup: rawPlayer.studSetup ?? 'STANDARD',
+    noticeboardMission: rawPlayer.noticeboardMission ?? null,
+    completedMissions: rawPlayer.completedMissions ?? 0,
+    careerLadderRung: rawPlayer.careerLadderRung ?? 1,
+    pagerInbox: Array.isArray(rawPlayer.pagerInbox) ? rawPlayer.pagerInbox : [],
+    scrapbookCuttings: Array.isArray(rawPlayer.scrapbookCuttings) ? rawPlayer.scrapbookCuttings : [],
+    terraceChant: rawPlayer.terraceChant ?? null,
+    activeFines: Array.isArray(rawPlayer.activeFines) ? rawPlayer.activeFines : [],
+    cultHeroPoints: rawPlayer.cultHeroPoints ?? 0,
+    bestMatchRating: rawPlayer.bestMatchRating ?? 0,
+    derbyWins: rawPlayer.derbyWins ?? 0,
+    derbyLosses: rawPlayer.derbyLosses ?? 0,
+    cursedTrimDays: rawPlayer.cursedTrimDays ?? 0,
+    lastBarberWeek: rawPlayer.lastBarberWeek ?? 0,
+    lastPubWeek: rawPlayer.lastPubWeek ?? 0,
+    lastBootRoomWeek: rawPlayer.lastBootRoomWeek ?? 0,
+    lastPodcastWeek: rawPlayer.lastPodcastWeek ?? 0,
   };
   player.debt = syncDebtTotal(player);
 

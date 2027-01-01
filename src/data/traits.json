@@ -1,0 +1,94 @@
+{
+  "traits": [
+    {
+      "id": "TR_CLINICAL",
+      "name": "Ice Veins",
+      "kind": "mixed",
+      "buff": "+1 Finishing on 1v1 shots, tap-ins & penalty rolls",
+      "risk": "-1 Derby/crowd spark & emotional morale boosts",
+      "desc": "+1 Finishing on 1v1 & penalty rolls.",
+      "counterbalance": "-1 Derby/crowd spark & emotional morale boosts."
+    },
+    {
+      "id": "TR_CLUTCH",
+      "name": "90th-Min Merchant",
+      "kind": "mixed",
+      "buff": "+2 in Derbies, Blood Feuds & title-decider highlights",
+      "risk": "-1 Tempo & Passing in routine opening 30 minutes",
+      "desc": "+2 in Derbies, Blood Feuds & title-decider highlights.",
+      "counterbalance": "-1 Tempo & Passing in routine opening 30 minutes."
+    },
+    {
+      "id": "TR_SHITHOUSE",
+      "name": "Dark Arts Scholar",
+      "kind": "mixed",
+      "buff": "+2 Rivalry duels, shithousery & foul-drawing checks",
+      "risk": "-1 Referee benefit of doubt & harsher Gaffer fine on yellows",
+      "desc": "+2 Rivalry duels & foul-drawing checks.",
+      "counterbalance": "-1 Referee benefit of doubt & harsher Gaffer fine on yellows."
+    },
+    {
+      "id": "TR_WORKHORSE",
+      "name": "Two-Lung Engine",
+      "kind": "mixed",
+      "buff": "Halves late-game fatigue (70'+) & +1 Stamina in training",
+      "risk": "-1 Flair & showboat ceiling when legs drop below 45 Stamina",
+      "desc": "Halves late-game fatigue (70'+) & +1 Stamina in training.",
+      "counterbalance": "-1 Flair & showboat ceiling when legs drop below 45 Stamina."
+    },
+    {
+      "id": "TR_MEDIA_DARLING",
+      "name": "Backpage Magnet",
+      "kind": "mixed",
+      "buff": "+15% Sponsor cash, +1 Press/Media rolls & faster Fame climb",
+      "risk": "-1 Training Focus & louder paparazzi scrutiny in the City",
+      "desc": "+15% Sponsor cash & +1 Press/Media rolls.",
+      "counterbalance": "-1 Training Focus & louder paparazzi scrutiny in the City."
+    },
+    {
+      "id": "TR_GLASS_HAMSTRING",
+      "name": "Glass Hamstring",
+      "kind": "mixed",
+      "buff": "+2 Explosive Sprint Burst (Pace) & +2 Comeback/Sub spark",
+      "risk": "Higher strain risk on Rival Duels & +1 day slower knock rehab",
+      "desc": "+2 Explosive Sprint Burst (Pace) & +2 Comeback/Sub spark.",
+      "counterbalance": "Higher strain risk on Rival Duels & +1 day slower knock rehab."
+    },
+    {
+      "id": "TR_BOTTLE_JOB",
+      "name": "Bottle Job",
+      "kind": "mixed",
+      "buff": "+2 Shooting in low-pressure routine fixtures & +1 Safe Pass",
+      "risk": "-2 in Derbies & title deciders until cleared by a Nat 20",
+      "desc": "+2 Shooting in routine fixtures & +1 Safe Pass.",
+      "counterbalance": "-2 in Derbies & deciders until cleared by a Nat 20."
+    },
+    {
+      "id": "TR_TUNNEL_MONSTER",
+      "name": "Tunnel Monster",
+      "kind": "mixed",
+      "buff": "+2 Physical duels, intimidation & rival tunnel confrontations",
+      "risk": "-1 Referee discipline & stiffer media scrutiny after bookings",
+      "desc": "+2 Physical duels & rival tunnel confrontations.",
+      "counterbalance": "-1 Referee discipline & stiffer media scrutiny after bookings."
+    },
+    {
+      "id": "TR_GRAVY_TRAIN",
+      "name": "Trophy Tourist",
+      "kind": "mixed",
+      "buff": "+12% Wage leverage & +1 Press/Contract poise",
+      "risk": "-1 Weekly Assistant Trust & quicker locker-room eye-rolls",
+      "desc": "+12% Wage leverage & +1 Press/Contract poise.",
+      "counterbalance": "-1 Weekly Assistant Trust & quicker locker-room eye-rolls."
+    },
+    {
+      "id": "TR_GREMLIN",
+      "name": "Academy Gremlin",
+      "kind": "mixed",
+      "buff": "+2 Chaos/Locker events & +1 Open-play flair improvisation",
+      "risk": "-2 Authority/Gaffer discipline checks & lower starting Trust",
+      "desc": "+2 Chaos/Locker events & +1 Open-play flair improvisation.",
+      "counterbalance": "-2 Authority/Gaffer discipline checks & lower starting Trust."
+    }
+  ]
+}

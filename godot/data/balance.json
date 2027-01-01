@@ -1,0 +1,75 @@
+{
+  "dc_offsets": {
+    "OPEN_PLAY_SHOT": 4,
+    "SET_PIECE_HEADER": 2,
+    "ONE_VS_ONE": 1,
+    "TAP_IN_REBOUND": -2,
+    "PENALTY": -3,
+    "BUILD_UP_PASS": -4
+  },
+  "dice": {
+    "ctx_min": -6,
+    "ctx_max": 9,
+    "creation_mod_cap": 8,
+    "base_dc": 10,
+    "opp_base": 60,
+    "opp_divisor": 6.0,
+    "attr_base": 50,
+    "attr_divisor": 10.0
+  },
+  "dixon_coles": {
+    "rho": -0.06,
+    "max_goals": 5,
+    "home_advantage": 1.18,
+    "base_lambda": 1.18,
+    "ovr_scale": 0.032,
+    "min_lambda": 0.35,
+    "max_lambda": 3.4
+  },
+  "staff_favor": {
+    "start_min": 22,
+    "start_max": 32,
+    "weekly_decay": -1,
+    "losing_streak_decay": -2,
+    "gain_soft_cap": 65,
+    "gain_soft_mult": 0.5,
+    "bad_rating_threshold": 5.8,
+    "good_rating_threshold": 7.6,
+    "red_card_min": -18,
+    "red_card_max": -12,
+    "u21_threshold": 20,
+    "lifeline_threshold": 25,
+    "lifeline_weeks": 3,
+    "earliest_sack_week": 8,
+    "sack_cooldown_weeks": 10,
+    "sack_loss_streak": 5,
+    "sack_board_patience": 20
+  },
+  "rivalry": {
+    "spicy_min": 30,
+    "toxic_min": 60,
+    "blood_feud_min": 85,
+    "orphan_carry_ratio": 0.5
+  },
+  "progression": {
+    "peak_age_start": 24,
+    "peak_age_end": 29,
+    "decline_age": 31,
+    "retirement_age": 36
+  },
+  "squad": {
+    "size": 23,
+    "gk": 2,
+    "df": 7,
+    "mf": 8,
+    "fw": 6,
+    "meme_name_chance": 0.06,
+    "reroll_limit": 25,
+    "role_offsets": {
+      "STAR": [1, 4],
+      "CORE": [-2, 1],
+      "BENCH": [-7, -3],
+      "YOUTH": [-15, -9]
+    }
+  }
+}

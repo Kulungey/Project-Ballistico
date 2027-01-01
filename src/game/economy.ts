@@ -1,6 +1,9 @@
 import type { LoanRecord, PlayerState, ShopItem } from './types';
 import { getBuddyAffinityScore } from './systems';
 import { grantStatus, removeStatus } from './statuses';
+import { checkCasinoPaparazziAmbush, applyFameDelta } from './state/fame';
+import { applyHeatDelta, syncCareerTags } from './state/heat';
+import { addMatchTicketStub } from './state/weekPrep';
 
 /**
  * UK U18 Academy Account Rules:
@@ -114,7 +117,6 @@ export function requestBuddyLoan(
   amount: number,
   forcedRoll?: number,
   rng: () => number = Math.random,
-  extraMod = 0,
 ): {
   player: PlayerState;
   ok: boolean;
@@ -138,7 +140,7 @@ export function requestBuddyLoan(
 
   const mod = getBuddyLoanModifier(player);
   const roll = forcedRoll !== undefined ? forcedRoll : Math.floor(rng() * 20) + 1;
-  const total = roll + mod.totalMod + extraMod;
+  const total = roll + mod.totalMod;
   const ok = roll === 20 || (roll !== 1 && total >= mod.dc);
 
   if (ok) {
@@ -366,3 +368,174 @@ export function pawnOrSellGear(
     message: `Pawned ${item.name} at High Street shop for £${payout}.`,
   };
 }
+
+export type CasinoGameType = 'coin_flip' | 'blackjack' | 'accumulator';
+
+export interface CasinoWagerResult {
+  player: PlayerState;
+  ok: boolean;
+  won: boolean;
+  roll: number;
+  dc: number;
+  netCash: number;
+  payout: number;
+  statusGranted?: 'casino_hangover' | 'tabloid_heat' | 'in_the_zone';
+  headline?: string;
+  message: string;
+}
+
+const CASINO_GAMES: Record<CasinoGameType, { label: string; dc: number; multiplier: number; hangoverChance: number; leakChance: number }> = {
+  coin_flip: {
+    label: 'Back-Room Coin Flip',
+    dc: 11,
+    multiplier: 2,
+    hangoverChance: 0.2,
+    leakChance: 0.12,
+  },
+  blackjack: {
+    label: 'Velvet Blackjack Table',
+    dc: 13,
+    multiplier: 2.5,
+    hangoverChance: 0.35,
+    leakChance: 0.22,
+  },
+  accumulator: {
+    label: 'Chaotic 5-Fold Accumulator',
+    dc: 16,
+    multiplier: 4,
+    hangoverChance: 0.45,
+    leakChance: 0.35,
+  },
+};
+
+export function getCasinoGames() {
+  return CASINO_GAMES;
+}
+
+/**
+ * Risk-reward Casino wagering accessible from City Map.
+ * Stakes come strictly from current spendable cash (respects UK U18 £0 floor).
+ * Snaps [-2 HEAVY LEGS] on late-night hangover/losses and runs High-Fame Paparazzi Ambush check!
+ */
+export function playCasinoWager(
+  player: PlayerState,
+  stake: number,
+  gameType: CasinoGameType,
+  rng: () => number = Math.random,
+  forcedRoll?: number,
+): CasinoWagerResult {
+  const cleanStake = Math.max(5, Math.round(stake));
+  const check = canAffordCardPurchase(player, cleanStake);
+  if (!check.ok) {
+    return {
+      player,
+      ok: false,
+      won: false,
+      roll: 0,
+      dc: CASINO_GAMES[gameType].dc,
+      netCash: 0,
+      payout: 0,
+      message: check.reason ?? 'Not enough cash to place that wager.',
+    };
+  }
+
+  const game = CASINO_GAMES[gameType];
+  const roll = forcedRoll !== undefined ? forcedRoll : Math.floor(rng() * 20) + 1;
+  const moraleEdge = Math.floor((player.stats.morale - 50) / 15);
+  const effectiveRoll = roll + moraleEdge;
+  const won = roll === 20 || (roll !== 1 && effectiveRoll >= game.dc);
+
+  let nextCash = player.cash - cleanStake;
+  let payout = 0;
+  let moraleDelta = 0;
+  let statusGranted: CasinoWagerResult['statusGranted'];
+  let next: PlayerState = {
+    ...player,
+    casinoTrips: (player.casinoTrips ?? 0) + 1,
+  };
+
+  if (won) {
+    const critMult = roll === 20 ? 1.25 : 1;
+    payout = Math.round(cleanStake * game.multiplier * critMult);
+    nextCash += payout;
+    moraleDelta = roll === 20 ? 5 : 3;
+    next = applyHeatDelta(next, roll === 20 ? 14 : 6).player;
+    next = applyFameDelta(next, 2);
+    if (roll === 20) {
+      next = grantStatus(next, 'in_the_zone', 2);
+      statusGranted = 'in_the_zone';
+    }
+  } else {
+    moraleDelta = roll === 1 ? -6 : -3;
+    next = applyHeatDelta(next, roll === 1 ? -16 : -8).player;
+    if (rng() < game.hangoverChance || roll === 1) {
+      next = grantStatus(next, 'casino_hangover', 1);
+      statusGranted = 'casino_hangover';
+      next = addMatchTicketStub(next, {
+        id: `stub_heavy_legs_${player.dayIndex}`,
+        label: 'HEAVY LEGS',
+        stat: 'pace',
+        bonus: -2,
+        source: '2 AM Velvet Casino Session',
+        tone: 'red',
+        detail: '-2 Pace on Saturday from late-night casino stint',
+      });
+    }
+  }
+
+  let headline: string | undefined;
+  const ambush = checkCasinoPaparazziAmbush(next, rng);
+  if (ambush.ambushed) {
+    next = ambush.player;
+    headline = ambush.headline;
+    if (!statusGranted) statusGranted = 'tabloid_heat';
+  } else if (rng() < game.leakChance || (cleanStake >= 40 && !won) || roll === 1) {
+    next = grantStatus(next, 'tabloid_heat', 2);
+    if (!statusGranted) statusGranted = 'tabloid_heat';
+    const shortName = player.name.split(' ').slice(-1)[0] || player.name;
+    headline = won
+      ? `LOCAL: ${shortName} reportedly cleared £${payout} at ${game.label} before curfew. Club declines comment.`
+      : `RUMOUR: ${shortName} spotted leaving ${game.label} after £${cleanStake} slide. Gaffer's brow furrowed.`;
+  }
+
+  const netCash = nextCash - player.cash;
+  next = {
+    ...next,
+    cash: nextCash,
+    stats: {
+      ...next.stats,
+      morale: Math.max(1, Math.min(99, next.stats.morale + moraleDelta)),
+    },
+    approval: headline ? Math.max(0, (next.approval ?? 50) - 2) : next.approval,
+    gafferTrust: headline ? Math.max(0, (next.gafferTrust ?? next.approval ?? 50) - 2) : next.gafferTrust,
+  };
+  next = syncCareerTags(next);
+  next.debt = syncDebtTotal(next);
+
+  const summary = won
+    ? `WIN on ${game.label}! Rolled ${roll} (+${moraleEdge} Composure) vs DC ${game.dc}. Returned £${payout} (${netCash >= 0 ? `+£${netCash}` : `-£${Math.abs(netCash)}`} net).`
+    : `LOSS on ${game.label}. Rolled ${roll} (+${moraleEdge} Composure) vs DC ${game.dc}. Dropped £${cleanStake}.`;
+
+  const ambushSuffix = ambush.ambushed
+    ? ' PAPARAZZI AMBUSH! [-2 TABLOID CIRCUS] snapped onto Saturday Match Ticket!'
+    : ambush.protectedBy
+      ? ` (${ambush.protectedBy} kept cameras away.)`
+      : '';
+
+  return {
+    player: next,
+    ok: true,
+    won,
+    roll,
+    dc: game.dc,
+    netCash,
+    payout,
+    statusGranted,
+    headline,
+    message:
+      statusGranted === 'casino_hangover'
+        ? `${summary} Casino Hangover (-2 all checks, 1d) & [-2 HEAVY LEGS] stub.${ambushSuffix}`
+        : `${summary}${ambushSuffix}`,
+  };
+}
+

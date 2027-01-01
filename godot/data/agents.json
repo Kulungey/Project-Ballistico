@@ -1,0 +1,31 @@
+{
+  "agents": [
+    {
+      "id": "AGENT_SHADY_UNCLE",
+      "name": "Uncle Baz (Shady Uncle)",
+      "fee_pct": 6,
+      "wage_mult": 1.0,
+      "sponsor_mult": 1.05,
+      "coach_patience_delta": -3,
+      "perk": "Ibiza escapes, leak deflection, and creative tax receipts."
+    },
+    {
+      "id": "AGENT_LAWYER",
+      "name": "Barnaby Vance KC (The Lawyer)",
+      "fee_pct": 10,
+      "wage_mult": 1.15,
+      "sponsor_mult": 1.0,
+      "coach_patience_delta": 0,
+      "perk": "+15% contract wages and forced transfer bids on request."
+    },
+    {
+      "id": "AGENT_CLOUT_CHASER",
+      "name": "Chloe Hashtag (Clout Chaser)",
+      "fee_pct": 12,
+      "wage_mult": 0.95,
+      "sponsor_mult": 1.25,
+      "coach_patience_delta": -10,
+      "perk": "+25% sponsor income, -10 Coach patience ceiling."
+    }
+  ]
+}

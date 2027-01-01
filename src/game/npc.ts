@@ -85,10 +85,14 @@ export function evaluateTransferInterest(
 ): TransferOffer[] {
   const currentClub = clubs.find((c) => c.id === player.clubId) ?? clubs[0];
   const isMediaDarling = hasStatus(player, 'media_darling');
+  const fame = player.fame ?? 8;
+  const heat = player.heat ?? 0;
   const scoutingScore =
     player.stats.form * 0.4 +
     player.stats.shooting * 0.25 +
     player.stats.morale * 0.2 +
+    fame * 0.18 +
+    (heat >= 60 ? 10 : heat <= -40 ? -8 : 0) +
     (isMediaDarling ? 14 : 0);
 
   const higher = [...clubs]
@@ -103,15 +107,20 @@ export function evaluateTransferInterest(
     .filter((c) => c.id !== currentClub.id && c.id !== stepUpClub.id)
     .sort((a, b) => a.reputation - b.reputation)[0];
 
-  const baseWage = scoutingScore >= 72 ? 380 : scoutingScore >= 58 ? 290 : 210;
+  const fameWageBoost = Math.round(fame * 1.4);
+  const baseWage = (scoutingScore >= 72 ? 380 : scoutingScore >= 58 ? 290 : 210) + fameWageBoost;
   const scoutingReason =
-    isMediaDarling
-      ? 'Media Darling buzz drove bidding up.'
-      : player.stats.shooting >= 68
-        ? 'Clinical Finishing caught their chief scout.'
-        : player.stats.morale >= 70
-          ? 'Cool Composure in tight games tipped the report.'
-          : 'Tracked on steady match sharpness.';
+    heat >= 70
+      ? 'Ballistico Mode highlight reel sparked a late bidding war.'
+      : fame >= 55
+        ? 'Box-office Fame tier pushed commercial directors to back the bid.'
+        : isMediaDarling
+          ? 'Media Darling buzz drove bidding up.'
+          : player.stats.shooting >= 68
+            ? 'Clinical Finishing caught their chief scout.'
+            : player.stats.morale >= 70
+              ? 'Cool Composure in tight games tipped the report.'
+              : 'Tracked on steady match sharpness.';
 
   const offers: TransferOffer[] = [
     {
@@ -135,7 +144,7 @@ export function evaluateTransferInterest(
       approvalDelta: -6,
       moraleDelta: 6,
       tag: stepUpClub.reputation >= 90 ? 'UCL STEP UP' : 'BIGGER CLUB',
-      wageOffer: baseWage + 60,
+      wageOffer: baseWage + 75,
       scoutingReason,
     },
   ];
@@ -156,4 +165,76 @@ export function evaluateTransferInterest(
   }
 
   return offers;
+}
+
+export interface DeadlineCounterResult {
+  rolled: number;
+  bonus: number;
+  total: number;
+  dc: number;
+  tier: 'CRIT' | 'SUCCESS' | 'COLLAPSED';
+  offer: TransferOffer;
+  headline: string;
+}
+
+/**
+ * Beat 2 of Deadline Day: Agent pushes for bigger wages & signing bonus via D20.
+ */
+export function resolveDeadlineCounterOffer(
+  player: PlayerState,
+  offer: TransferOffer,
+  forcedRoll?: number,
+  rng: () => number = Math.random,
+): DeadlineCounterResult {
+  const rolled = forcedRoll !== undefined ? forcedRoll : Math.floor(rng() * 20) + 1;
+  const fameEdge = Math.floor((player.fame ?? 8) / 25);
+  const composureEdge = Math.floor((player.stats.morale - 50) / 10);
+  const originEdge = player.originTraitId === 'silver_tongued_maverick' ? 2 : 0;
+  const bonus = fameEdge + composureEdge + originEdge;
+  const total = rolled + bonus;
+  const dc = offer.kind === 'step_up' ? 14 : 11;
+
+  if (rolled === 20 || (rolled !== 1 && total >= dc + 5)) {
+    return {
+      rolled,
+      bonus,
+      total,
+      dc,
+      tier: 'CRIT',
+      offer: {
+        ...offer,
+        wageOffer: (offer.wageOffer ?? 260) + 140,
+        approvalDelta: offer.approvalDelta + 4,
+        tag: `${offer.tag} + BONUS`,
+      },
+      headline: `AGENT MASTERCLASS: Wage bumped by +£140/wk before the 11 PM fax shuts!`,
+    };
+  }
+  if (rolled !== 1 && total >= dc) {
+    return {
+      rolled,
+      bonus,
+      total,
+      dc,
+      tier: 'SUCCESS',
+      offer: {
+        ...offer,
+        wageOffer: (offer.wageOffer ?? 260) + 65,
+      },
+      headline: `COUNTER ACCEPTED: Club chairman blinked — +£65/wk added to the contract.`,
+    };
+  }
+  return {
+    rolled,
+    bonus,
+    total,
+    dc,
+    tier: 'COLLAPSED',
+    offer: {
+      ...offer,
+      wageOffer: Math.max(120, (offer.wageOffer ?? 260) - 55),
+      approvalDelta: offer.approvalDelta - 4,
+    },
+    headline: `BLUFF CALLED: Chairman slammed the phone down — wage shaved £55/wk, take it or leave it!`,
+  };
 }

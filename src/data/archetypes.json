@@ -1,0 +1,176 @@
+{
+  "origins": [
+    {
+      "id": "ORIGIN_SUNDAY_LEAGUE",
+      "name": "Sunday League",
+      "desc": "Mud pitches, shin-kick resilience, zero respect for cones.",
+      "mods": { "stamina": 2, "passing": -1, "morale": 2 },
+      "startCashDelta": -10,
+      "startFameDelta": 0,
+      "coach_favor_delta": -2,
+      "assistant_favor_delta": 1
+    },
+    {
+      "id": "ORIGIN_POSH_ACADEMY",
+      "name": "Posh Academy",
+      "desc": "Three touch-screens per rondo drill and spotless bibs.",
+      "mods": { "passing": 3, "stamina": -1, "form": 1 },
+      "startCashDelta": 35,
+      "startFameDelta": 6,
+      "coach_favor_delta": 4,
+      "assistant_favor_delta": 2
+    },
+    {
+      "id": "ORIGIN_CAGE_MAGICIAN",
+      "name": "Cage Magician",
+      "desc": "Concrete nutmegs, viral clips, and impossible weak-foot flicks.",
+      "mods": { "pace": 2, "shooting": 2, "stamina": -2 },
+      "startCashDelta": 0,
+      "startFameDelta": 10,
+      "coach_favor_delta": -3,
+      "assistant_favor_delta": 0
+    },
+    {
+      "id": "ORIGIN_LAB_RAT",
+      "name": "Lab Rat",
+      "desc": "GPS vest glued to spine; spreadsheet cardio cultist.",
+      "mods": { "stamina": 3, "passing": 1, "morale": -1 },
+      "startCashDelta": 15,
+      "startFameDelta": 2,
+      "coach_favor_delta": 2,
+      "assistant_favor_delta": 4
+    },
+    {
+      "id": "ORIGIN_RUGBY_KID",
+      "name": "Rugby Kid",
+      "desc": "Converted flanker who treats shoulder barges like through-balls.",
+      "mods": { "stamina": 2, "pace": 1, "passing": -2 },
+      "startCashDelta": 5,
+      "startFameDelta": 3,
+      "coach_favor_delta": 0,
+      "assistant_favor_delta": -1
+    }
+  ],
+  "archetypes": [
+    {
+      "id": "ST_POACHER",
+      "name": "Box Poacher",
+      "pos": "ST",
+      "mods": { "shooting": 4, "pace": 1, "passing": -3 },
+      "default_skills": ["SK_BACKPOST_GHOST", "SK_STUTTER_TAX"],
+      "training": { "primaryStat": "shooting", "secondaryStat": "pace", "checkStat": "shooting", "drillTitle": "Box Movement & One-Touch Finishing", "drillSummary": "Dart near-post, bury half-chances, stay lethal.", "checkLabel": "Snap Finish Circuit", "matchTagLabel": "Sharp Finisher" }
+    },
+    {
+      "id": "ST_TARGET",
+      "name": "Target Fridge",
+      "pos": "ST",
+      "mods": { "shooting": 3, "stamina": 2, "pace": -3 },
+      "default_skills": ["SK_ELBOW_PRIVILEGE"],
+      "training": { "primaryStat": "shooting", "secondaryStat": "stamina", "checkStat": "stamina", "drillTitle": "Hold-Up Play & Aerial Pinning", "drillSummary": "Chest down long balls and pin center-backs.", "checkLabel": "Back-to-Goal Duel", "matchTagLabel": "Aerial Threat" }
+    },
+    {
+      "id": "ST_FALSE9",
+      "name": "False Nine",
+      "pos": "ST",
+      "mods": { "passing": 4, "shooting": 1, "stamina": -2 },
+      "default_skills": ["SK_POCKET_DRIFT"],
+      "training": { "primaryStat": "passing", "secondaryStat": "shooting", "checkStat": "passing", "drillTitle": "Half-Space Drop & Thread Pass", "drillSummary": "Drag defenders out and slip runners behind.", "checkLabel": "False-9 Pocket Turn", "matchTagLabel": "Link-Up Vision" }
+    },
+    {
+      "id": "ST_PRESSER",
+      "name": "Pressing Goblin",
+      "pos": "ST",
+      "mods": { "stamina": 3, "pace": 2, "shooting": -2 },
+      "default_skills": ["SK_PRESS_HOUND"],
+      "training": { "primaryStat": "pace", "secondaryStat": "stamina", "checkStat": "pace", "drillTitle": "Counter-Press Sprints & Traps", "drillSummary": "Hunt back-passes and force panic clearances.", "checkLabel": "High-Speed Press Trap", "matchTagLabel": "Relentless Press" }
+    },
+    {
+      "id": "MID_REGISTA",
+      "name": "Deep Regista",
+      "pos": "MID",
+      "mods": { "passing": 4, "morale": 1, "pace": -3 },
+      "default_skills": ["SK_QB_PING", "SK_SETPIECE_SCIENTIST"],
+      "training": { "primaryStat": "passing", "secondaryStat": "morale", "checkStat": "passing", "drillTitle": "Rondo Tempo & Line-Splitting Passes", "drillSummary": "Scan early and thread first-time diagonals.", "checkLabel": "Pressed Pivot Drill", "matchTagLabel": "Tempo Set" }
+    },
+    {
+      "id": "MID_B2B",
+      "name": "Box-to-Box",
+      "pos": "MID",
+      "mods": { "stamina": 4, "pace": 1, "shooting": -2 },
+      "default_skills": ["SK_THIRD_LUNG"],
+      "training": { "primaryStat": "stamina", "secondaryStat": "passing", "checkStat": "stamina", "drillTitle": "Box-to-Box Shuttles & Second Balls", "drillSummary": "Cover every blade of grass and recycle play.", "checkLabel": "Three-Lung Shuttle Run", "matchTagLabel": "Engine Primed" }
+    },
+    {
+      "id": "MID_DESTROYER",
+      "name": "Midfield Destroyer",
+      "pos": "MID",
+      "mods": { "stamina": 3, "passing": -2, "morale": 2 },
+      "default_skills": ["SK_TACTICAL_FOUL"],
+      "training": { "primaryStat": "stamina", "secondaryStat": "morale", "checkStat": "stamina", "drillTitle": "Screen & Recovery Tackles", "drillSummary": "Snuff counters before the back four panics.", "checkLabel": "Midfield Crunch Duel", "matchTagLabel": "Shield Active" }
+    },
+    {
+      "id": "MID_TEN",
+      "name": "Luxury Number 10",
+      "pos": "MID",
+      "mods": { "passing": 3, "shooting": 2, "stamina": -3 },
+      "default_skills": ["SK_NUTMEG_TAX"],
+      "training": { "primaryStat": "passing", "secondaryStat": "shooting", "checkStat": "passing", "drillTitle": "Half-Space Turns & Final-Ball Weight", "drillSummary": "Kill awkward passes in traffic and slip strikers in.", "checkLabel": "Tight-Pocket Through Ball", "matchTagLabel": "Unlocked Vision" }
+    },
+    {
+      "id": "DEF_STOPPER",
+      "name": "No-Nonsense Stopper",
+      "pos": "DEF",
+      "mods": { "stamina": 3, "morale": 2, "passing": -3 },
+      "default_skills": ["SK_ROW_Z", "SK_LAST_DITCH_TIMBER"],
+      "training": { "primaryStat": "stamina", "secondaryStat": "morale", "checkStat": "stamina", "drillTitle": "Defensive Line Duels & Clearances", "drillSummary": "Dominate crosses and win the first contact.", "checkLabel": "Heavy Cross Clearing", "matchTagLabel": "Iron Stopper" }
+    },
+    {
+      "id": "DEF_BPD",
+      "name": "Ball-Playing CB",
+      "pos": "DEF",
+      "mods": { "passing": 4, "morale": 1, "pace": -2 },
+      "default_skills": ["SK_LINE_BREAKER"],
+      "training": { "primaryStat": "passing", "secondaryStat": "morale", "checkStat": "passing", "drillTitle": "Build-Out Composure & Traps", "drillSummary": "Step calmly past the first pressing line.", "checkLabel": "First-Phase Bait Pass", "matchTagLabel": "Calm Exit" }
+    },
+    {
+      "id": "DEF_WINGBACK",
+      "name": "Chaos Wingback",
+      "pos": "DEF",
+      "mods": { "pace": 4, "stamina": 2, "shooting": -3 },
+      "default_skills": ["SK_OVERLAP_TAXI"],
+      "training": { "primaryStat": "pace", "secondaryStat": "passing", "checkStat": "pace", "drillTitle": "Overlap Recovery & Early Crosses", "drillSummary": "Sprint the flank and whip back-post delivery.", "checkLabel": "Flank Recovery Sprint", "matchTagLabel": "Flank Engine" }
+    },
+    {
+      "id": "DEF_RAT",
+      "name": "Touchline Rat",
+      "pos": "DEF",
+      "mods": { "pace": 2, "morale": 2, "shooting": -2 },
+      "default_skills": ["SK_INVISIBLE_PINCH"],
+      "training": { "primaryStat": "pace", "secondaryStat": "morale", "checkStat": "morale", "drillTitle": "Tight Marking & Nuisance Tracking", "drillSummary": "Glue to the winger's hip and bait a booking.", "checkLabel": "Touchline Shadow Drill", "matchTagLabel": "Pocketed Winger" }
+    },
+    {
+      "id": "GK_SHOTSTOPPER",
+      "name": "Cat-Reflex Stopper",
+      "pos": "GK",
+      "mods": { "form": 3, "morale": 2, "pace": -3 },
+      "default_skills": ["SK_FINGERTIP_TAX", "SK_PENALTY_HYPNOTIST"],
+      "training": { "primaryStat": "form", "secondaryStat": "morale", "checkStat": "form", "drillTitle": "Point-Blank Reflexes & Tip-Overs", "drillSummary": "Spring off your line and claw top-corner strikes wide.", "checkLabel": "Rapid-Fire Shot Drill", "matchTagLabel": "Brick Wall" }
+    },
+    {
+      "id": "GK_SWEEPER",
+      "name": "Sweeper-Keeper",
+      "pos": "GK",
+      "mods": { "passing": 4, "pace": 1, "shooting": -3 },
+      "default_skills": ["SK_SWEEPER_SLIDE", "SK_LONG_PUNT"],
+      "training": { "primaryStat": "passing", "secondaryStat": "pace", "checkStat": "passing", "drillTitle": "High-Line Sweeping & Line-Breaking Pings", "drillSummary": "Clear through-balls outside the box and launch counters.", "checkLabel": "Press-Beat Distribution", "matchTagLabel": "Calm Sweeper" }
+    },
+    {
+      "id": "GK_ECCENTRIC",
+      "name": "Chaos Keeper",
+      "pos": "GK",
+      "mods": { "morale": 4, "stamina": 1, "passing": -2 },
+      "default_skills": ["SK_PENALTY_HYPNOTIST", "SK_SWEEPER_SLIDE"],
+      "training": { "primaryStat": "morale", "secondaryStat": "form", "checkStat": "morale", "drillTitle": "Cross Claiming & Penalty Mind-Games", "drillSummary": "Command the six-yard box with theatrical volume.", "checkLabel": "High-Claim & Stare-Down", "matchTagLabel": "Box Commander" }
+    }
+  ]
+}

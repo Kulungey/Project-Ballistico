@@ -172,41 +172,50 @@ export const STATUS_CATALOG: Record<
     statDelta: -1,
     defaultDays: 1,
   },
-  hot_hand: {
-    id: 'hot_hand',
-    label: 'Hot Hand',
-    kind: 'buff',
-    effectText: '+1 Composure',
-    statKey: 'morale',
-    statDelta: 1,
-    defaultDays: 1,
-  },
-  sharp: {
-    id: 'sharp',
-    label: 'Sharp',
-    kind: 'buff',
-    effectText: '+1 Pace & Finishing',
-    statKey: 'shooting',
-    statDelta: 1,
-    defaultDays: 1,
-  },
-  tilted: {
-    id: 'tilted',
-    label: 'Tilted',
+  casino_hangover: {
+    id: 'casino_hangover',
+    label: 'Casino Hangover',
     kind: 'debuff',
-    effectText: '-1 Composure',
-    statKey: 'morale',
-    statDelta: -1,
+    effectText: '-2 all checks & sluggish legs',
+    rollBonus: -2,
+    higherFineRisk: true,
     defaultDays: 1,
   },
-  hustled: {
-    id: 'hustled',
-    label: 'Hustled',
+  locked_in: {
+    id: 'locked_in',
+    label: 'Locked In',
+    kind: 'buff',
+    effectText: '+1 all checks & training focus',
+    rollBonus: 1,
+    defaultDays: 2,
+  },
+  paparazzi_circus: {
+    id: 'paparazzi_circus',
+    label: 'Paparazzi Circus',
     kind: 'debuff',
-    effectText: '-1 Composure',
-    statKey: 'morale',
+    effectText: '-2 match composure & tabloid glare',
+    rollBonus: -2,
+    matchOnly: true,
+    higherFineRisk: true,
+    defaultDays: 3,
+  },
+  tweaked_calf: {
+    id: 'tweaked_calf',
+    label: 'Tweaked Calf',
+    kind: 'debuff',
+    effectText: '-2 Pace until rehabbed',
+    statKey: 'pace',
+    statDelta: -2,
+    defaultDays: 2,
+  },
+  glass_ankles: {
+    id: 'glass_ankles',
+    label: 'Glass Ankles',
+    kind: 'debuff',
+    effectText: '-1 Stamina checks & higher knock risk',
+    statKey: 'stamina',
     statDelta: -1,
-    defaultDays: 1,
+    defaultDays: 6,
   },
 };
 
@@ -325,8 +334,6 @@ export function getStatusRollModifier(
       } else {
         val -= 1;
       }
-    } else if (s.id === 'sharp') {
-      if (statKey === 'pace' || statKey === 'shooting') val += 1;
     } else if (s.id === 'financial_distress') {
       val -= 2;
     } else {

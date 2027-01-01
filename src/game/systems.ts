@@ -24,6 +24,7 @@ export const SCHOLAR_DIGS_RENT = 95;
 export const SCHOLAR_BUS_KIT = 25;
 export const GOAL_BONUS_AMOUNT = 20;
 export const OVERDRAFT_FLOOR = -25;
+export const TRAINING_SKIP_FINE = 30;
 export const GROCERIES_COST = 15;
 export const NIGHT_TRAINER_COST = 25;
 
@@ -31,46 +32,54 @@ export const TRAIT_CATALOG: Record<string, PlayerTrait> = {
   cold_blooded: {
     id: 'cold_blooded',
     label: 'Cold-Blooded',
-    effectText: '+2 Shooting late on',
+    effectText: '+2 Shooting 75\'+ | -1 Passing 0–30\' & 75\'+ (hero-ball)',
   },
   gutter_hook_runner: {
     id: 'gutter_hook_runner',
     label: 'Gutter-Hook Runner',
-    effectText: '+2 Pace on counters',
+    effectText: '+2 Pace counters | -1 Passing at speed & -1 vs low block',
   },
   menacing_aura: {
     id: 'menacing_aura',
     label: 'Menacing Aura',
-    effectText: '+1 Duel & morale rolls',
+    effectText: '+1 Duel & morale | -1 Ref/Yellow & neutral media checks',
   },
   glass_hamstring: {
     id: 'glass_hamstring',
     label: 'Glass Hamstring',
-    effectText: '-1 Rest recovery',
+    effectText: '-1 Rest recovery | +2 Comeback/Sub burst, +1 Film-Room Passing',
     negative: true,
   },
   karaoke_captain: {
     id: 'karaoke_captain',
     label: 'Karaoke Captain',
-    effectText: '+2 Morale/Trust on team events',
+    effectText: '+2 Team/Party events | -1 Early-KO Stamina & discipline checks',
   },
   bottle_job: {
     id: 'bottle_job',
     label: 'Bottle Job',
-    effectText: '-2 Shooting in UCL/title games',
+    effectText: '-2 Shooting deciders | +2 Shooting/+1 Form non-deciders, +1 Passing deciders',
     negative: true,
   },
   fusion_virtuoso: {
     id: 'fusion_virtuoso',
     label: 'Fusion Virtuoso',
-    effectText: '+1 Passing always',
+    effectText: '+1 Passing always | -1 Direct Shooting & aerial/physical duels',
   },
   garage_rock_cool: {
     id: 'garage_rock_cool',
     label: 'Garage-Rock Cool',
-    effectText: '+1 Form & post-match checks',
+    effectText: '+1 Form & post-match | -1 Coach-instruction when trailing',
   },
 };
+
+export function isTitleDeciderMatch(
+  competition: Competition,
+  matchweek: number,
+  tableRank: number,
+): boolean {
+  return competition === 'EPL' && matchweek >= 16 && tableRank >= 1 && tableRank <= 4;
+}
 
 export const RECOVERY_LOG_LINE = 'Hamstring feels quiet again. Boots are by the door.';
 
@@ -379,47 +388,79 @@ export function getActiveTraitModifier(
   ctx?: RollContext,
 ): number {
   let bonus = 0;
-  if (hasTrait(player, 'cold_blooded') && statKey === 'shooting' && (ctx?.minute ?? 0) >= 75) {
-    bonus += 2;
+  const isDecider = ctx?.competition === 'UCL' || Boolean(ctx?.isTitleDecider);
+  const isCounter = ctx?.eventId === 'match_counter_attack' || Boolean(ctx?.isCounter);
+
+  // Cold-Blooded: +2 Shooting 75'+ | -1 Tempo/Passing 0–30' & -1 Assist/Passing 75'+
+  if (hasTrait(player, 'cold_blooded')) {
+    if (statKey === 'shooting' && (ctx?.minute ?? 0) >= 75) bonus += 2;
+    if (statKey === 'passing' && ctx?.minute !== undefined && (ctx.minute <= 30 || ctx.minute >= 75)) {
+      bonus -= 1;
+    }
   }
-  if (
-    hasTrait(player, 'gutter_hook_runner') &&
-    statKey === 'pace' &&
-    ctx?.eventId === 'match_counter_attack'
-  ) {
-    bonus += 2;
+
+  // Gutter-Hook Runner: +2 Pace counters | -1 Passing at speed & -1 Shooting vs deep low block
+  if (hasTrait(player, 'gutter_hook_runner')) {
+    if (statKey === 'pace' && isCounter) bonus += 2;
+    if (statKey === 'passing' && isCounter) bonus -= 1;
+    if (statKey === 'shooting' && ctx?.isLowBlock) bonus -= 1;
   }
-  if (
-    hasTrait(player, 'menacing_aura') &&
-    (statKey === 'morale' ||
+
+  // Menacing Aura: +1 Duel & morale | -1 Ref/Yellow & neutral media checks
+  if (hasTrait(player, 'menacing_aura')) {
+    if (
+      statKey === 'morale' ||
       ctx?.eventId === 'match_defensive_duel' ||
       ctx?.eventId === 'goofy_laundry_ambush' ||
-      ctx?.eventId === 'yakuza_laundry_bin_ambush')
-  ) {
-    bonus += 1;
+      ctx?.eventId === 'yakuza_laundry_bin_ambush' ||
+      ctx?.isPhysicalDuel
+    ) {
+      bonus += 1;
+    }
+    if (ctx?.isRefCheck || ctx?.isYellowCheck) bonus -= 1;
+    if (ctx?.isPresser && statKey === 'morale') bonus -= 1;
   }
-  if (hasTrait(player, 'fusion_virtuoso') && statKey === 'passing') {
-    bonus += 1;
+
+  // Glass Hamstring: -1 Rest recovery (in engine.ts) | +2 Sub/Comeback burst, +1 Film-Room Passing & Comeback Interview
+  if (hasTrait(player, 'glass_hamstring')) {
+    if ((statKey === 'pace' || statKey === 'shooting') && (ctx?.isSubAppearance || ctx?.isComebackMatch)) {
+      bonus += 2;
+    }
+    if (statKey === 'passing') bonus += 1;
+    if (ctx?.isComebackInterview && statKey === 'morale') bonus += 1;
   }
-  if (
-    hasTrait(player, 'garage_rock_cool') &&
-    (statKey === 'form' || ctx?.eventSubtype === 'post_match')
-  ) {
-    bonus += 1;
+
+  // Fusion Virtuoso: +1 Passing always | -1 Direct Shooting & aerial/physical duels
+  if (hasTrait(player, 'fusion_virtuoso')) {
+    if (statKey === 'passing') bonus += 1;
+    if (statKey === 'shooting' && (ctx?.isDirectShot || ctx?.eventId === 'match_one_on_one')) bonus -= 1;
+    if (ctx?.isAerial || ctx?.isPhysicalDuel) bonus -= 1;
   }
-  if (
-    hasTrait(player, 'karaoke_captain') &&
-    (ctx?.eventSubtype === 'party' || ctx?.eventSubtype === 'pre_match')
-  ) {
-    bonus += 2;
+
+  // Garage-Rock Cool: +1 Form & post-match | -1 Coach-instruction when trailing
+  if (hasTrait(player, 'garage_rock_cool')) {
+    if (statKey === 'form' || ctx?.eventSubtype === 'post_match') bonus += 1;
+    if (ctx?.isTrailing && ctx?.isCoachInstruction) bonus -= 1;
   }
-  if (
-    hasTrait(player, 'bottle_job') &&
-    statKey === 'shooting' &&
-    (ctx?.competition === 'UCL' || ctx?.isTitleDecider)
-  ) {
-    bonus -= 2;
+
+  // Karaoke Captain: +2 party/pre-match/social | -1 Early-KO Stamina & discipline checks
+  if (hasTrait(player, 'karaoke_captain')) {
+    if (ctx?.eventSubtype === 'party' || ctx?.eventSubtype === 'pre_match' || ctx?.isSocial) bonus += 2;
+    if (statKey === 'stamina' && ctx?.isEarlyKickoff) bonus -= 1;
+    if (ctx?.isAuthorityCheck) bonus -= 1;
   }
+
+  // Bottle Job: -2 Shooting in deciders | +2 Shooting & +1 Form non-deciders, +1 Passing in deciders
+  if (hasTrait(player, 'bottle_job')) {
+    if (isDecider) {
+      if (statKey === 'shooting') bonus -= 2;
+      if (statKey === 'passing') bonus += 1;
+    } else if (ctx?.competition === 'EPL' || ctx?.competition === 'UEL') {
+      if (statKey === 'shooting') bonus += 2;
+      if (statKey === 'form') bonus += 1;
+    }
+  }
+
   return bonus;
 }
 

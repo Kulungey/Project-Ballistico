@@ -1,0 +1,14 @@
+{
+  "traits": [
+    { "id": "TR_CLINICAL", "name": "Ice Veins", "kind": "buff", "desc": "+1 Finishing in 1v1 and penalty rolls." },
+    { "id": "TR_CLUTCH", "name": "90th-Min Merchant", "kind": "buff", "desc": "+2 roll modifier in Blood Feud or Cup shoots." },
+    { "id": "TR_SHITHOUSE", "name": "Dark Arts Scholar", "kind": "mixed", "desc": "+2 Rivalry heat checks, -1 Coach favor on yellows." },
+    { "id": "TR_WORKHORSE", "name": "Two-Lung Engine", "kind": "buff", "desc": "-20% stamina loss during pressed highlights." },
+    { "id": "TR_MEDIA_DARLING", "name": "Backpage Magnet", "kind": "mixed", "desc": "+15% sponsor cash, +1 media event weight." },
+    { "id": "TR_GLASS_HAMSTRING", "name": "Glass Hamstring", "kind": "debuff", "desc": "Slightly lower injury recovery on rest days." },
+    { "id": "TR_BOTTLE_JOB", "name": "Bottle Job", "kind": "debuff", "desc": "-2 in pressure highlights until cleared by Nat 20." },
+    { "id": "TR_TUNNEL_MONSTER", "name": "Tunnel Monster", "kind": "buff", "desc": "+2 physical duel checks vs rival archetype." },
+    { "id": "TR_GRAVY_TRAIN", "name": "Trophy Tourist", "kind": "mixed", "desc": "+10% wage demands, -1 Assistant favor weekly." },
+    { "id": "TR_GREMLIN", "name": "Academy Gremlin", "kind": "mixed", "desc": "+2 chaos event outcomes, -2 initial Coach favor." }
+  ]
+}

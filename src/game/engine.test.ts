@@ -2,25 +2,76 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import {
-  CASINO_LOANS_ALLOWED,
-  applyCasinoHandToPlayer,
-  applyRpsResultToPlayer,
-  blackjackStand,
-  canPlaceCasinoBet,
-  createCard,
-  createRpsMatch,
-  evaluateHand,
-  playRpsRound,
-  startBlackjackHand,
-} from './minigames';
-import {
+  AGENTS,
   ALL_CLUBS,
   ALL_EVENTS,
   ALL_ITEMS,
+  ARCHETYPES,
+  CAREER_TAG_DEFS,
+  CLUB_OPTIONS,
+  EXPANDED_GAME_EVENTS,
+  FAME_SPONSORS,
   GOAL_BONUS_AMOUNT,
+  SKILLS,
+  TRAITS,
+  getBiometricProfile,
   NEWS_FEED_SIZE,
   NEWS_HISTORY_DAYS,
   NEWS_POOL,
+  PIPS_PER_LEVEL,
+  TABLOID_FIXER_COST,
+  archiveTabloidCutting,
+  buildRollingMonthStrip,
+  createWelcomePagerMessage,
+  evaluateCareerLadder,
+  evaluateNoticeboardProgress,
+  generateNoticeboardMission,
+  generatePagerMessage,
+  getPinnedDramaSticky,
+  getScrapbookHonors,
+  getUnreadPagerCount,
+  issueDressingRoomFine,
+  maybeUnlockTerraceChant,
+  playPushYourLuckStep,
+  recordFanPodcast,
+  replyToPagerMessage,
+  resolveDressingRoomFine,
+  resolveTunnelMicChoice,
+  settlePushYourLuck,
+  startPushYourLuckGame,
+  visitBackStreetBarber,
+  visitKitManBootRoom,
+  visitTerracePub,
+  applyFameDelta,
+  applyHeatDelta,
+  applyRushBackEarlyGamble,
+  auditActiveSponsor,
+  buildCallYourShotVariant,
+  buildLegacyCardSummary,
+  checkCasinoPaparazziAmbush,
+  ensureRunningGrudge,
+  executeStanceTraining,
+  findRawVariableLeaks,
+  formatDisplayLabel,
+  formatPipBar,
+  generateSundayBackPage,
+  getFameTier,
+  getHeatRollModifier,
+  getHeatZone,
+  getRoleTrainingCurriculum,
+  getTouchlineCameoConfig,
+  hireTabloidFixer,
+  mapClubV1IdToLegacy,
+  pickStratifiedEvent,
+  playCasinoWager,
+  resolveCallYourShotImpact,
+  resolveDeadlineCounterOffer,
+  resolveStreetEncounterChoice,
+  rollCityStreetEncounter,
+  runRoleLockedTrainingBeat,
+  sanitizeUiText,
+  signSponsorDeal,
+  syncCareerTags,
   OVERDRAFT_FLOOR,
   RECOVERY_LOG_LINE,
   RETIREMENT_AGE,
@@ -28,6 +79,7 @@ import {
   SCHOLAR_BASE_WAGE,
   SCHOLAR_BUS_KIT,
   SCHOLAR_DIGS_RENT,
+  TRAINING_SKIP_FINE,
   addTraitToPlayer,
   advanceWeekAndCheckSeason,
   applyDeltasToPlayer,
@@ -89,17 +141,8 @@ import {
   tickActiveStatuses,
 } from './statuses';
 import { SAVE_SCHEMA_VERSION, migrateSave, pickFromCooldownBag } from './migration';
+import { getActiveTraitModifier, isTitleDeciderMatch } from './systems';
 import { getDynamicPostMatchActions } from './postMatch';
-import {
-  EVENT_COOLDOWN_WEEKS,
-  POST_MATCH_OPTIONS_DRAW_COUNT,
-  POST_MATCH_OPTIONS_POOL,
-  PRE_MATCH_HEADSPACE_DRAW_COUNT,
-  PRE_MATCH_HEADSPACE_POOL,
-  drawHeadspaceOptions,
-  drawPostMatchOptions,
-  pickEventWithWeekCooldown,
-} from './matchOptions';
 import {
   getEffectiveClubOvr,
   getRivalryTier,
@@ -377,10 +420,26 @@ test('match events contain no hardcoded minute claims and JSON data matches Godo
     }
   }
 
-  for (const file of ['clubs.json', 'events.json', 'items.json', 'news_pool.json']) {
-    const webJson = fs.readFileSync(`src/data/${file}`, 'utf8');
-    const godotJson = fs.readFileSync(`godot/data/${file}`, 'utf8');
-    assert.equal(godotJson, webJson, `godot/data/${file} must stay in sync with src/data/${file}`);
+  // events.json remains byte-identical with frozen godot/data/events.json
+  assert.equal(
+    fs.readFileSync('godot/data/events.json', 'utf8'),
+    fs.readFileSync('src/data/events.json', 'utf8'),
+    'godot/data/events.json must stay in sync with src/data/events.json',
+  );
+  // Godot is frozen: src/data/{clubs,news_pool,items}.json must remain supersets of all frozen Godot IDs
+  for (const [file, key] of [
+    ['clubs.json', 'clubs'],
+    ['news_pool.json', 'items'],
+    ['items.json', 'items'],
+  ] as const) {
+    const godotRaw = JSON.parse(fs.readFileSync(`godot/data/${file}`, 'utf8')) as Record<string, Array<{ id: string }>> | Array<{ id: string }>;
+    const webRaw = JSON.parse(fs.readFileSync(`src/data/${file}`, 'utf8')) as Record<string, Array<{ id: string }>> | Array<{ id: string }>;
+    const godotArr = Array.isArray(godotRaw) ? godotRaw : (godotRaw[key] ?? []);
+    const webArr = Array.isArray(webRaw) ? webRaw : (webRaw[key] ?? []);
+    const webIds = new Set(webArr.map((x) => x.id));
+    for (const gItem of godotArr) {
+      assert.ok(webIds.has(gItem.id), `Missing frozen Godot entry ${gItem.id} in src/data/${file}`);
+    }
   }
 
   const godotGm = fs.readFileSync('godot/scripts/GameManager.gd', 'utf8');
@@ -525,33 +584,51 @@ test('buddy and rival last names never collide with player last name', () => {
   }
 });
 
-test('morning training boosts cohesion/trust while skip saves stamina with -3 trust, -2 sharpness, and 25% wire friction', () => {
+test('morning training boosts cohesion/trust while skip fines -30 unless buddy cover-up waives once at 70+', () => {
   const career = createNewCareer('BeatTester', 'MID', 'arsnal', () => 0.6);
-  const startTrust = career.player.gafferTrust ?? career.player.approval;
+  const startTrust = career.player.approval;
   const startCohesion = career.player.teamCohesion;
-  const startSharpness = career.player.matchSharpness ?? 54;
-  const startStamina = career.player.stats.stamina;
   const attended = performMorningTraining(career, () => 0.6);
   assert.equal(attended.save.player.morningDone, true);
   assert.ok(attended.save.player.approval > startTrust);
   assert.ok(attended.save.player.teamCohesion > startCohesion);
 
-  // Skip without wire friction (rng >= 0.25) -> no cash fine, saves stamina, -3 trust, -2 sharpness
-  const quietSkip = performSkipMorningTraining(career, () => 0.9);
-  assert.equal(quietSkip.fined, 0);
-  assert.equal(quietSkip.coverUpUsed, false);
-  assert.equal(quietSkip.save.player.cash, career.player.cash);
-  assert.equal(quietSkip.save.player.stats.stamina, startStamina);
-  assert.equal(quietSkip.save.player.gafferTrust, startTrust - 3);
-  assert.equal(quietSkip.save.player.matchSharpness, startSharpness - 2);
-  assert.equal(quietSkip.save.player.morningDone, true);
-  assert.equal(quietSkip.frictionHeadline, undefined);
+  // Skip without high buddy affinity -> -£30 fine
+  const lowAffinityCareer = {
+    ...career,
+    player: {
+      ...career.player,
+      cash: 50,
+      buddy: { ...career.player.buddy!, affinityScore: 40 },
+    },
+  };
+  const skipped = performSkipMorningTraining(lowAffinityCareer);
+  assert.equal(skipped.fined, TRAINING_SKIP_FINE);
+  assert.equal(skipped.coverUpUsed, false);
+  assert.equal(skipped.save.player.cash, 50 - TRAINING_SKIP_FINE);
+  assert.ok(skipped.save.player.approval < startTrust);
+  assert.ok(skipped.save.player.teamCohesion < startCohesion);
 
-  // Skip with wire friction (rng < 0.25) -> drops a headline on NEWS / WIRE
-  const wireSkip = performSkipMorningTraining(career, () => 0.1);
-  assert.equal(wireSkip.fined, 0);
-  assert.ok(wireSkip.frictionHeadline && wireSkip.frictionHeadline.length > 0);
-  assert.equal(wireSkip.save.leagueWire?.[0]?.headline, wireSkip.frictionHeadline);
+  // Skip with buddy affinity >= 70 -> waived once, second skip fines normally
+  const highAffinityCareer = {
+    ...career,
+    player: {
+      ...career.player,
+      cash: 50,
+      buddy: { ...career.player.buddy!, affinityScore: 75 },
+    },
+  };
+  const waived = performSkipMorningTraining(highAffinityCareer);
+  assert.equal(waived.fined, 0);
+  assert.equal(waived.coverUpUsed, true);
+  assert.equal(waived.save.player.cash, 50);
+
+  const secondSkip = performSkipMorningTraining({
+    ...waived.save,
+    player: { ...waived.save.player, morningDone: false },
+  });
+  assert.equal(secondSkip.fined, TRAINING_SKIP_FINE);
+  assert.equal(secondSkip.coverUpUsed, false);
 });
 
 test('scholar payslip deductions, UK U18 £0 card floor / -£25 buffer, and shop/equipped item modifiers work', () => {
@@ -570,8 +647,10 @@ test('scholar payslip deductions, UK U18 £0 card floor / -£25 buffer, and shop
 
   // UK U18 £0 card floor & -£25 emergency buffer
   assert.equal(OVERDRAFT_FLOOR, -25);
-  assert.equal(ALL_ITEMS.length, 9);
+  assert.ok(ALL_ITEMS.length >= 14);
   assert.ok(ALL_ITEMS.some((i) => i.id === 'noise_headphones'));
+  assert.ok(ALL_ITEMS.some((i) => i.id === 'stealth_hoodie'));
+  assert.ok(ALL_ITEMS.some((i) => i.id === 'vip_backroom_pass'));
   const broke = { ...career, player: { ...career.player, cash: 5 } };
   const blocked = purchaseOrEquipItem(broke, 'vintage_boots');
   assert.equal(blocked.ok, false);
@@ -1129,254 +1208,743 @@ test('v0.2.1 all 5 Origin Traits, U19 age bias, Grafter immunity, Maverick loan 
   assert.equal(healed.player.teammates?.length, 5);
 });
 
-test('v0.2.1 Blackjack: soft/hard Ace 1/11 math, dealer stands on 17, £0 cap, no loans, and leaks', () => {
-  // No loans allowed inside casino
-  assert.equal(CASINO_LOANS_ALLOWED, false);
+test('v1.0.2 legacy engine: rank-gated isTitleDecider, straight red keeps yellows, and two-way traits', () => {
+  // isTitleDecider gated on matchweek >= 16 && rank <= 4
+  assert.equal(isTitleDeciderMatch('EPL', 20, 16), false);
+  assert.equal(isTitleDeciderMatch('EPL', 20, 4), true);
+  assert.equal(isTitleDeciderMatch('EPL', 10, 1), false);
 
-  // Ace 11 -> 1 soft/hard conversion
-  const soft17 = evaluateHand([createCard('A', 'S'), createCard('6', 'H')]);
-  assert.equal(soft17.total, 17);
-  assert.equal(soft17.soft, true);
-  assert.equal(soft17.isBust, false);
-
-  const hard13 = evaluateHand([createCard('A', 'S'), createCard('6', 'H'), createCard('6', 'D')]);
-  assert.equal(hard13.total, 13);
-  assert.equal(hard13.soft, false);
-
-  const bj = evaluateHand([createCard('A', 'S'), createCard('K', 'H')]);
-  assert.equal(bj.total, 21);
-  assert.equal(bj.isBlackjack, true);
-
-  // UK U18 £0 bet floor strictly enforced
-  assert.equal(canPlaceCasinoBet({ cash: 5, financialDistress: false }, 10).ok, false);
-  assert.equal(canPlaceCasinoBet({ cash: 50, financialDistress: true }, 10).ok, false);
-  assert.equal(canPlaceCasinoBet({ cash: 20, financialDistress: false }, 20).ok, true);
-
-  // Dealer stands on 17 (even soft 17)
-  const start = startBlackjackHand(50, 10, () => 0.5, [
-    createCard('10', 'S'), // p1
-    createCard('A', 'H'),  // d1
-    createCard('8', 'C'),  // p2 => 18
-    createCard('6', 'D'),  // d2 => soft 17
-    createCard('K', 'S'),  // would bust dealer if it hit!
-  ]);
-  assert.equal(start.ok, true);
-  const stood = blackjackStand(start.state);
-  assert.equal(stood.phase, 'FINISHED');
-  assert.equal(stood.dealerHand.length, 2); // stood on 17!
-  assert.equal(stood.result, 'WIN');
-  assert.equal(stood.payoutDelta, 10);
-
-  // Hot hand (2+ streak), Tilted (£40+ loss), and Bitter Rivals leak + HARD_LEADER friction
-  const career = createNewCareer('Card Shark', 'MID', 'arsnal', () => 0.5, 'grafter');
-  const hardBefore = career.player.teammates!.find((t) => t.personality === 'HARD_LEADER')!.approval;
-  const leakRes = applyCasinoHandToPlayer(career.player, -40, 2, 40, 'BITTER');
-  assert.equal(hasStatus(leakRes.player, 'hot_hand'), true);
-  assert.equal(hasStatus(leakRes.player, 'tilted'), true);
-  assert.equal(hasStatus(leakRes.player, 'tabloid_heat'), true);
-  assert.ok(leakRes.tabloidHeadline && leakRes.tabloidHeadline.includes('DERBY WEEK SHOCK'));
-  const hardAfter = leakRes.player.teammates!.find((t) => t.personality === 'HARD_LEADER')!.approval;
-  assert.equal(hardAfter, hardBefore - 8);
-});
-
-test('v0.2.1 Street RPS: best-of-3 win/loss, £0 pride-only cap, Sharp & Hustled statuses', () => {
-  // Broke player gets pride-only match
-  const broke = createRpsMatch(5);
-  assert.equal(broke.isPrideOnly, true);
-  assert.equal(broke.stake, 0);
-
-  // Funded player plays £10 best-of-3 and wins 2-0
-  let m = createRpsMatch(25);
-  assert.equal(m.stake, 10);
-  m = playRpsRound(m, 'ROCK', false, () => 0.5, 'SCISSORS');
-  assert.equal(m.finished, false);
-  m = playRpsRound(m, 'PAPER', false, () => 0.5, 'ROCK');
-  assert.equal(m.finished, true);
-  assert.equal(m.winner, 'PLAYER');
-
-  const career = createNewCareer('Alley Ace', 'ST', 'arsnal', () => 0.5, 'street_cage_baller');
-  const winRes = applyRpsResultToPlayer({ ...career.player, cash: 25 }, 'PLAYER', 10);
-  assert.equal(winRes.player.cash, 35);
-  assert.equal(hasStatus(winRes.player, 'sharp'), true);
-
-  // Loss respects £0 floor
-  const loseRes = applyRpsResultToPlayer({ ...career.player, cash: 4 }, 'HUSTLER', 10);
-  assert.equal(loseRes.player.cash, 0);
-  assert.equal(hasStatus(loseRes.player, 'hustled'), true);
-});
-
-test('v0.2.2 Tunnel Headspace (18-pool) and After the Whistle (20-pool) never repeat previous match draws', () => {
-  assert.equal(PRE_MATCH_HEADSPACE_POOL.length, 18);
-  assert.equal(new Set(PRE_MATCH_HEADSPACE_POOL.map((h) => h.id)).size, 18);
-  assert.equal(POST_MATCH_OPTIONS_POOL.length, 20);
-  assert.equal(new Set(POST_MATCH_OPTIONS_POOL.map((p) => p.id)).size, 20);
-
-  let prevHeadspaceIds: string[] = [];
-  let prevPostIds: string[] = [];
-  let seed = 1337;
-  const rng = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  for (let week = 1; week <= 10; week++) {
-    const hs = drawHeadspaceOptions(
-      {
-        rivalryTier: week % 3 === 0 ? 'BITTER' : 'NEUTRAL',
-        weather: week % 2 === 0 ? 'DRIZZLE' : 'DRY',
-        isAway: week % 2 === 1,
-        activeStatusIds: week === 4 ? ['tilted'] : [],
-        oppIsMeltdown: week === 5,
-        isUnderdog: week === 2,
-      },
-      prevHeadspaceIds,
-      rng,
-    );
-    assert.equal(hs.length, PRE_MATCH_HEADSPACE_DRAW_COUNT);
-    assert.equal(new Set(hs.map((h) => h.id)).size, PRE_MATCH_HEADSPACE_DRAW_COUNT);
-    for (const opt of hs) {
-      assert.equal(prevHeadspaceIds.includes(opt.id), false, `Headspace repeated on week ${week}: ${opt.id}`);
-    }
-    prevHeadspaceIds = hs.map((h) => h.id);
-
-    const pm = drawPostMatchOptions(
-      {
-        won: week % 3 === 1,
-        drew: week % 3 === 2,
-        rating: 6.5 + (week % 3),
-        rivalryTier: week % 4 === 0 ? 'MODERATE' : 'NEUTRAL',
-        cash: week === 6 ? 5 : 60,
-        isInjured: week === 7,
-        hasTabloidHeat: week === 8,
-        hasTilted: week === 4,
-        financialDistress: false,
-      },
-      prevPostIds,
-      rng,
-    );
-    assert.equal(pm.length, POST_MATCH_OPTIONS_DRAW_COUNT);
-    assert.equal(new Set(pm.map((p) => p.id)).size, POST_MATCH_OPTIONS_DRAW_COUNT);
-    for (const opt of pm) {
-      assert.equal(prevPostIds.includes(opt.id), false, `Post-match option repeated on week ${week}: ${opt.id}`);
-    }
-    prevPostIds = pm.map((p) => p.id);
-  }
-});
-
-test('v0.2.2 pickEventWithWeekCooldown enforces 6-week cooldown across 10 simulated matchweeks', () => {
-  assert.equal(EVENT_COOLDOWN_WEEKS, 6);
-  let seed = 42;
-  const rng = () => {
-    seed = (seed * 48271) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  // Goofy pool (20 events) -> zero repeats inside 6-week cooldown window across 10 matchweeks
-  let lastSeenGoofy: Record<string, number> = {};
-  for (let week = 1; week <= 10; week++) {
-    const res = pickEventWithWeekCooldown({
-      allEvents: ALL_EVENTS,
-      subtypes: ['goofy'],
-      lastSeenWeek: lastSeenGoofy,
-      currentWeek: week,
-      rng,
-    });
-    const prevWeek = lastSeenGoofy[res.event.id];
-    if (prevWeek !== undefined) {
-      assert.ok(
-        week - prevWeek >= EVENT_COOLDOWN_WEEKS,
-        `Goofy event ${res.event.id} repeated too soon: ${week - prevWeek}w`,
-      );
-    }
-    lastSeenGoofy = res.nextLastSeenWeek;
-  }
-
-  // Pre-match pool (7 events) -> zero repeats inside 6-week cooldown window across 10 matchweeks
-  let lastSeenPre: Record<string, number> = {};
-  for (let week = 1; week <= 10; week++) {
-    const res = pickEventWithWeekCooldown({
-      allEvents: ALL_EVENTS,
-      subtypes: ['pre_match'],
-      predicate: (ev) => !ev.quiet,
-      lastSeenWeek: lastSeenPre,
-      currentWeek: week,
-      rng,
-    });
-    const prevWeek = lastSeenPre[res.event.id];
-    if (prevWeek !== undefined) {
-      assert.ok(week - prevWeek >= EVENT_COOLDOWN_WEEKS, `Pre-match event ${res.event.id} repeated too soon: ${week - prevWeek}w`);
-    }
-    lastSeenPre = res.nextLastSeenWeek;
-  }
-
-  // Post-match pool (3 events) -> cycles through all 3 unique events before recycling oldest
-  let lastSeenPost: Record<string, number> = {};
-  const firstCycle: string[] = [];
-  for (let week = 1; week <= 3; week++) {
-    const res = pickEventWithWeekCooldown({
-      allEvents: ALL_EVENTS,
-      subtypes: ['post_match'],
-      predicate: (ev) => !ev.quiet,
-      lastSeenWeek: lastSeenPost,
-      currentWeek: week,
-      rng,
-    });
-    firstCycle.push(res.event.id);
-    lastSeenPost = res.nextLastSeenWeek;
-  }
-  assert.equal(new Set(firstCycle).size, 3);
-  const fourth = pickEventWithWeekCooldown({
-    allEvents: ALL_EVENTS,
-    subtypes: ['post_match'],
-    predicate: (ev) => !ev.quiet,
-    lastSeenWeek: lastSeenPost,
-    currentWeek: 4,
-    rng,
-  });
-  assert.equal(fourth.event.id, firstCycle[0]);
-});
-
-test('pre-demo hotfix: originTrait persists across creation, legacy migration aliases, and Maverick loan bonus at high trust', () => {
-  const created = createNewCareer('Origin Tester', 'MID', 'arsnal', () => 0.5, 'old_head');
-  assert.equal(created.player.originTraitId, 'old_head');
-  assert.equal(created.schemaVersion, 2);
-  assert.ok(ORIGIN_TRAITS[created.player.originTraitId!].name === 'Old Head');
-
-  // Legacy aliases survive migrateSave safely
-  const withAliasCamel = {
-    ...created,
-    player: {
-      ...created.player,
-      originTraitId: undefined,
-      originTrait: 'street_cage_baller',
-    } as typeof created.player,
-  };
-  const migratedCamel = migrateSave(withAliasCamel, ALL_CLUBS, created.league);
-  assert.equal(migratedCamel.player.originTraitId, 'street_cage_baller');
-
-  const withAliasSnake = {
-    ...created,
-    player: {
-      ...created.player,
-      originTraitId: undefined,
-      origin_trait_id: 'grafter',
-    } as typeof created.player,
-  };
-  const migratedSnake = migrateSave(withAliasSnake, ALL_CLUBS, created.league);
-  assert.equal(migratedSnake.player.originTraitId, 'grafter');
-
-  // Silver-Tongued Maverick +2 loan bonus is NOT lost when buddyTrust is already 95
-  const mav = createNewCareer('High Trust Mav', 'MID', 'arsnal', () => 0.5, 'silver_tongued_maverick');
-  mav.player.buddyTrust = 95;
-  mav.player.squadRespect = 50; // respectMod = 0
-  const baseLoan = askBuddyForLoan(
-    { ...mav, player: { ...mav.player, originTraitId: 'grafter' } },
-    40,
-    8,
+  // Straight red preserves unrelated accumulated yellowCards
+  const career = createNewCareer('CardKeep', 'DEF', 'arsnal', () => 0.5);
+  const withYellow = applyDeltasToPlayer(career.player, { yellowCards: 1 });
+  assert.equal(withYellow.yellowCards, 1);
+  const fix = career.fixtures[0];
+  const { save: afterStraightRed } = recordCompletedFixture(
+    { ...career, player: withYellow },
+    fix,
+    0,
+    1,
+    false,
+    0,
+    0,
+    5.0,
+    0,
+    null,
+    () => 0.5,
+    {},
+    { gotRed: true },
   );
-  const mavLoan = askBuddyForLoan(mav, 40, 8);
-  assert.equal(mavLoan.total, baseLoan.total + 2);
-  assert.equal(mavLoan.save.player.buddyTrust, 95);
+  assert.equal(afterStraightRed.player.yellowCards, 1);
+  assert.equal(afterStraightRed.player.suspendedMatches, 1);
+
+  // Two-way trait counterbalances
+  let p = addTraitToPlayer(career.player, 'bottle_job').player;
+  assert.equal(getActiveTraitModifier(p, 'shooting', { competition: 'UCL' }), -2);
+  assert.equal(getActiveTraitModifier(p, 'passing', { competition: 'UCL' }), 1);
+  assert.equal(getActiveTraitModifier(p, 'shooting', { competition: 'EPL', isTitleDecider: false }), 2);
+  assert.equal(getActiveTraitModifier(p, 'form', { competition: 'EPL', isTitleDecider: false }), 1);
+
+  p = addTraitToPlayer(career.player, 'cold_blooded').player;
+  assert.equal(getActiveTraitModifier(p, 'shooting', { minute: 80 }), 2);
+  assert.equal(getActiveTraitModifier(p, 'passing', { minute: 15 }), -1);
+  assert.equal(getActiveTraitModifier(p, 'passing', { minute: 80 }), -1);
+
+  p = addTraitToPlayer(career.player, 'glass_hamstring').player;
+  assert.equal(getActiveTraitModifier(p, 'pace', { isComebackMatch: true }), 2);
+  assert.equal(getActiveTraitModifier(p, 'passing', {}), 1);
+
+  p = addTraitToPlayer(career.player, 'gutter_hook_runner').player;
+  assert.equal(getActiveTraitModifier(p, 'pace', { isCounter: true }), 2);
+  assert.equal(getActiveTraitModifier(p, 'passing', { isCounter: true }), -1);
+  assert.equal(getActiveTraitModifier(p, 'shooting', { isLowBlock: true }), -1);
+
+  p = addTraitToPlayer(career.player, 'menacing_aura').player;
+  assert.equal(getActiveTraitModifier(p, 'morale', { isRefCheck: true }), 0); // +1 morale, -1 ref check
+  assert.equal(getActiveTraitModifier(p, 'pace', { isYellowCheck: true }), -1);
+
+  p = addTraitToPlayer(career.player, 'fusion_virtuoso').player;
+  assert.equal(getActiveTraitModifier(p, 'passing', {}), 1);
+  assert.equal(getActiveTraitModifier(p, 'shooting', { isDirectShot: true }), -1);
+
+  p = addTraitToPlayer(career.player, 'karaoke_captain').player;
+  assert.equal(getActiveTraitModifier(p, 'stamina', { isEarlyKickoff: true }), -1);
+
+  p = addTraitToPlayer(career.player, 'garage_rock_cool').player;
+  assert.equal(getActiveTraitModifier(p, 'pace', { isTrailing: true, isCoachInstruction: true }), -1);
 });
 
+test('unified bridge: displayLabels ban raw variable leaks across labels, expanded events, and news templates', () => {
+  assert.equal(formatDisplayLabel('stats_ro'), 'Player Attributes');
+  assert.equal(formatDisplayLabel('stat_pace'), 'Pace');
+  assert.equal(formatDisplayLabel('staff_favor'), 'Manager Trust');
+  assert.equal(formatDisplayLabel('match_sharpness'), 'Match Sharpness');
+  assert.equal(formatDisplayLabel('locker_room_morale'), 'Squad Morale');
+  assert.equal(formatDisplayLabel('injury_severity'), 'Injury Status');
+  assert.equal(formatDisplayLabel('npc_rival_id'), 'Rival');
 
+  // findRawVariableLeaks catches raw developer names
+  assert.deepEqual(findRawVariableLeaks('Check stats_ro and staff_favor now'), ['stats_ro', 'staff_favor']);
+  assert.equal(sanitizeUiText('Check stats_ro and staff_favor now'), 'Check Player Attributes and Manager Trust now');
+
+  // Zero raw variable leaks in all 36 expanded events titles/descriptions/choice labels
+  for (const ev of EXPANDED_GAME_EVENTS) {
+    assert.deepEqual(findRawVariableLeaks(ev.title), [], `Leak in event title: ${ev.title}`);
+    assert.deepEqual(findRawVariableLeaks(ev.description), [], `Leak in event desc: ${ev.description}`);
+    for (const ch of ev.choices) {
+      assert.deepEqual(findRawVariableLeaks(ch.label), [], `Leak in choice label: ${ch.label}`);
+    }
+  }
+  assert.ok(EXPANDED_GAME_EVENTS.length >= 20, 'Expected expanded events pool loaded');
+
+  // Zero raw snake_case leaks in NEWS_POOL templates (excluding {TOKEN} placeholders)
+  for (const item of NEWS_POOL) {
+    const stripped = item.template.replace(/\{[A-Z_]+\}/g, '');
+    assert.deepEqual(findRawVariableLeaks(stripped), [], `Leak in news template ${item.id}: ${item.template}`);
+  }
+});
+
+test('web-first core: all 20 clubs map cleanly and cross-system modifiers stack on Match Day D20s', () => {
+  assert.equal(CLUB_OPTIONS.length, 20);
+  const legacyIds = new Set(ALL_CLUBS.map((c) => c.id));
+  for (const club of CLUB_OPTIONS) {
+    assert.ok(legacyIds.has(club.id), `Invalid club ${club.id}`);
+    assert.equal(mapClubV1IdToLegacy(club.id), club.id);
+  }
+  assert.equal(mapClubV1IdToLegacy('man_unite'), 'manchest_unite');
+
+  const base = createNewCareer('Tower Kid', 'ST', 'arsnal', () => 0.5);
+  let p = grantStatus(
+    {
+      ...base.player,
+      heightCm: 194,
+      weightKg: 86, // BMI 22.9 -> TARGET TOWER
+      v1TraitIds: ['TR_CLUTCH'],
+      v1AgentId: 'AGENT_CLOUT_CHASER',
+      equippedItemId: 'vintage_boots',
+      buddy: base.player.buddy ? { ...base.player.buddy, affinityScore: 80 } : null,
+      hotStreak: 2,
+      matchPrepTag: { label: 'Tempo Set', stat: 'passing', bonus: 2, createdDay: 0 },
+    },
+    'casino_hangover',
+    1,
+  );
+
+  const matchMod = getTotalModifier(p, 'passing', {
+    isMatch: true,
+    isLinkUp: true,
+    isDerby: true,
+    playingThroughPain: true,
+  });
+  assert.ok(matchMod.bonusLineItems.some((l) => l.label.includes('MIDWEEK DRILL') && l.value === 2));
+  assert.ok(matchMod.bonusLineItems.some((l) => l.label.includes('HOT STREAK') && l.value === 1));
+  assert.ok(matchMod.bonusLineItems.some((l) => l.label.includes('VINTAGE BOOTS') && l.value === 1));
+  assert.ok(matchMod.bonusLineItems.some((l) => l.label.includes('BUDDY LINK') && l.value === 1));
+  assert.ok(matchMod.bonusLineItems.some((l) => l.label.includes('90TH-MIN MERCHANT') && l.value === 2));
+  assert.ok(matchMod.bonusLineItems.some((l) => l.label.includes('CASINO HANGOVER') && l.value === -2));
+  assert.ok(matchMod.bonusLineItems.some((l) => l.label.includes('PLAYING HURT') && l.value === -2));
+
+  // Verify injury persists across day rollover without clearing prematurely
+  const injured = { ...base.player, injuryDays: 3 };
+  const afterOneDay = normalizeInjuryState(injured, -1);
+  assert.equal(afterOneDay.player.injuryDays, 2);
+  assert.equal(afterOneDay.cleared, false);
+
+  // Verify bench vs starter gating
+  const club = getClubById(base.player.clubId);
+  assert.equal(getSelectionInfo({ ...base.player, approval: 15, injuryDays: 0 }, club).status, 'reserve');
+  assert.equal(getSelectionInfo({ ...base.player, approval: 85, injuryDays: 0 }, club).status, 'starter');
+
+  // Verify Legacy Card summary
+  const card = buildLegacyCardSummary({ ...base.player, goals: 40, assists: 20, appearances: 50, archetypeId: 'ST_POACHER' });
+  assert.equal(card.grade, 'CULT HERO');
+  assert.equal(card.archetypeLabel, 'Box Poacher');
+  const legendCard = buildLegacyCardSummary({
+    ...base.player,
+    goals: 40,
+    assists: 20,
+    appearances: 50,
+    trophies: [{ season: 1, id: 'epl', title: 'Premier League', detail: 'Season 1 Winner' }],
+    archetypeId: 'ST_POACHER',
+  });
+  assert.equal(legendCard.grade, 'LEGEND');
+});
+
+test('web-first core: 3-stance pip training rolls over to integer stats, tracks Hot Streak, coasting, and Match Tags', () => {
+  const base = createNewCareer('Poacher', 'ST', 'arsnal', () => 0.5);
+  const startShoot = base.player.stats.shooting;
+  const poacher = { ...base.player, archetypeId: 'ST_POACHER', pipProgress: { shooting: PIPS_PER_LEVEL - 1 } };
+  const curriculum = getRoleTrainingCurriculum(poacher);
+  assert.equal(curriculum.primaryStat, 'shooting');
+  assert.equal(formatPipBar(3, 5), '■■■□□');
+
+  // Safe Rep rolls over 5 pips into +1 integer stat
+  const safe1 = executeStanceTraining(poacher, 'safe_rep', { rng: () => 0.5 });
+  assert.equal(safe1.player.stats.shooting, startShoot + 1);
+  assert.equal(safe1.player.pipProgress?.shooting, 0);
+  assert.equal(safe1.stamp, 'STEADY');
+
+  // Coasting penalty on 2nd consecutive Safe Rep
+  const safe2 = executeStanceTraining(safe1.player, 'safe_rep', { rng: () => 0.5 });
+  assert.ok(safe2.sharpnessDelta < 0);
+
+  // Focus Drill success grants Match Tag + builds Hot Streak
+  const focus1 = executeStanceTraining(poacher, 'focus_drill', { rng: () => 0.5, forcedRoll: 15 });
+  assert.equal(focus1.stamp, 'NAILED');
+  assert.ok(focus1.player.matchPrepTag && focus1.player.matchPrepTag.bonus >= 1);
+  assert.equal(focus1.player.hotStreak, 1);
+
+  // Second consecutive sharp session (Edge Duel crit) activates Hot Streak + Rival news headline
+  const edge = executeStanceTraining(focus1.player, 'edge_duel', { rng: () => 0.5, forcedRoll: 20 });
+  assert.equal(edge.stamp, 'NAILED');
+  assert.ok((edge.player.hotStreak ?? 0) >= 2);
+  assert.equal(hasStatus(edge.player, 'hot_streak'), true);
+  assert.ok(Boolean(edge.newsHeadline));
+
+  // Nat 1 on Edge Duel causes real 2-day injury strain
+  const nat1 = executeStanceTraining(poacher, 'edge_duel', { rng: () => 0.1, forcedRoll: 1 });
+  assert.equal(nat1.stamp, 'STRAINED');
+  assert.equal(nat1.injuryAddedDays, 2);
+  assert.equal(hasStatus(nat1.player, 'heavy_legs'), true);
+});
+
+test('web-first core: casino wagering respects U18 £0 floor, mutates cash, triggers -2 hangover & news headline', () => {
+  const base = createNewCareer('High Roller', 'MID', 'arsnal', () => 0.5);
+  const broke = { ...base.player, cash: 5 };
+  const rejected = playCasinoWager(broke, 25, 'coin_flip', () => 0.5, 18);
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.player.cash, 5);
+
+  const flush = { ...base.player, cash: 60 };
+  const win = playCasinoWager(flush, 20, 'coin_flip', () => 0.99, 18);
+  assert.equal(win.ok, true);
+  assert.equal(win.won, true);
+  assert.ok(win.player.cash > flush.cash);
+
+  const bust = playCasinoWager(flush, 40, 'accumulator', () => 0.01, 1);
+  assert.equal(bust.ok, true);
+  assert.equal(bust.won, false);
+  assert.equal(bust.player.cash, 20);
+  assert.equal(hasStatus(bust.player, 'casino_hangover'), true);
+  assert.ok(Boolean(bust.headline));
+});
+
+test('master overhaul: Heat/Tilt pendulum transitions, roll modifiers, and Career Tags work cleanly', () => {
+  const base = createNewCareer('Heat Kid', 'ST', 'manchest_unite', () => 0.5).player;
+  assert.equal(getHeatZone(base.heat ?? 0), 'STEADY');
+
+  const hot = applyHeatDelta(base, 72);
+  assert.equal(getHeatZone(hot.player.heat ?? 0), 'BALLISTICO');
+  assert.equal(hot.enteredBallistico, true);
+  const ballMod = getHeatRollModifier(hot.player, { isMatch: true });
+  assert.equal(ballMod.bonus, 1);
+
+  const tilted = applyHeatDelta(base, -65);
+  assert.equal(getHeatZone(tilted.player.heat ?? 0), 'ON_TILT');
+  assert.equal(tilted.enteredTilt, true);
+  const tiltPass = getHeatRollModifier(tilted.player, { isMatch: true });
+  assert.equal(tiltPass.bonus, -1);
+
+  const tagged = syncCareerTags({ ...hot.player, casinoTrips: 3, sharpSessionsTotal: 3 });
+  assert.ok(tagged.careerTags?.includes('casino_rat'));
+  assert.ok(tagged.careerTags?.includes('training_beast'));
+  assert.ok(CAREER_TAG_DEFS.casino_rat.label.length > 0);
+});
+
+test('master overhaul: Fame tiers, Street Encounters, Casino Ambush shields, £500 Fixer, and Dirty Sponsor breach', () => {
+  const base = createNewCareer('Fame Kid', 'MID', 'arsnal', () => 0.5).player;
+  assert.equal(getFameTier(base.fame ?? 0), 'UNKNOWN');
+  assert.equal(rollCityStreetEncounter(base, 'high_street', () => 0.01), null);
+
+  const famous = applyFameDelta(base, 65);
+  assert.equal(getFameTier(famous.fame ?? 0), 'NATIONAL_CIRCUS');
+  const encounter = rollCityStreetEncounter(famous, 'high_street', () => 0.05);
+  assert.ok(encounter && encounter.isAmbush);
+  const heroRes = resolveStreetEncounterChoice(famous, encounter!, 'play_hero', () => 0.5);
+  assert.equal(heroRes.passed, true);
+  assert.ok(heroRes.stubAdded && heroRes.stubAdded.bonus > 0);
+  assert.deepEqual(findRawVariableLeaks(heroRes.summary), []);
+
+  // Casino paparazzi ambush fires at high fame, blocked by VIP Pass
+  const ambushed = checkCasinoPaparazziAmbush(famous, () => 0.01);
+  assert.equal(ambushed.ambushed, true);
+  assert.ok(ambushed.player.scandalPending);
+  assert.equal(hasStatus(ambushed.player, 'paparazzi_circus'), true);
+
+  const vipProtected = checkCasinoPaparazziAmbush(
+    { ...famous, inventory: ['vip_backroom_pass'] },
+    () => 0.01,
+  );
+  assert.equal(vipProtected.ambushed, false);
+
+  // £500 Tabloid Fixer wipes scandal & paparazzi status
+  const tooPoor = hireTabloidFixer({ ...ambushed.player, cash: 100 });
+  assert.equal(tooPoor.ok, false);
+  const fixed = hireTabloidFixer({ ...ambushed.player, cash: TABLOID_FIXER_COST + 50 });
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.player.scandalPending, null);
+  assert.equal(hasStatus(fixed.player, 'paparazzi_circus'), false);
+
+  // Dirty Sponsor signs at high fame & breaches when scandal is pending
+  const dirtyDeal = FAME_SPONSORS.find((d) => d.dirty)!;
+  const signed = signSponsorDeal(famous, dirtyDeal.id);
+  assert.equal(signed.ok, true);
+  assert.equal(signed.player.activeSponsor?.id, dirtyDeal.id);
+  const audited = auditActiveSponsor({
+    ...signed.player,
+    scandalPending: { headline: 'CAUGHT AT 2AM', dayIndex: 3, fineRisk: 100 },
+  });
+  assert.equal(audited.breached, true);
+  assert.equal(audited.player.activeSponsor, null);
+});
+
+test('master overhaul: Match Ticket stubs stack into Match Day D20, Call Your Shot, Rush Back, Sunday Back Page, Grudges & Deadline Counter', () => {
+  const career = createNewCareer('Ballistico Kid', 'ST', 'chelsee', () => 0.5);
+  const trained = runRoleLockedTrainingBeat(career.player, 'edge_duel', { forcedRoll: 20, rng: () => 0.5 });
+  assert.ok(trained.stubAdded && trained.stubAdded.bonus === 2);
+  assert.ok((trained.player.matchTicketStubs ?? []).length >= 1);
+
+  const baseMod = getTotalModifier(career.player, 'shooting', { isMatch: true }).totalMod;
+  const stubMod = getTotalModifier(trained.player, 'shooting', { isMatch: true });
+  assert.ok(stubMod.totalMod >= baseMod + 2);
+  assert.ok(stubMod.bonusLineItems.some((item) => item.label.includes('TICKET')));
+
+  // Call Your Shot variant & resolution
+  const matchEvent = ALL_EVENTS.find((e) => e.subtype === 'match')!;
+  const variant = buildCallYourShotVariant(matchEvent.choices[0], trained.player);
+  assert.ok(variant.ballisticoChoice.dc >= 15 && variant.ballisticoChoice.dc <= 17);
+  const critDice = resolveDiceRoll(trained.player, variant.ballisticoChoice, 20, { isMatch: true, isBallisticoShot: true });
+  const impact = resolveCallYourShotImpact({
+    player: trained.player,
+    dice: critDice,
+    outcome: variant.ballisticoChoice.outcomes[critDice.tier],
+    isBallistico: true,
+    isDerby: true,
+  });
+  assert.equal(impact.stampTone, 'gold');
+  assert.ok(impact.heatDelta >= 25);
+
+  // Touchline Cameo & Rush Back Early gamble
+  const cameo = getTouchlineCameoConfig('sub', 0);
+  assert.equal(cameo.isCameo, true);
+  assert.equal(cameo.entryMinute, 75);
+  const rushed = applyRushBackEarlyGamble({ ...trained.player, injuryDays: 2 }, true);
+  assert.equal(hasStatus(rushed.player, 'glass_ankles'), true);
+  assert.ok(rushed.player.careerTags?.includes('glass_ankles'));
+
+  // Sunday Back Page & fixture rollover clears Match Ticket stubs
+  const backPage = generateSundayBackPage({
+    player: trained.player,
+    homeCode: 'CHE',
+    awayCode: 'ARS',
+    homeGoals: 2,
+    awayGoals: 1,
+    won: true,
+    drew: false,
+    isDerby: true,
+    playerGoals: 2,
+    playerAssists: 0,
+    playerRating: 8.8,
+    playerPlayed: true,
+    gotRed: false,
+    ballisticoCallsLanded: 1,
+    ballisticoCallsBottled: 0,
+    stubsUsed: trained.player.matchTicketStubs ?? [],
+    fameDelta: 10,
+    heatDelta: 24,
+    opponentName: 'Arsnal',
+  });
+  assert.equal(backPage.tone, 'gold');
+  assert.deepEqual(findRawVariableLeaks(backPage.headline), []);
+  assert.deepEqual(findRawVariableLeaks(backPage.prepVerdict), []);
+
+  const completed = recordCompletedFixture(
+    { ...career, player: trained.player },
+    career.fixtures[0],
+    2,
+    1,
+    true,
+    2,
+    0,
+    8.8,
+    5,
+    null,
+    () => 0.5,
+    {},
+    { heatDelta: 24, fameDelta: 10, sundayBackPage: backPage },
+  );
+  assert.equal((completed.save.player.matchTicketStubs ?? []).length, 0);
+  assert.equal(completed.save.lastSundayBackPage?.headline, backPage.headline);
+
+  // Stratified events trigger Running Grudge when due
+  const grudgeSave = {
+    ...career,
+    player: {
+      ...career.player,
+      dayIndex: 10,
+      activeGrudges: ensureRunningGrudge(career.player).map((g) => ({ ...g, nextTriggerDay: 5 })),
+    },
+  };
+  const picked = pickStratifiedEvent(grudgeSave, EXPANDED_GAME_EVENTS, () => 0.99);
+  assert.equal(picked.stratum, 'RUNNING_GRUDGE');
+  assert.ok(picked.grudgeId);
+
+  // Deadline Day counter-offer D20
+  const baseOffer = {
+    id: 'test_offer',
+    kind: 'step_up' as const,
+    clubId: 'manchest_shity',
+    title: 'Manchest Shity',
+    pitch: 'Big wages.',
+    approvalDelta: 0,
+    moraleDelta: 2,
+    tag: 'STEP UP',
+    wageOffer: 300,
+  };
+  const critCounter = resolveDeadlineCounterOffer(trained.player, baseOffer, 20);
+  assert.equal(critCounter.tier, 'CRIT');
+  assert.equal(critCounter.offer.wageOffer, 440);
+  const flopCounter = resolveDeadlineCounterOffer(trained.player, baseOffer, 1);
+  assert.equal(flopCounter.tier, 'COLLAPSED');
+  assert.equal(flopCounter.offer.wageOffer, 245);
+
+  // Old save migration initializes overhaul fields cleanly
+  const oldSave = {
+    ...career,
+    player: {
+      ...career.player,
+      heat: undefined,
+      fame: undefined,
+      matchTicketStubs: undefined,
+      activeGrudges: undefined,
+    },
+  };
+  const migrated = migrateSave(oldSave, ALL_CLUBS, career.league);
+  assert.equal(typeof migrated.player.heat, 'number');
+  assert.equal(typeof migrated.player.fame, 'number');
+  assert.ok(Array.isArray(migrated.player.matchTicketStubs));
+  assert.ok(Array.isArray(migrated.player.activeGrudges));
+});
+
+test('v1.0.3 cleanup overhaul: GK role, 10 double-edged traits, 4 agents, 20 unified clubs, and live biometrics', () => {
+  // Goalkeeper creation + GK archetypes/skills/training
+  const gkCareer = createNewCareer('Ben Foster-Ish', 'GK', 'arsnal', () => 0.5);
+  assert.equal(gkCareer.player.position, 'GK');
+  const gkArchetypes = ARCHETYPES.filter((a) => a.pos === 'GK');
+  assert.equal(gkArchetypes.length, 3);
+  const gkSkills = SKILLS.filter((s) => s.pos === 'GK');
+  assert.ok(gkSkills.length >= 4);
+  const gkCurr = getRoleTrainingCurriculum({ ...gkCareer.player, archetypeId: 'GK_SHOTSTOPPER' });
+  assert.equal(gkCurr.archetypeName, 'Cat-Reflex Stopper');
+
+  // All 10 traits are genuinely double-edged & Glass Hamstring grants burst +2 on pace match rolls
+  assert.equal(TRAITS.length, 10);
+  for (const tr of TRAITS) {
+    assert.ok(tr.buff.trim().length > 4, `Trait ${tr.id} missing buff`);
+    assert.ok(tr.risk.trim().length > 4, `Trait ${tr.id} missing risk`);
+    assert.deepEqual(findRawVariableLeaks(tr.buff), [], `Raw leak in ${tr.id} buff`);
+    assert.deepEqual(findRawVariableLeaks(tr.risk), [], `Raw leak in ${tr.id} risk`);
+  }
+  const baseSt = createNewCareer('Sprinter', 'ST', 'chelsee', () => 0.5).player;
+  const basePace = getTotalModifier(baseSt, 'pace', { isMatch: true }).totalMod;
+  const hammyPace = getTotalModifier(
+    { ...baseSt, v1TraitIds: ['TR_GLASS_HAMSTRING'] },
+    'pace',
+    { isMatch: true },
+  ).totalMod;
+  assert.equal(hammyPace, basePace + 2);
+
+  // All 4 agents including Family Rep
+  assert.equal(AGENTS.length, 4);
+  assert.ok(AGENTS.some((a) => a.id === 'AGENT_FAMILY_REP'));
+
+  // Unified clubs.json has 20 clubs with weeklyWage & tier
+  assert.equal(CLUB_OPTIONS.length, 20);
+  for (const c of CLUB_OPTIONS) {
+    assert.ok(c.weeklyWage >= 140, `Club ${c.id} missing weeklyWage`);
+    assert.ok(c.tier.trim().length > 0, `Club ${c.id} invalid tier`);
+  }
+
+  // Biometrics span 162-203 cm / 56-102 kg with real trade-offs
+  const agile = getBiometricProfile(166, 61);
+  const tower = getBiometricProfile(198, 92);
+  assert.equal(agile.buildLabel, 'Pocket Rocket');
+  assert.equal(tower.buildLabel, 'Towering Target');
+  assert.ok((agile.statDeltas.pace ?? 0) > (tower.statDeltas.pace ?? 0));
+  assert.ok(tower.aerialMod > agile.aerialMod);
+});
+
+test('v1.0.4 compass: 5-week rolling strip, Gaffer noticeboard auto-rotation, 5-rung ladder, and drama sticky', () => {
+  const career = createNewCareer('Jamie Tartt-Ish', 'ST', 'arsnal', () => 0.5);
+
+  const strip = buildRollingMonthStrip(career, ALL_CLUBS);
+  assert.equal(strip.length, 5);
+  assert.equal(strip.filter((s) => s.status === 'NOW').length, 1);
+
+  const initialMission = career.player.noticeboardMission ?? generateNoticeboardMission(career, ALL_CLUBS, () => 0.1);
+  assert.equal(initialMission.status, 'ACTIVE');
+  const goalMission = {
+    ...initialMission,
+    id: 'nb_test_goals',
+    metric: 'GOALS' as const,
+    target: 2,
+    progress: 1,
+    deadlineWeek: career.player.week + 2,
+  };
+  const completedEval = evaluateNoticeboardProgress(
+    { ...career, player: { ...career.player, noticeboardMission: goalMission } },
+    ALL_CLUBS,
+    { goalsScored: 1 },
+    () => 0.4,
+  );
+  assert.equal(completedEval.rotated, true);
+  assert.ok(completedEval.updateNote?.includes('CLEARED'));
+  assert.ok(completedEval.player.cash > career.player.cash);
+  assert.ok(completedEval.player.noticeboardMission && completedEval.player.noticeboardMission.id !== goalMission.id);
+
+  const expiringMission = {
+    ...goalMission,
+    id: 'nb_test_fail',
+    progress: 0,
+    deadlineWeek: career.player.week - 1,
+  };
+  const failedEval = evaluateNoticeboardProgress(
+    { ...career, player: { ...career.player, noticeboardMission: expiringMission } },
+    ALL_CLUBS,
+    { goalsScored: 0 },
+    () => 0.6,
+  );
+  assert.equal(failedEval.rotated, true);
+  assert.ok(failedEval.updateNote?.includes('MISSED'));
+  assert.ok(failedEval.player.gafferTrust < career.player.gafferTrust);
+
+  const rung1 = evaluateCareerLadder({ ...career.player, appearances: 0, gafferTrust: 40, approval: 40 });
+  assert.equal(rung1.rung, 1);
+  assert.equal(rung1.nextRequirements.length, 2);
+
+  const cultPlayer = {
+    ...career.player,
+    gafferTrust: 78,
+    approval: 78,
+    fame: 42,
+    appearances: 10,
+    goals: 7,
+    assists: 3,
+    cultHeroPoints: 35,
+  };
+  const rung4 = evaluateCareerLadder(cultPlayer);
+  assert.equal(rung4.rung, 4);
+  assert.equal(rung4.unlockedChant, true);
+
+  const superstarPlayer = {
+    ...cultPlayer,
+    appearances: 16,
+    ratedApps: 16,
+    ratingSum: 120,
+    fame: 72,
+    goals: 14,
+  };
+  const rung5 = evaluateCareerLadder(superstarPlayer);
+  assert.equal(rung5.rung, 5);
+  assert.equal(rung5.nextTitle, null);
+
+  const finePlayer = issueDressingRoomFine(career.player, 'Phone rang in video session', 100, 1);
+  const sticky = getPinnedDramaSticky({ ...career, player: finePlayer }, ALL_CLUBS);
+  assert.ok(sticky !== null);
+  assert.ok(sticky!.label.length > 0);
+  assert.ok(sticky!.text.includes('£100') || sticky!.text.toLowerCase().includes('fine'));
+});
+
+test('v1.0.4 living city culture: Barber (clean & Nat 1 cursed trim), Pub (fame split), Boot Room studs, Podcast, and 3-round Casino', () => {
+  const career = createNewCareer('Culture Kid', 'MID', 'chelsee', () => 0.5);
+  const club = getClubById(career.player.clubId);
+  const richPlayer = { ...career.player, age: 19, cash: 500 };
+
+  const freshCut = visitBackStreetBarber(richPlayer, 'SAFE_TRIM', () => 0.75);
+  assert.equal(freshCut.ok, true);
+  assert.equal(freshCut.isCursedTrim, undefined);
+  assert.ok(freshCut.player.matchTicketStubs?.some((s) => s.label === 'CAMERA APPEAL'));
+
+  const cursedCut = visitBackStreetBarber(richPlayer, 'SAFE_TRIM', () => 0.0);
+  assert.equal(cursedCut.ok, true);
+  assert.equal(cursedCut.isCursedTrim, true);
+  assert.ok((cursedCut.player.activeFines ?? []).some((f) => f.amount === 100));
+
+  const lowFamePub = visitTerracePub({ ...richPlayer, fame: 18 }, club, () => 0.5);
+  assert.equal(lowFamePub.ok, true);
+  assert.ok(lowFamePub.player.matchTicketStubs?.some((s) => s.label === 'SCOUTED WEAKNESS'));
+  const highFamePub = visitTerracePub({ ...richPlayer, fame: 65 }, club, () => 0.1);
+  assert.equal(highFamePub.ok, true);
+  assert.ok(highFamePub.player.scandalPending !== null);
+
+  const longStudsRes = visitKitManBootRoom(richPlayer, club, 'LONG_STUDS');
+  assert.equal(longStudsRes.ok, true);
+  assert.equal(longStudsRes.player.studSetup, 'LONG_STUDS');
+  const wetStandard = getTotalModifier({ ...richPlayer, studSetup: 'STANDARD' }, 'passing', { isMatch: true, weather: 'HEAVY' });
+  const wetLong = getTotalModifier(longStudsRes.player, 'passing', { isMatch: true, weather: 'HEAVY' });
+  assert.ok(wetLong.totalMod > wetStandard.totalMod, 'LONG_STUDS should offset heavy-rain passing penalty');
+
+  const bladesRes = visitKitManBootRoom(richPlayer, club, 'BLADES');
+  const dryStandard = getTotalModifier({ ...richPlayer, studSetup: 'STANDARD' }, 'pace', { isMatch: true, weather: 'DRY' });
+  const dryBlades = getTotalModifier(bladesRes.player, 'pace', { isMatch: true, weather: 'DRY' });
+  assert.equal(dryBlades.totalMod, dryStandard.totalMod + 1);
+
+  const pod = recordFanPodcast(richPlayer, 'ROAST_RIVAL', () => 0.8);
+  assert.equal(pod.ok, true);
+  assert.ok((pod.player.fame ?? 0) > (richPlayer.fame ?? 0));
+
+  const started = startPushYourLuckGame(richPlayer, 100);
+  assert.equal(started.ok, true);
+  assert.ok(started.game !== null);
+  const r1 = playPushYourLuckStep(started.game!, 'HIGH', () => 0.85);
+  assert.equal(r1.wonRound, true);
+  assert.equal(r1.game.status, 'ACTIVE');
+  assert.equal(r1.game.pot, 200);
+  const settledWin = settlePushYourLuck(started.player, r1.game, () => 0.99);
+  assert.equal(settledWin.caughtByPaps, false);
+  assert.equal(settledWin.player.cash, richPlayer.cash + 100);
+
+  const busted = playPushYourLuckStep(started.game!, 'HIGH', () => 0.0);
+  assert.equal(busted.wonRound, false);
+  assert.equal(busted.game.status, 'BUSTED');
+  const settledBust = settlePushYourLuck(started.player, busted.game, () => 0.99);
+  assert.equal(settledBust.player.cash, richPlayer.cash - 100);
+});
+
+test('v1.0.4 pager, scrapbook, terrace chant, dressing-room fines, tunnel mic, and zero-neon hygiene', () => {
+  const career = createNewCareer('Scrapbook Star', 'ST', 'livepool', () => 0.5);
+  const club = getClubById(career.player.clubId);
+
+  const welcome = createWelcomePagerMessage(career.player, club);
+  let p = { ...career.player, pagerInbox: [welcome] };
+  assert.equal(getUnreadPagerCount(p), 1);
+  const replied = replyToPagerMessage(p, welcome.id, 'HUMBLE');
+  assert.equal(getUnreadPagerCount(replied.player), 0);
+  assert.ok(replied.outcomeText.length > 5);
+
+  const reactive = generatePagerMessage(career, ALL_CLUBS, 'POST_MATCH_STAR', () => 0.2);
+  assert.ok(reactive.body.length > 10);
+
+  let cuttingPlayer = replied.player;
+  for (let w = 1; w <= 15; w++) {
+    cuttingPlayer = archiveTabloidCutting(
+      cuttingPlayer,
+      {
+        headline: `HEADLINE ${w}`,
+        subhead: 'Subhead',
+        kicker: 'BACK PAGE',
+        scoreline: '2-1',
+        rating: 8.1,
+        prepVerdict: 'Sharp',
+        managerQuote: 'Top shift.',
+        rivalQuote: 'Fluke.',
+        tone: 'gold',
+        stubsUsed: [],
+        fameDelta: 4,
+        heatDelta: 5,
+      },
+      1,
+      w,
+    );
+  }
+  assert.equal(cuttingPlayer.scrapbookCuttings?.length, 12);
+
+  const chantUnlock = maybeUnlockTerraceChant(
+    { ...cuttingPlayer, gafferTrust: 80, approval: 80, fame: 48, appearances: 10, goals: 8, cultHeroPoints: 40 },
+    club,
+    { ladderRung: 4 },
+  );
+  assert.equal(chantUnlock.unlockedNow, true);
+  assert.equal(chantUnlock.player.terraceChant?.lines.length, 4);
+
+  const withFine = issueDressingRoomFine({ ...cuttingPlayer, cash: 250 }, 'Late to team bus', 75, 4);
+  const fineId = withFine.activeFines![0].id;
+  const paid = resolveDressingRoomFine(withFine, fineId, 'PAY');
+  assert.equal(paid.player.cash, 175);
+  assert.equal(paid.player.activeFines![0].status, 'PAID');
+  const refused = resolveDressingRoomFine(withFine, fineId, 'REFUSE');
+  assert.equal(refused.player.activeFines![0].status, 'REFUSED');
+  assert.ok(refused.player.teamCohesion < withFine.teamCohesion);
+
+  const honors = getScrapbookHonors({ ...career, player: chantUnlock.player });
+  assert.equal(honors.hasChant, true);
+  assert.equal(honors.cuttingsCount, 12);
+
+  const micCheeky = resolveTunnelMicChoice({
+    tone: 'CHEEKY',
+    opponentName: 'Manchest Unite',
+    won: true,
+    drew: false,
+    playerGoals: 2,
+    isDerby: true,
+  });
+  assert.ok(micCheeky.fameDelta > 0);
+  assert.ok(micCheeky.quote.length > 10);
+
+  const legacyRaw = {
+    ...career,
+    player: {
+      ...career.player,
+      studSetup: undefined,
+      pagerInbox: undefined,
+      scrapbookCuttings: undefined,
+      activeFines: undefined,
+      cultHeroPoints: undefined,
+    },
+  };
+  const migrated = migrateSave(legacyRaw, ALL_CLUBS, career.league);
+  assert.equal(migrated.player.studSetup, 'STANDARD');
+  assert.ok(Array.isArray(migrated.player.pagerInbox));
+  assert.ok(Array.isArray(migrated.player.scrapbookCuttings));
+  assert.ok(Array.isArray(migrated.player.activeFines));
+
+  const filesToCheck = [
+    'src/index.css',
+    'src/components/hub/CompassStrip.tsx',
+    'src/components/hub/PagerDrawer.tsx',
+    'src/components/ScrapbookModal.tsx',
+    'src/components/city/CultureSpotsPanel.tsx',
+    'src/components/city/PushYourLuckCasino.tsx',
+    'src/components/match/TunnelScreen.tsx',
+    'src/components/match/TeletextTicker.tsx',
+    'src/components/match/TunnelMic.tsx',
+  ];
+  const forbiddenNeon = /#d4ff|#ffb800|lime-|yellow-400/i;
+  for (const rel of filesToCheck) {
+    const content = fs.readFileSync(rel, 'utf8');
+    assert.equal(forbiddenNeon.test(content), false, `Forbidden neon accent detected in ${rel}`);
+  }
+});
+
+test('CRT Bloom option defaults true, persists independently, and CSS enforces Bloom OFF flat ink', async () => {
+  const { DEFAULT_OPTIONS, loadOptionsFromStorage, saveOptionsToStorage } = await import('./engine');
+  assert.equal(DEFAULT_OPTIONS.crtBloom, true);
+
+  const mem = new Map<string, string>();
+  const origLS = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => { mem.set(k, v); },
+    removeItem: (k: string) => { mem.delete(k); },
+  };
+  try {
+    assert.equal(loadOptionsFromStorage().crtBloom, true);
+    saveOptionsToStorage({ ...DEFAULT_OPTIONS, crtMode: 'late-night', crtBloom: false });
+    const loadedOff = loadOptionsFromStorage();
+    assert.equal(loadedOff.crtMode, 'late-night');
+    assert.equal(loadedOff.crtBloom, false);
+
+    // Legacy saved options lacking crtBloom default cleanly to true
+    mem.set('project_ballistico_options_v1', JSON.stringify({ matchSpeed: 2, crtMode: 'light' }));
+    assert.equal(loadOptionsFromStorage().crtBloom, true);
+  } finally {
+    if (origLS === undefined) delete (globalThis as { localStorage?: unknown }).localStorage;
+    else (globalThis as { localStorage?: Storage }).localStorage = origLS;
+  }
+
+  const css = fs.readFileSync('src/index.css', 'utf8');
+  assert.match(css, /\[data-crt="late-night"\]\[data-crt-bloom="on"\] \.crt-surface/);
+  assert.match(css, /\[data-crt="late-night"\]\[data-crt-bloom="on"\] \.crt-bloom-chalk svg/);
+  assert.match(css, /\[data-crt-bloom="off"\] \.crt-screen-bloom/);
+  assert.match(css, /\[data-crt-bloom="off"\] \.crt-bloom-chalk svg/);
+  assert.equal(/ball-doodle-/.test(css), false, 'Unused ball-doodle CSS should be purged');
+});

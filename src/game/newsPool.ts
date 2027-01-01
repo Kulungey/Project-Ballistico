@@ -133,6 +133,46 @@ export function generateDailyNewsFeed(
     pickedIds.add(save.lastNewsQuote.id);
   }
 
+  // Inject reactive Overhaul spotlight wire (Ballistico Mode / On Tilt / Scandal / National Circus)
+  const heat = save.player.heat ?? 0;
+  const fame = save.player.fame ?? 8;
+  const shortName = tokens.PLAYER_SHORT;
+  if (entries.length < targetCount) {
+    if (save.player.scandalPending) {
+      entries.push({
+        id: `reactive_scandal_${dayIndex}`,
+        dayIndex,
+        category: 'RUMOUR',
+        text: `TABLOID WATCH: Fleet Street circling ${shortName} — sources whisper about a £500 fixer scramble.`,
+      });
+      usedCategories.add('RUMOUR');
+    } else if (heat >= 70) {
+      entries.push({
+        id: `reactive_ballistico_${dayIndex}`,
+        dayIndex,
+        category: 'RECORD',
+        text: `BALLISTICO WATCH: ${shortName} unplayable on the grass — scouts packing the main stand for ${tokens.NEXT_OPP}.`,
+      });
+      usedCategories.add('RECORD');
+    } else if (heat <= -40) {
+      entries.push({
+        id: `reactive_tilt_${dayIndex}`,
+        dayIndex,
+        category: 'LOCAL',
+        text: `PRESSURE RISING: ${shortName} visibly on tilt in training as ${tokens.NEXT_OPP} loom on Saturday.`,
+      });
+      usedCategories.add('LOCAL');
+    } else if (fame >= 70) {
+      entries.push({
+        id: `reactive_circus_${dayIndex}`,
+        dayIndex,
+        category: 'ODDITY',
+        text: `NATIONAL CIRCUS: Paparazzi camped outside ${shortName}'s flat — even buying milk makes the back page.`,
+      });
+      usedCategories.add('ODDITY');
+    }
+  }
+
   const remaining = Math.max(0, targetCount - entries.length);
   for (let i = 0; i < remaining; i++) {
     let candidates = NEWS_POOL.filter(

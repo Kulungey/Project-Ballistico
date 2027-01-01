@@ -13,7 +13,6 @@ export {
 import {
   formatCalendarDate,
   generateSeasonFixtures,
-  getDayOfWeek,
   getEuropeanCompetition,
   getRivalryTier,
   getSeasonEndDay,
@@ -27,6 +26,7 @@ import {
   SCHOLAR_BASE_WAGE,
   SCHOLAR_BUS_KIT,
   SCHOLAR_DIGS_RENT,
+  TRAINING_SKIP_FINE,
   addTraitToPlayer,
   affinityToScore,
   buildScholarPayslip,
@@ -108,7 +108,6 @@ import {
 import {
   SAVE_SCHEMA_VERSION,
   migrateSave,
-  pickFromCooldownBag,
 } from './migration';
 import {
   LOCKER_ROOM_EVENTS,
@@ -122,7 +121,12 @@ import {
   reactTeammatesToEvent,
   updateClubMoraleAndMomentum,
 } from './lockerRoom';
-import type { ClubDynamicState, OriginTraitId, StatusId } from './types';
+import { getExpandedRollModifiers } from './coreData';
+import type { ClubDynamicState, OriginTraitId, StatusId, SundayBackPageData } from './types';
+import { applyHeatDelta, getHeatRollModifier, syncCareerTags } from './state/heat';
+import { applyFameDelta, auditActiveSponsor } from './state/fame';
+import { addMatchTicketStub, clearMatchTicketStubs, getMatchTicketRollBonus } from './state/weekPrep';
+import { ensureRunningGrudge, generateSundayBackPage } from './state/storyArcs';
 
 export * from './newsPool';
 export * from './systems';
@@ -133,6 +137,22 @@ export * from './npc';
 export * from './postMatch';
 export * from './migration';
 export * from './lockerRoom';
+export * from './displayLabels';
+export * from './coreData';
+export * from './state/heat';
+export * from './state/fame';
+export * from './state/weekPrep';
+export * from './state/training';
+export * from './state/matchResolver';
+export * from './state/storyArcs';
+export * from './state/compass';
+export * from './state/phone';
+export * from './state/scrapbook';
+export * from './state/cityCulture';
+
+import { generateNoticeboardMission } from './state/compass';
+import { createWelcomePagerMessage } from './state/phone';
+import { applyPostMatchCultureProgression } from './postMatch';
 
 export const SAVE_STORAGE_KEY = 'project_ballistico_save_v2';
 export const OPTIONS_STORAGE_KEY = 'project_ballistico_options_v1';
@@ -148,6 +168,8 @@ export const DEFAULT_OPTIONS: GameOptions = {
   offPitchChancePct: 40,
   showScheduleRules: true,
   sfxEnabled: false,
+  crtMode: 'light',
+  crtBloom: true,
 };
 
 export const STAT_LABELS: Record<StatKey, string> = {
@@ -170,42 +192,8 @@ export const POSITION_TRAITS: Record<Position, StatKey[]> = {
   ST: ['shooting', 'pace'],
   MID: ['passing', 'stamina'],
   DEF: ['stamina', 'passing'],
+  GK: ['form', 'morale'],
 };
-
-export const POST_MATCH_DESTINATIONS: PostMatchDestination[] = [
-  {
-    id: 'team_lounge',
-    label: 'Team Lounge & Late-Night Karaoke',
-    subtitle: 'Settle bench banter properly with the squad',
-    deltas: { morale: 4, approval: 3, passing: 1, buddy: 1, cohesion: 3 },
-    outcomeText: 'Pasta, bad power ballads, and genuine unity. The captain gives you a solemn nod.',
-    log: 'Sat in the players lounge with the squad after full time.',
-  },
-  {
-    id: 'alley_vending_physio',
-    label: 'Physio Room & Alley Vending Drink',
-    subtitle: 'Ice bath plus glowing canned tonic',
-    deltas: { stamina: 3, form: 2, approval: 4, injuryDays: -1 },
-    outcomeText: 'Cold plunge followed by a neon mystery can behind the stand. Legs feel suspiciously fresh.',
-    log: 'Completed cooldown and bought a humming vending drink.',
-  },
-  {
-    id: 'darts_detour',
-    label: 'Dead-Serious Darts & Bowling Detour',
-    subtitle: 'Big morale swing, slight heavy-legs tax',
-    deltas: { morale: 6, stamina: -1, approval: 1, buddy: 1, cohesion: 2 },
-    outcomeText: 'Three hours of silent, intense darts with the fullback. Spirits steady, calves mildly stiff.',
-    log: 'Played a straight-faced post-match darts leg with teammates.',
-  },
-  {
-    id: 'film_home',
-    label: 'Quiet Flat & Fusion Vinyl Tape',
-    subtitle: 'Rewatch touches with tea and clean guitar riffs',
-    deltas: { passing: 1, form: 2, stamina: 1, approval: 2 },
-    outcomeText: 'You rewind every run while breezy guitar solos calm the noise. Ready for tomorrow.',
-    log: 'Rewatched match tape quietly with tea and vinyl.',
-  },
-];
 
 export const GENERIC_COMMENTARY: string[] = [
   'Tidy triangle passing through the center circle.',
@@ -263,6 +251,9 @@ export function createStartingStats(position: Position): PlayerState['stats'] {
   }
   if (position === 'MID') {
     return { pace: 56, shooting: 52, passing: 62, stamina: 60, morale: 65, form: 52 };
+  }
+  if (position === 'GK') {
+    return { pace: 48, shooting: 38, passing: 56, stamina: 58, morale: 68, form: 62 };
   }
   return { pace: 54, shooting: 45, passing: 55, stamina: 64, morale: 65, form: 52 };
 }
@@ -368,6 +359,29 @@ export function createNewCareer(
       squadRespect: computeInitialSquadRespect(18, originTraitId),
       heavyLegsImmuneUsedWeek: 0,
       teammates: buildClubTeammates(buddy.name, 18, originTraitId),
+      heat: 0,
+      fame: 8,
+      careerTags: [],
+      weekBeat: 'TRAINING_GROUND',
+      matchTicketStubs: [],
+      activeSponsor: null,
+      activeGrudges: [],
+      scandalPending: null,
+      casinoTrips: 0,
+      sharpSessionsTotal: 0,
+      studSetup: 'STANDARD',
+      noticeboardMission: null,
+      completedMissions: 0,
+      careerLadderRung: 1,
+      pagerInbox: [],
+      scrapbookCuttings: [],
+      terraceChant: null,
+      activeFines: [],
+      cultHeroPoints: 0,
+      bestMatchRating: 0,
+      derbyWins: 0,
+      derbyLosses: 0,
+      cursedTrimDays: 0,
     },
     league: createInitialLeague(),
     clubStates: createInitialClubStates(ALL_CLUBS),
@@ -413,6 +427,9 @@ export function createNewCareer(
   if (originTraitId) {
     baseSave.player = applyOriginTraitToPlayer(baseSave.player, originTraitId);
   }
+  baseSave.player.activeGrudges = ensureRunningGrudge(baseSave.player);
+  baseSave.player.noticeboardMission = generateNoticeboardMission(baseSave, ALL_CLUBS, rng);
+  baseSave.player.pagerInbox = [createWelcomePagerMessage(baseSave.player, club)];
   return refreshDailyNews(baseSave, rng);
 }
 
@@ -458,118 +475,22 @@ export function decayMoodTags(tags: MoodTag[], days = 1): MoodTag[] {
     .filter((t) => t.daysLeft > 0);
 }
 
+const EVENT_MOOD_RULES: Array<{ ids: string[]; on?: 'fail' | 'success'; tag: MoodTag }> = [
+  { ids: ['goofy_underwear_heist'], on: 'fail', tag: { id: 'missing_boxers', label: 'Missing Lucky Boxers', effectText: '-1 Morale', statKey: 'morale', statDelta: -1, daysLeft: 2, matchLine: 'Still wearing borrowed kit-man shorts.' } },
+  { ids: ['goofy_underwear_heist'], on: 'success', tag: { id: 'gaffers_fav', label: "Gaffer's Favourite", effectText: '+1 Trust gain', approvalBonus: 1, daysLeft: 3, matchLine: 'The dugout still mentions that sprint split.' } },
+  { ids: ['goofy_fusion_physio', 'goofy_casiopea_bus'], tag: { id: 'fusion_groove', label: 'Fusion Groove', effectText: '+1 Passing', statKey: 'passing', statDelta: 1, daysLeft: 2, matchLine: 'Moving to a quiet slap-bass rhythm.' } },
+  { ids: ['goofy_metal_warmup'], tag: { id: 'mosh_pit_warmup', label: 'Heavy Warm-Up', effectText: '+1 Stamina', statKey: 'stamina', statDelta: 1, daysLeft: 2, matchLine: 'Sharp tempo into every loose ball.' } },
+  { ids: ['off_party_rooftop', 'goofy_strokes_tunnel'], on: 'fail', tag: { id: 'last_nite_hangover', label: 'Late Night Fog', effectText: '-1 Form', statKey: 'form', statDelta: -1, daysLeft: 2, matchLine: 'Daylight sits a little too bright on the touchline.' } },
+  { ids: ['goofy_boxy_hatchback'], on: 'success', tag: { id: 'gutter_hook_focus', label: 'Bizarrely Calm', effectText: '+1 Passing', statKey: 'passing', statDelta: 1, daysLeft: 2, matchLine: 'Touch stays flat and level under pressure.' } },
+  { ids: ['goofy_laundry_ambush', 'yakuza_laundry_bin_ambush'], on: 'success', tag: { id: 'menacing_aura', label: 'Menacing Aura', effectText: '+1 Form', statKey: 'form', statDelta: 1, daysLeft: 2, matchLine: 'Opposing fullback checks his shoulder twice.' } },
+  { ids: ['goofy_locked_carpark'], tag: { id: 'mascot_pact', label: 'Mascot Pact', effectText: '+1 Morale', statKey: 'morale', statDelta: 1, daysLeft: 2, matchLine: 'The lion mascot nods solemnly from the corner flag.' } },
+  { ids: ['goofy_indie_boots'], on: 'success', tag: { id: 'leather_boot_cool', label: 'Quiet Cool', effectText: '+1 Passing', statKey: 'passing', statDelta: 1, daysLeft: 2, matchLine: 'Wordless understanding with the winger in leather boots.' } },
+];
+
 export function getMoodTagForEvent(event: GameEvent, tier: OutcomeTier): MoodTag | null {
-  if (event.id === 'goofy_underwear_heist') {
-    if (tier === 'fail' || tier === 'critical_fail') {
-      return {
-        id: 'missing_boxers',
-        label: 'Missing Lucky Boxers',
-        effectText: '-1 Morale',
-        statKey: 'morale',
-        statDelta: -1,
-        daysLeft: 2,
-        matchLine: 'Still wearing borrowed kit-man shorts.',
-      };
-    }
-    return {
-      id: 'gaffers_fav',
-      label: "Gaffer's Favourite",
-      effectText: '+1 Trust gain',
-      approvalBonus: 1,
-      daysLeft: 3,
-      matchLine: 'The dugout still mentions that sprint split.',
-    };
-  }
-  if (event.id === 'goofy_fusion_physio' || event.id === 'goofy_casiopea_bus') {
-    return {
-      id: 'fusion_groove',
-      label: 'Fusion Groove',
-      effectText: '+1 Passing',
-      statKey: 'passing',
-      statDelta: 1,
-      daysLeft: 2,
-      matchLine: 'Moving to a quiet slap-bass rhythm.',
-    };
-  }
-  if (event.id === 'goofy_metal_warmup') {
-    return {
-      id: 'mosh_pit_warmup',
-      label: 'Heavy Warm-Up',
-      effectText: '+1 Stamina',
-      statKey: 'stamina',
-      statDelta: 1,
-      daysLeft: 2,
-      matchLine: 'Sharp tempo into every loose ball.',
-    };
-  }
-  if (
-    (event.id === 'off_party_rooftop' || event.id === 'goofy_strokes_tunnel') &&
-    (tier === 'fail' || tier === 'critical_fail')
-  ) {
-    return {
-      id: 'last_nite_hangover',
-      label: 'Late Night Fog',
-      effectText: '-1 Form',
-      statKey: 'form',
-      statDelta: -1,
-      daysLeft: 2,
-      matchLine: 'Daylight sits a little too bright on the touchline.',
-    };
-  }
-  if (
-    event.id === 'goofy_boxy_hatchback' &&
-    (tier === 'success' || tier === 'critical_success')
-  ) {
-    return {
-      id: 'gutter_hook_focus',
-      label: 'Bizarrely Calm',
-      effectText: '+1 Passing',
-      statKey: 'passing',
-      statDelta: 1,
-      daysLeft: 2,
-      matchLine: 'Touch stays flat and level under pressure.',
-    };
-  }
-  if (
-    (event.id === 'goofy_laundry_ambush' || event.id === 'yakuza_laundry_bin_ambush') &&
-    (tier === 'success' || tier === 'critical_success')
-  ) {
-    return {
-      id: 'menacing_aura',
-      label: 'Menacing Aura',
-      effectText: '+1 Form',
-      statKey: 'form',
-      statDelta: 1,
-      daysLeft: 2,
-      matchLine: 'Opposing fullback checks his shoulder twice.',
-    };
-  }
-  if (event.id === 'goofy_locked_carpark') {
-    return {
-      id: 'mascot_pact',
-      label: 'Mascot Pact',
-      effectText: '+1 Morale',
-      statKey: 'morale',
-      statDelta: 1,
-      daysLeft: 2,
-      matchLine: 'The lion mascot nods solemnly from the corner flag.',
-    };
-  }
-  if (
-    event.id === 'goofy_indie_boots' &&
-    (tier === 'success' || tier === 'critical_success')
-  ) {
-    return {
-      id: 'leather_boot_cool',
-      label: 'Quiet Cool',
-      effectText: '+1 Passing',
-      statKey: 'passing',
-      statDelta: 1,
-      daysLeft: 2,
-      matchLine: 'Wordless understanding with the winger in leather boots.',
-    };
-  }
-  return null;
+  const isFail = tier === 'fail' || tier === 'critical_fail';
+  const hit = EVENT_MOOD_RULES.find((r) => r.ids.includes(event.id) && (!r.on || (r.on === 'fail' ? isFail : !isFail)));
+  return hit ? { ...hit.tag } : null;
 }
 
 export function getMoodMatchCommentary(player: PlayerState): string | null {
@@ -667,14 +588,17 @@ export function getItemModifier(
 ): { bonus: number; label?: string } {
   const item = getItemById(player.equippedItemId);
   if (!item || item.kind !== 'gear') return { bonus: 0 };
-  if (item.id === 'vintage_boots' && statKey === 'passing') {
+  if (item.id === 'vintage_boots' && (statKey === 'passing' || (ctx?.isTraining && statKey === 'shooting'))) {
     return { bonus: 1, label: 'VINTAGE BOOTS' };
   }
-  if (item.id === 'eurobeat_cassette' && statKey === 'pace' && ctx?.isAway) {
+  if (item.id === 'eurobeat_cassette' && statKey === 'pace' && (ctx?.isAway || ctx?.isTraining)) {
     return { bonus: 1, label: 'EUROBEAT TAPE' };
   }
-  if (item.id === 'lucky_boxers' && statKey === 'morale') {
+  if (item.id === 'lucky_boxers' && (statKey === 'morale' || (ctx?.isTraining && statKey === 'stamina'))) {
     return { bonus: 1, label: 'LUCKY BOXERS' };
+  }
+  if (item.statKey && item.statKey === statKey && item.rollBonus && (ctx?.isMatch || ctx?.isTraining)) {
+    return { bonus: item.rollBonus, label: item.name.toUpperCase() };
   }
   return { bonus: 0 };
 }
@@ -715,6 +639,8 @@ export function getTotalModifier(
   const formBonus = statKey === 'form' ? 0 : getFormBonus(player.stats.form);
   const moodBonus = getMoodModifier(player, statKey);
   const statusMod = getStatusRollModifier(player, statKey, ctx);
+  const v1Mod = getExpandedRollModifiers(player, statKey, ctx);
+  const hotStreakBonus = (player.hotStreak ?? 0) >= 2 && (ctx?.isMatch || ctx?.isTraining) ? 1 : 0;
   const activeTraitBonus = getActiveTraitModifier(player, statKey, ctx);
   const rivalBonus = getRivalMatchBonus(player, ctx);
   const itemMod = getItemModifier(player, statKey, ctx);
@@ -761,6 +687,13 @@ export function getTotalModifier(
   for (const sItem of statusMod.items) {
     bonusLineItems.push(sItem);
   }
+  // Named v1/core modifiers (Midweek Drill Match Tag, biometrics, traits, skills, agent)
+  for (const vItem of v1Mod.items) {
+    bonusLineItems.push(vItem);
+  }
+  if (hotStreakBonus !== 0) {
+    bonusLineItems.push({ label: 'HOT STREAK', value: hotStreakBonus });
+  }
   // Named active traits
   if (activeTraitBonus !== 0) {
     const matchingTrait = (player.traits ?? []).find((t) =>
@@ -783,6 +716,28 @@ export function getTotalModifier(
   if (painPenalty !== 0) {
     bonusLineItems.push({ label: 'PLAYING HURT', value: painPenalty });
   }
+  const heatMod = getHeatRollModifier(player, ctx);
+  const ticketMod = getMatchTicketRollBonus(player, statKey, ctx);
+
+  // Kit Man Boot Room stud setup modifiers
+  let studBonus = 0;
+  if (player.studSetup === 'LONG_STUDS' && statKey === 'passing' && ctx?.weather) {
+    const wetPenalty = getWeatherPassingDC(ctx.weather);
+    if (wetPenalty > 0) {
+      studBonus = wetPenalty;
+      bonusLineItems.push({ label: 'KIT MAN: LONG STUDS', value: studBonus });
+    }
+  } else if (player.studSetup === 'BLADES' && statKey === 'pace' && ctx?.weather === 'DRY' && ctx?.isMatch) {
+    studBonus = 1;
+    bonusLineItems.push({ label: 'KIT MAN: BLADES', value: 1 });
+  }
+
+  for (const hItem of heatMod.items) {
+    bonusLineItems.push(hItem);
+  }
+  for (const tItem of ticketMod.items) {
+    bonusLineItems.push(tItem);
+  }
   if ((ctx?.extraBonus ?? 0) !== 0) {
     bonusLineItems.push({ label: (ctx?.extraBonusLabel ?? 'GAFFER').toUpperCase(), value: ctx?.extraBonus ?? 0 });
   }
@@ -797,17 +752,22 @@ export function getTotalModifier(
     rivalBonus,
     itemBonus,
     buddyBonus,
-    extraBonus,
+    extraBonus: extraBonus + studBonus,
     totalMod:
       attributeMod +
       traitBonus +
       formBonus +
       moodBonus +
       statusMod.bonus +
+      v1Mod.bonus +
+      hotStreakBonus +
       activeTraitBonus +
       rivalBonus +
       itemBonus +
       buddyBonus +
+      heatMod.bonus +
+      ticketMod.bonus +
+      studBonus +
       extraBonus,
     bonusLineItems,
   };
@@ -996,23 +956,6 @@ export function pickNextDueFollowUp(save: SaveData): { event: GameEvent; remaini
     remainingQueue: queue.filter((_, i) => i !== idx),
     reason: entry.reason,
   };
-}
-
-export function pickEventWithCooldown(
-  save: SaveData,
-  category: EventCategory,
-  rng: () => number = Math.random,
-  cooldownDays = 4,
-): { event: GameEvent; eventCooldowns: Record<string, number> } {
-  const pool = ALL_EVENTS.filter((ev) => ev.category === category && !ev.awayOnly && !ev.followUpOnly);
-  const { item, nextCooldowns } = pickFromCooldownBag(
-    pool.length > 0 ? pool : ALL_EVENTS,
-    save.eventCooldowns ?? {},
-    save.player.dayIndex,
-    cooldownDays,
-    rng,
-  );
-  return { event: item, eventCooldowns: nextCooldowns };
 }
 
 export function sortLeagueTable(rows: LeagueRow[]): LeagueRow[] {
@@ -1295,6 +1238,35 @@ function finishDayRollover(data: SaveData, player: PlayerState): { player: Playe
       kind: 'system',
       summary: msg,
     });
+    // Active dirty/commercial sponsor weekly payout + scandal breach audit
+    if (nextPlayer.activeSponsor) {
+      const sponsorAudit = auditActiveSponsor(nextPlayer);
+      nextPlayer = sponsorAudit.player;
+      if (sponsorAudit.breached && sponsorAudit.note) {
+        logs.push({
+          season: nextPlayer.season,
+          week: nextWeek,
+          dayLabel: formatCalendarDate(nextDay),
+          age: nextPlayer.age,
+          kind: 'headline',
+          summary: sponsorAudit.note,
+        });
+        note += ` ${sponsorAudit.note}`;
+      } else if (nextPlayer.activeSponsor) {
+        const fee = nextPlayer.activeSponsor.weeklyCash;
+        nextPlayer.cash = Math.min(99999, nextPlayer.cash + fee);
+        logs.push({
+          season: nextPlayer.season,
+          week: nextWeek,
+          dayLabel: formatCalendarDate(nextDay),
+          age: nextPlayer.age,
+          kind: 'system',
+          summary: `Sponsor payout (${nextPlayer.activeSponsor.name}): +£${fee}.`,
+        });
+        note += ` Sponsor +£${fee}.`;
+      }
+    }
+
     note += ` Payslip posted (${payslip.net >= 0 ? `+£${payslip.net}` : `-£${Math.abs(payslip.net)}`}).`;
   }
 
@@ -1345,14 +1317,18 @@ export function performMorningTraining(
 
   const streak = data.player.trainStreak ?? 0;
   const alreadyFatigued = (data.player.moodTags ?? []).some((t) => t.id === 'fatigued');
-  const stamCost = -Math.min(3, 1 + Math.floor(streak / 2));
-  const formGain = rng() >= 0.45 ? 2 : 1;
+  const overtraining = streak >= 3;
+  const stamCost = -Math.min(3, 1 + Math.floor(streak / 2)) - (overtraining ? 1 : 0);
+  const formGain = (rng() >= 0.45 ? 2 : 1) + (overtraining ? 1 : 0);
   const cohesionGain = rng() >= 0.5 ? 4 : 3;
   const trustGain = rng() >= 0.5 ? 3 : 2;
   const hasShinPads = data.player.equippedItemId === 'carbon_shinpads';
 
   let injuredDays = 0;
-  const baseInjChance = alreadyFatigued ? 0.35 + (hasTrait(data.player, 'glass_hamstring') ? 0.2 : 0) : 0;
+  const streakInjRisk = overtraining ? 0.08 : 0;
+  const baseInjChance = alreadyFatigued
+    ? 0.35 + streakInjRisk + (hasTrait(data.player, 'glass_hamstring') ? 0.2 : 0)
+    : streakInjRisk + (overtraining && hasTrait(data.player, 'glass_hamstring') ? 0.1 : 0);
   const adjInjChance = hasShinPads ? baseInjChance * 0.7 : baseInjChance;
   if (adjInjChance > 0 && rng() < adjInjChance) {
     injuredDays = 3 + Math.floor(rng() * 3);
@@ -1447,20 +1423,14 @@ export function performMorningTraining(
 }
 
 /**
- * v0.2.2 Free Training Choice: Skip Morning Training.
- * Saves Stamina and unlocks Explore/Rest/City immediately.
- * Trade-off: -3 gafferTrust, -2 matchSharpness, and 25% chance a HARD_LEADER or COMPANY_MAN
- * notices and drops a friction line on NEWS / WIRE.
+ * Beat 1 (Morning Mandatory): Skip Club Training (sneak out early).
+ * Injury waives penalty. Buddy cover-up waives fine once if affinity >= 70.
  */
-export function performSkipMorningTraining(
-  data: SaveData,
-  rng: () => number = Math.random,
-): {
+export function performSkipMorningTraining(data: SaveData): {
   save: SaveData;
   summary: string;
   fined: number;
   coverUpUsed: boolean;
-  frictionHeadline?: string;
 } {
   if ((data.player.injuryDays ?? 0) > 0) {
     return {
@@ -1470,51 +1440,35 @@ export function performSkipMorningTraining(
     };
   }
 
-  const nextTrust = clamp((data.player.gafferTrust ?? data.player.approval) - 3, 0, 100);
-  const nextSharpness = clamp((data.player.matchSharpness ?? 54) - 2, 20, 100);
+  const buddyAffinity = getBuddyAffinityScore(data.player.buddy);
+  const canCoverUp = buddyAffinity >= 70 && !data.player.buddyCoverUpUsed;
 
-  const noticed = rng() < 0.25;
-  const snitch = noticed
-    ? (data.player.teammates ?? []).find(
-        (tm) => tm.personality === 'HARD_LEADER' || tm.personality === 'COMPANY_MAN',
-      )
-    : undefined;
-  const surname = data.player.name.trim().split(/\s+/).pop()?.toUpperCase() || 'PROSPECT';
-  const frictionHeadline = noticed
-    ? snitch
-      ? `TRAINING GROUND: ${snitch.name.toUpperCase()} (${snitch.personality}) UNIMPRESSED AS ${surname} SKIPS MORNING SESSION`
-      : `WHISPER ON PITCH 3: SENIOR PROS NOTICE ${surname} SKIPPING MORNING DRILLS`
-    : undefined;
+  const fine = canCoverUp ? 0 : TRAINING_SKIP_FINE;
+  const trustDrop = canCoverUp ? -2 : -7;
+  const cohesionDrop = canCoverUp ? -2 : -6;
+  const moraleDrop = -2;
 
-  const nextWire = frictionHeadline
-    ? [
-        {
-          id: `wire_skip_${data.player.dayIndex}_${Math.floor(rng() * 1000)}`,
-          dayLabel: formatCalendarDate(data.player.dayIndex),
-          matchweek: data.player.week,
-          tag: 'PRESS' as const,
-          headline: frictionHeadline,
-        },
-        ...(data.leagueWire ?? []),
-      ].slice(0, 12)
-    : data.leagueWire ?? [];
+  const updated = applyDeltasToPlayer(data.player, {
+    approval: trustDrop,
+    cohesion: cohesionDrop,
+    morale: moraleDrop,
+    cash: -fine,
+  });
 
-  const summary = frictionHeadline
-    ? `Skipped training: saved Stamina (-3 Trust, -2 Sharpness). Senior pro noticed — check NEWS / WIRE.`
-    : `Skipped training: saved Stamina, unlocked City & Rest (-3 Trust, -2 Sharpness).`;
+  const summary = canCoverUp
+    ? `Skipped training — ${data.player.buddy?.name ?? 'Buddy'} covered for you once. Fine waived (${trustDrop} Trust, ${cohesionDrop} Cohesion).`
+    : `Skipped training: ${trustDrop} Trust, ${cohesionDrop} Cohesion, -£${fine} club fine${updated.cash < 0 ? ' (Overdraft)' : ''}.`;
 
   return {
     save: {
       ...data,
-      leagueWire: nextWire,
       player: {
-        ...data.player,
-        approval: nextTrust,
-        gafferTrust: nextTrust,
-        matchSharpness: nextSharpness,
+        ...updated,
         morningDone: true,
-        morningSkippedCount: (data.player.morningSkippedCount ?? 0) + 1,
-        teammates: reactTeammatesToEvent(data.player.teammates ?? [], 'SKIP_TRAINING'),
+        morningSkippedCount: (data.player.morningSkippedCount ?? 0) + (canCoverUp ? 0 : 1),
+        buddyCoverUpUsed: data.player.buddyCoverUpUsed || canCoverUp,
+        squadRespect: clamp((updated.squadRespect ?? 42) - (canCoverUp ? 2 : 5), 0, 100),
+        teammates: reactTeammatesToEvent(updated.teammates ?? [], 'SKIP_TRAINING'),
       },
       log: [
         {
@@ -1529,9 +1483,8 @@ export function performSkipMorningTraining(
       ],
     },
     summary,
-    fined: 0,
-    coverUpUsed: false,
-    frictionHeadline,
+    fined: fine,
+    coverUpUsed: canCoverUp,
   };
 }
 
@@ -1850,15 +1803,18 @@ export function purchaseOrEquipItem(
   let msg = '';
 
   if (item.kind === 'gear') {
+    const isPassiveCover = item.id === 'stealth_hoodie' || item.id === 'vip_backroom_pass';
     updated = {
       ...updated,
       inventory: [...(updated.inventory ?? []), item.id],
-      equippedItemId: item.id,
+      equippedItemId: isPassiveCover ? updated.equippedItemId : item.id,
     };
     if (item.statusGrant) {
       updated = grantStatus(updated, item.statusGrant, item.statusDuration ?? 2);
     }
-    msg = `Bought & equipped ${item.name} (-£${item.price}).`;
+    msg = isPassiveCover
+      ? `Purchased ${item.name} (-£${item.price}). Active passively in City & Casino.`
+      : `Bought & equipped ${item.name} (-£${item.price}).`;
   } else if (item.id === 'alley_energy_drink') {
     updated = applyDeltasToPlayer(updated, { stamina: 3 });
     updated.moodTags = (updated.moodTags ?? []).filter((t) => t.id !== 'fatigued');
@@ -1868,7 +1824,8 @@ export function purchaseOrEquipItem(
   } else if (item.id === 'fusion_guitar_lp') {
     updated = applyDeltasToPlayer(updated, { form: 2, morale: 2 });
     updated = grantStatus(updated, 'in_the_zone', 2);
-    msg = `Spun ${item.name} (-£${item.price}): +2 Form, +2 Composure, In the Zone (2d).`;
+    updated = applyHeatDelta(updated, 8).player;
+    msg = `Spun ${item.name} (-£${item.price}): +2 Form, +2 Composure, +8 Heat, In the Zone (2d).`;
   } else if (item.id === 'suspicious_physio_tape') {
     const injRes = normalizeInjuryState(updated, -2);
     updated = injRes.player;
@@ -1877,6 +1834,62 @@ export function purchaseOrEquipItem(
     msg = injRes.cleared
       ? `Applied ${item.name} (-£${item.price}): ${RECOVERY_LOG_LINE} (Heavy Legs 1d)`
       : `Applied ${item.name} (-£${item.price}): -2 Injury days (${updated.injuryDays}d left, Heavy Legs 1d).`;
+  } else if (item.id === 'cryo_session') {
+    const injRes = normalizeInjuryState(updated, -1);
+    updated = injRes.player;
+    updated.injurySeverity = getInjurySeverity(updated.injuryDays);
+    updated = applyDeltasToPlayer(updated, { stamina: 6 });
+    updated.moodTags = (updated.moodTags ?? []).filter((t) => t.id !== 'fatigued');
+    updated.activeStatuses = (updated.activeStatuses ?? []).filter(
+      (s) => s.id !== 'heavy_legs' && s.id !== 'sleep_deprived',
+    );
+    updated.matchTicketStubs = (updated.matchTicketStubs ?? []).filter(
+      (st) => !st.label.includes('HEAVY LEGS'),
+    );
+    updated = addMatchTicketStub(updated, {
+      id: `stub_cryo_${updated.dayIndex}`,
+      label: 'CRYO FRESH',
+      stat: 'stamina',
+      bonus: 1,
+      source: 'Cryo Pod Session',
+      tone: 'gold',
+      detail: '+1 Stamina on Saturday (cleared Heavy Legs)',
+    });
+    msg = `Completed ${item.name} (-£${item.price}): +6 Stamina, Heavy Legs flushed, [+1 CRYO FRESH] snapped onto Saturday!`;
+  } else if (item.id === 'shady_match_tonic') {
+    updated = applyHeatDelta(updated, 15).player;
+    updated = addMatchTicketStub(updated, {
+      id: `stub_tonic_${updated.dayIndex}`,
+      label: 'SHADY TONIC',
+      stat: 'all',
+      bonus: 2,
+      source: 'Back-Alley Match Tonic',
+      tone: 'gold',
+      detail: '+2 all Saturday checks (high scandal risk if exposed)',
+    });
+    updated = {
+      ...updated,
+      scandalPending: {
+        headline: 'TABLOID WATCH: Unlabelled match tonic spotted in player kit bag.',
+        dayIndex: updated.dayIndex,
+        fineRisk: 80,
+      },
+    };
+    msg = `Downed ${item.name} (-£${item.price}): [+2 SHADY TONIC] snapped onto Saturday! Press rumours swirling.`;
+  } else if (item.id === 'squad_night_out') {
+    updated = applyDeltasToPlayer(updated, { cohesion: 8, morale: 4, buddy: 1 });
+    updated = applyHeatDelta(updated, 10).player;
+    updated = applyFameDelta(updated, 4);
+    updated = addMatchTicketStub(updated, {
+      id: `stub_squad_bond_${updated.dayIndex}`,
+      label: 'SQUAD CHEMISTRY',
+      stat: 'passing',
+      bonus: 1,
+      source: 'Squad Night Out Tab',
+      tone: 'gold',
+      detail: '+1 Passing link-up on Saturday',
+    });
+    msg = `Picked up the ${item.name} (-£${item.price}): +8 Cohesion, +4 Composure, [+1 SQUAD CHEMISTRY] snapped onto Saturday!`;
   }
 
   return {
@@ -2063,6 +2076,10 @@ export function recordCompletedFixture(
     isDecisiveWon?: boolean;
     preMatchStatuses?: StatusId[];
     teamMoraleDelta?: number;
+    heatDelta?: number;
+    fameDelta?: number;
+    sundayBackPage?: SundayBackPageData;
+    tunnelMicResult?: import('./types').TunnelMicResult | null;
   },
 ): { save: SaveData; retired: boolean; seasonFinished: SeasonRecord | null; headline: string } {
   const updatedFixtures = data.fixtures.map((f) =>
@@ -2236,7 +2253,8 @@ export function recordCompletedFixture(
   }
   if (options?.gotRed) {
     updatedPlayer.suspendedMatches = (updatedPlayer.suspendedMatches ?? 0) + 1;
-    updatedPlayer.yellowCards = 0;
+    // Straight red card does NOT erase unrelated accumulated yellow cards.
+    // Two-yellow resets are already handled inside applyDeltasToPlayer() when yellows >= 2.
   }
 
   if (options?.clearedBottleJob) {
@@ -2249,6 +2267,85 @@ export function recordCompletedFixture(
   updatedPlayer.moodTags = decayMoodTags(data.player.moodTags ?? [], 1);
   updatedPlayer.bootCondition = fixture.weather === 'HEAVY' ? 'MUDDY' : 'SCUFFED';
   updatedPlayer.morningDone = false;
+
+  // Apply Heat/Tilt & Fame/Spotlight match shifts before clearing consumed weekday Match Ticket stubs
+  const consumedStubs = [...(data.player.matchTicketStubs ?? [])];
+  const baseHeatShift =
+    options?.heatDelta !== undefined
+      ? options.heatDelta
+      : options?.gotRed
+        ? -25
+        : playerPlayed
+          ? playerGoals > 0
+            ? 14 + playerGoals * 6
+            : playerRating >= 7.4
+              ? 12
+              : playerRating <= 5.6
+                ? -14
+                : 3
+          : -4;
+  const baseFameShift =
+    options?.fameDelta !== undefined
+      ? options.fameDelta
+      : (playerGoals * 5) + (playerAssists * 2) + (fixture.isDerby && won ? 6 : 0) + (options?.gotRed ? 4 : 0) + (playerRating >= 8.0 ? 5 : 0);
+
+  updatedPlayer = applyHeatDelta(updatedPlayer, baseHeatShift).player;
+  updatedPlayer = applyFameDelta(updatedPlayer, baseFameShift);
+  updatedPlayer = syncCareerTags(updatedPlayer);
+  updatedPlayer = clearMatchTicketStubs(updatedPlayer);
+  updatedPlayer.weekBeat = 'TRAINING_GROUND';
+  updatedPlayer.activeGrudges = ensureRunningGrudge(updatedPlayer);
+
+  const sundayBackPageRaw: SundayBackPageData =
+    options?.sundayBackPage ??
+    generateSundayBackPage({
+      player: updatedPlayer,
+      homeCode: homeClub.code,
+      awayCode: awayClub.code,
+      homeGoals,
+      awayGoals,
+      won,
+      drew: drawn,
+      isDerby: Boolean(fixture.isDerby),
+      playerGoals,
+      playerAssists,
+      playerRating,
+      playerPlayed,
+      gotRed: Boolean(options?.gotRed),
+      ballisticoCallsLanded: 0,
+      ballisticoCallsBottled: 0,
+      stubsUsed: consumedStubs,
+      fameDelta: baseFameShift,
+      heatDelta: baseHeatShift,
+      opponentName: oppClub.name,
+    });
+
+  const sortedBefore = sortLeagueTable(data.league);
+  const sortedAfter = sortLeagueTable(updatedLeague);
+  const leaguePosBefore = Math.max(1, sortedBefore.findIndex((r) => r.clubId === updatedPlayer.clubId) + 1);
+  const leaguePosAfter = Math.max(1, sortedAfter.findIndex((r) => r.clubId === updatedPlayer.clubId) + 1);
+
+  const culturePost = applyPostMatchCultureProgression({
+    save: { ...data, league: updatedLeague, fixtures: updatedFixtures },
+    player: updatedPlayer,
+    clubs: ALL_CLUBS,
+    fixture,
+    backPage: sundayBackPageRaw,
+    won,
+    drew: drawn,
+    playerPlayed,
+    playerGoals,
+    playerAssists,
+    playerRating,
+    gotRed: Boolean(options?.gotRed),
+    gotYellow: (eventStatDeltas.yellowCards ?? 0) > 0,
+    leaguePosBefore,
+    leaguePosAfter,
+    tunnelMic: options?.tunnelMicResult ?? null,
+    rng,
+  });
+  updatedPlayer = culturePost.player;
+  const sundayBackPage = culturePost.backPage;
 
   const headline =
     options?.headlineOverride && options.headlineOverride.trim().length > 0
@@ -2485,6 +2582,7 @@ export function recordCompletedFixture(
         log: mergedLogs,
         seasonHistory: nextHistory,
         lastHeadline: headline,
+        lastSundayBackPage: sundayBackPage,
         lastNewsQuote: nextLastNewsQuote,
         pendingTransferOffers,
         pendingSeasonSummary,
@@ -2552,45 +2650,21 @@ export function applyTransferOffer(
   };
 }
 
-export function formatDeltasList(deltas: StatDeltas): Array<{ label: string; value: string; positive: boolean }> {
-  const entries: Array<{ key: keyof StatDeltas; label: string }> = [
-    { key: 'pace', label: 'Pace' },
-    { key: 'shooting', label: 'Shooting' },
-    { key: 'passing', label: 'Passing' },
-    { key: 'stamina', label: 'Stamina' },
-    { key: 'morale', label: 'Morale' },
-    { key: 'form', label: 'Form' },
-    { key: 'approval', label: 'Trust' },
-    { key: 'cohesion', label: 'Cohesion' },
-    { key: 'cash', label: 'Cash' },
-    { key: 'goals', label: 'Goals' },
-    { key: 'assists', label: 'Assists' },
-    { key: 'appearances', label: 'Apps' },
-    { key: 'yellowCards', label: 'Yellow Card' },
-    { key: 'injuryDays', label: 'Injury Days' },
-    { key: 'buddy', label: 'Buddy' },
-    { key: 'rival', label: 'Rival' },
-  ];
+const DELTA_LABELS: Array<[keyof StatDeltas, string]> = [
+  ['pace', 'Pace'], ['shooting', 'Shooting'], ['passing', 'Passing'], ['stamina', 'Stamina'],
+  ['morale', 'Morale'], ['form', 'Form'], ['approval', 'Trust'], ['cohesion', 'Cohesion'],
+  ['cash', 'Cash'], ['goals', 'Goals'], ['assists', 'Assists'], ['appearances', 'Apps'],
+  ['yellowCards', 'Yellow Card'], ['injuryDays', 'Injury Days'], ['buddy', 'Buddy'], ['rival', 'Rival'],
+];
 
-  return entries
-    .filter((e) => (deltas[e.key] ?? 0) !== 0)
-    .map((e) => {
-      const val = deltas[e.key] ?? 0;
-      const isGood =
-        e.key === 'yellowCards' || e.key === 'injuryDays' ? val < 0 : val > 0;
-      const formatted =
-        e.key === 'cash'
-          ? val > 0
-            ? `+£${val}`
-            : `-£${Math.abs(val)}`
-          : val > 0
-            ? `+${val}`
-            : `${val}`;
-      return {
-        label: e.label,
-        value: formatted,
-        positive: isGood,
-      };
+export function formatDeltasList(deltas: StatDeltas): Array<{ label: string; value: string; positive: boolean }> {
+  return DELTA_LABELS
+    .filter(([k]) => (deltas[k] ?? 0) !== 0)
+    .map(([k, label]) => {
+      const val = deltas[k] ?? 0;
+      const positive = k === 'yellowCards' || k === 'injuryDays' ? val < 0 : val > 0;
+      const value = k === 'cash' ? (val > 0 ? `+£${val}` : `-£${Math.abs(val)}`) : val > 0 ? `+${val}` : `${val}`;
+      return { label, value, positive };
     });
 }
 
@@ -2623,12 +2697,17 @@ export function askBuddyForLoan(
   const respectMod = getRespectLoanModifier(data.player.squadRespect ?? 42);
   const originMod = data.player.originTraitId === 'silver_tongued_maverick' ? 2 : 0;
   const res = requestBuddyLoan(
-    data.player,
+    {
+      ...data.player,
+      buddyTrust: clamp((data.player.buddyTrust ?? 55) + (respectMod + originMod) * 10, 0, 100),
+    },
     amount,
     forcedRoll,
     rng,
-    respectMod + originMod,
   );
+  // Restore real buddyTrust delta cleanly without keeping temporary modifier inflation
+  const realTrustDelta = res.ok ? 0 : -5;
+  res.player.buddyTrust = clamp((data.player.buddyTrust ?? 55) + realTrustDelta, 0, 100);
   const nextSave: SaveData = {
     ...data,
     player: syncNpcMeters(res.player),
@@ -2807,6 +2886,11 @@ export function loadOptionsFromStorage(): GameOptions {
       offPitchChancePct: typeof parsed.offPitchChancePct === 'number' ? clamp(parsed.offPitchChancePct, 10, 90) : 40,
       showScheduleRules: typeof parsed.showScheduleRules === 'boolean' ? parsed.showScheduleRules : true,
       sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : false,
+      crtMode:
+        parsed.crtMode === 'off' || parsed.crtMode === 'light' || parsed.crtMode === 'late-night'
+          ? parsed.crtMode
+          : 'light',
+      crtBloom: typeof parsed.crtBloom === 'boolean' ? parsed.crtBloom : true,
     };
   } catch {
     return DEFAULT_OPTIONS;
@@ -2837,8 +2921,4 @@ export function advanceWeekAndCheckSeason(
     null,
     rng,
   );
-}
-
-export function getDayOfWeekLabel(dayIndex: number): string {
-  return getDayOfWeek(dayIndex);
 }

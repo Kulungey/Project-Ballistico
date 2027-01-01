@@ -376,30 +376,46 @@ export function reactTeammatesToEvent(
     | 'BOLD_QUOTE'
     | 'GOOD_MATCH'
     | 'POOR_MATCH'
-    | 'PLAY_HURT',
+    | 'PLAY_HURT'
+    | 'BALLISTICO_MOMENT'
+    | 'TILT_MELTDOWN',
 ): TeammateRecord[] {
   return teammates.map((tm) => {
     let delta = 0;
     if (tm.personality === 'HARD_LEADER') {
       if (trigger === 'TRAINING_GRIND' || trigger === 'GOOD_MATCH' || trigger === 'PLAY_HURT') delta = 4;
-      if (trigger === 'SKIP_TRAINING' || trigger === 'DEBT_DEFAULT' || trigger === 'POOR_MATCH') delta = -6;
+      if (trigger === 'BALLISTICO_MOMENT') delta = 5;
+      if (trigger === 'SKIP_TRAINING' || trigger === 'DEBT_DEFAULT' || trigger === 'POOR_MATCH' || trigger === 'TILT_MELTDOWN') delta = -6;
       if (trigger === 'TABLOID_HEAT') delta = -4;
     } else if (tm.personality === 'CHILL_VET') {
-      if (trigger === 'BOLD_QUOTE' || trigger === 'GOOD_MATCH') delta = 3;
-      if (trigger === 'TABLOID_HEAT') delta = -2;
+      if (trigger === 'BOLD_QUOTE' || trigger === 'GOOD_MATCH' || trigger === 'BALLISTICO_MOMENT') delta = 3;
+      if (trigger === 'TABLOID_HEAT' || trigger === 'TILT_MELTDOWN') delta = -2;
     } else if (tm.personality === 'MAVERICK') {
-      if (trigger === 'BOLD_QUOTE') delta = 6;
+      if (trigger === 'BOLD_QUOTE' || trigger === 'BALLISTICO_MOMENT') delta = 6;
       if (trigger === 'TRAINING_GRIND') delta = -1;
       if (trigger === 'GOOD_MATCH') delta = -2; // jealous of spotlight
+      if (trigger === 'TILT_MELTDOWN') delta = 2; // enjoys drama
     } else if (tm.personality === 'COMPANY_MAN') {
       if (trigger === 'TRAINING_GRIND') delta = 4;
-      if (trigger === 'TABLOID_HEAT' || trigger === 'SKIP_TRAINING') delta = -7;
+      if (trigger === 'TABLOID_HEAT' || trigger === 'SKIP_TRAINING' || trigger === 'TILT_MELTDOWN') delta = -7;
     } else if (tm.personality === 'QUIET_GRINDER') {
-      if (trigger === 'TRAINING_GRIND' || trigger === 'PLAY_HURT') delta = 5;
-      if (trigger === 'SKIP_TRAINING') delta = -5;
+      if (trigger === 'TRAINING_GRIND' || trigger === 'PLAY_HURT' || trigger === 'BALLISTICO_MOMENT') delta = 5;
+      if (trigger === 'SKIP_TRAINING' || trigger === 'TILT_MELTDOWN') delta = -5;
     }
     return { ...tm, approval: clamp(tm.approval + delta, 0, 100) };
   });
+}
+
+export function getLockerRoomHeatWhisper(player: PlayerState): string {
+  const heat = player.heat ?? 0;
+  const captain = (player.teammates ?? []).find((t) => t.isCaptain)?.name ?? 'G. Barrow';
+  if (heat >= 70) {
+    return `${captain} taps your shinpad in the tunnel: "Nobody can live with you right now. Demand the ball."`;
+  }
+  if (heat <= -40) {
+    return `${captain} catches your eye by the boot rack: "Head up, kid. Simple five-yard passes until the noise drops."`;
+  }
+  return `${captain} checks the tactics board: "Clean first touch on Saturday and the gaffer keeps you in."`;
 }
 
 export function applyOriginTraitToPlayer(
@@ -441,7 +457,7 @@ export const LOCKER_ROOM_EVENTS: GameEvent[] = [
     subtype: 'home',
     title: 'The Captain Locks the Boot Room',
     illustration_placeholder: 'FIG. 07 / BOOT ROOM',
-    placeholder_color: '#111111',
+    placeholder_color: '#161513',
     description:
       'G. Barrow [HARD LEADER] taps the radiator pipe twice. "You are nineteen. Track back or carry the bib bag till Christmas."',
     choices: [
@@ -481,7 +497,7 @@ export const LOCKER_ROOM_EVENTS: GameEvent[] = [
     subtype: 'explore',
     title: 'Tea & Quiet Derby Advice',
     illustration_placeholder: 'FIG. 08 / CANTEEN TABLE',
-    placeholder_color: '#111111',
+    placeholder_color: '#161513',
     description:
       'Your [CHILL VET] teammate slides a chipped mug across the table. "Before a bitter derby, forget the badge. Watch the left-back’s standing heel."',
     choices: [
@@ -507,7 +523,7 @@ export const LOCKER_ROOM_EVENTS: GameEvent[] = [
     subtype: 'party',
     title: 'Spotlight Friction With the Winger',
     illustration_placeholder: 'FIG. 09 / MIXED ZONE',
-    placeholder_color: '#111111',
+    placeholder_color: '#161513',
     description:
       'D. Kowal [MAVERICK] scowls at your shirt hanging near the TV mic. "One decent turn and the kid thinks he gets penalties now."',
     choices: [
@@ -547,7 +563,7 @@ export const LOCKER_ROOM_EVENTS: GameEvent[] = [
     subtype: 'explore',
     title: 'Whispered Report to the Gaffer',
     illustration_placeholder: 'FIG. 10 / CORRIDOR',
-    placeholder_color: '#111111',
+    placeholder_color: '#161513',
     description:
       'R. Penn [COMPANY MAN] lingers outside the manager’s door holding a clipboard. You heard your surname once through the frosted glass.',
     choices: [
@@ -572,7 +588,7 @@ export const LOCKER_ROOM_EVENTS: GameEvent[] = [
     subtype: 'home',
     title: '7:00 AM Rain Shuttle With the Fullback',
     illustration_placeholder: 'FIG. 11 / PITCH FOUR',
-    placeholder_color: '#111111',
+    placeholder_color: '#161513',
     description:
       'T. Hesketh [QUIET GRINDER] is already laying cones in horizontal rain. He doesn’t look up. "Two laps. No headphones."',
     choices: [
@@ -598,7 +614,7 @@ export const LOCKER_ROOM_EVENTS: GameEvent[] = [
     subtype: 'home',
     title: 'Rookies’ Frozen Bootlaces',
     illustration_placeholder: 'FIG. 12 / LOCKER BENCH',
-    placeholder_color: '#111111',
+    placeholder_color: '#161513',
     description:
       'Someone tied your boots into the locker grate and swapped your tape for masking paper. Two senior pros wait to see how an 18-year-old reacts.',
     choices: [

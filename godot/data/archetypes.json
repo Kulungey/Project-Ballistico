@@ -1,0 +1,23 @@
+{
+  "origins": [
+    { "id": "ORIGIN_SUNDAY_LEAGUE", "name": "Sunday League", "desc": "Mud pitches, shin-kick resilience, zero respect for cones.", "mods": { "stamina": 2, "passing": -1, "morale": 2 }, "coach_favor_delta": -2, "assistant_favor_delta": 1 },
+    { "id": "ORIGIN_POSH_ACADEMY", "name": "Posh Academy", "desc": "Three touch-screens per rondos drill and shiny bibs.", "mods": { "passing": 3, "stamina": -1, "form": 1 }, "coach_favor_delta": 4, "assistant_favor_delta": 2 },
+    { "id": "ORIGIN_CAGE_MAGICIAN", "name": "Cage Magician", "desc": "Concrete nutmegs and impossible weak-foot flicks.", "mods": { "pace": 2, "shooting": 2, "stamina": -2 }, "coach_favor_delta": -3, "assistant_favor_delta": 0 },
+    { "id": "ORIGIN_LAB_RAT", "name": "Lab Rat", "desc": "GPS vest glued to spine; spreadsheet cardio cultist.", "mods": { "stamina": 3, "passing": 1, "morale": -1 }, "coach_favor_delta": 2, "assistant_favor_delta": 4 },
+    { "id": "ORIGIN_RUGBY_KID", "name": "Rugby Kid", "desc": "Converted flanker who thinks shoulder barges are passes.", "mods": { "stamina": 2, "pace": 1, "passing": -2 }, "coach_favor_delta": 0, "assistant_favor_delta": -1 }
+  ],
+  "archetypes": [
+    { "id": "ST_POACHER", "name": "Box Poacher", "pos": "ST", "mods": { "shooting": 4, "pace": 1, "passing": -3 }, "default_skills": ["SK_BACKPOST_GHOST", "SK_STUTTER_TAX"] },
+    { "id": "ST_TARGET", "name": "Target Fridge", "pos": "ST", "mods": { "shooting": 3, "stamina": 2, "pace": -3 }, "default_skills": ["SK_ELBOW_PRIVILEGE"] },
+    { "id": "ST_FALSE9", "name": "False Nine", "pos": "ST", "mods": { "passing": 4, "shooting": 1, "stamina": -2 }, "default_skills": ["SK_POCKET_DRIFT"] },
+    { "id": "ST_PRESSER", "name": "Pressing Goblin", "pos": "ST", "mods": { "stamina": 3, "pace": 2, "shooting": -2 }, "default_skills": ["SK_PRESS_HOUND"] },
+    { "id": "MID_REGISTA", "name": "Deep Regista", "pos": "MID", "mods": { "passing": 4, "morale": 1, "pace": -3 }, "default_skills": ["SK_QB_PING", "SK_SETPIECE_SCIENTIST"] },
+    { "id": "MID_B2B", "name": "Box-to-Box", "pos": "MID", "mods": { "stamina": 4, "pace": 1, "shooting": -2 }, "default_skills": ["SK_THIRD_LUNG"] },
+    { "id": "MID_DESTROYER", "name": "Midfield Destroyer", "pos": "MID", "mods": { "stamina": 3, "passing": -2, "morale": 2 }, "default_skills": ["SK_TACTICAL_FOUL"] },
+    { "id": "MID_TEN", "name": "Luxury Number 10", "pos": "MID", "mods": { "passing": 3, "shooting": 2, "stamina": -3 }, "default_skills": ["SK_NUTMEG_TAX"] },
+    { "id": "DEF_STOPPER", "name": "No-Nonsense Stopper", "pos": "DEF", "mods": { "stamina": 3, "morale": 2, "passing": -3 }, "default_skills": ["SK_ROW_Z", "SK_LAST_DITCH_TIMBER"] },
+    { "id": "DEF_BPD", "name": "Ball-Playing CB", "pos": "DEF", "mods": { "passing": 4, "morale": 1, "pace": -2 }, "default_skills": ["SK_LINE_BREAKER"] },
+    { "id": "DEF_WINGBACK", "name": "Chaos Wingback", "pos": "DEF", "mods": { "pace": 4, "stamina": 2, "shooting": -3 }, "default_skills": ["SK_OVERLAP_TAXI"] },
+    { "id": "DEF_RAT", "name": "Touchline Rat", "pos": "DEF", "mods": { "pace": 2, "morale": 2, "shooting": -2 }, "default_skills": ["SK_INVISIBLE_PINCH"] }
+  ]
+}

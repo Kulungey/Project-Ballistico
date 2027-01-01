@@ -1,4 +1,4 @@
-export type Position = 'ST' | 'MID' | 'DEF';
+export type Position = 'ST' | 'MID' | 'DEF' | 'GK';
 
 export type StatKey = 'pace' | 'shooting' | 'passing' | 'stamina' | 'morale' | 'form';
 
@@ -52,10 +52,189 @@ export type StatusId =
   | 'rallied'
   | 'giant_killer'
   | 'flat_speech'
-  | 'hot_hand'
-  | 'sharp'
-  | 'tilted'
-  | 'hustled';
+  | 'casino_hangover'
+  | 'locked_in'
+  | 'paparazzi_circus'
+  | 'tweaked_calf'
+  | 'glass_ankles';
+
+export type HeatZone = 'ON_TILT' | 'STEADY' | 'BALLISTICO';
+
+export type CareerTagId =
+  | 'tabloid_darling'
+  | 'casino_rat'
+  | 'gaffers_favourite'
+  | 'glass_ankles'
+  | 'derby_villain'
+  | 'training_beast'
+  | 'peoples_champ';
+
+export type FameTier = 'UNKNOWN' | 'LOCAL_BUZZ' | 'BACK_PAGE' | 'NATIONAL_CIRCUS';
+
+export type WeekBeat = 'TRAINING_GROUND' | 'CITY_NIGHT' | 'MATCH_EVE' | 'MATCH_DAY';
+
+export interface MatchTicketStub {
+  id: string;
+  label: string;
+  stat: StatKey | 'all';
+  bonus: number;
+  source: string;
+  tone: 'neutral' | 'gold' | 'red';
+  detail?: string;
+}
+
+export interface SponsorDeal {
+  id: string;
+  name: string;
+  tagline: string;
+  weeklyCash: number;
+  minFame: number;
+  dirty: boolean;
+  dropOnTilt: boolean;
+  dropOnScandal: boolean;
+  fineOnBreach: number;
+}
+
+export interface RunningGrudge {
+  id: string;
+  kind: 'rival_bet' | 'agent_deal' | 'manager_test' | 'tabloid_hunt';
+  title: string;
+  stage: number;
+  maxStages: number;
+  targetName: string;
+  summary: string;
+  nextTriggerDay: number;
+  resolved: boolean;
+}
+
+export interface SundayBackPageData {
+  headline: string;
+  subhead: string;
+  kicker: string;
+  scoreline: string;
+  rating: number | null;
+  prepVerdict: string;
+  managerQuote: string;
+  rivalQuote: string;
+  tone: 'gold' | 'red' | 'ink';
+  stubsUsed: MatchTicketStub[];
+  fameDelta: number;
+  heatDelta: number;
+  tunnelMicQuote?: string;
+  tunnelMicTone?: TunnelMicTone;
+  leaguePosBefore?: number;
+  leaguePosAfter?: number;
+  missionUpdate?: string;
+}
+
+export type CrtMode = 'off' | 'light' | 'late-night';
+
+export type StudSetup = 'STANDARD' | 'LONG_STUDS' | 'BLADES';
+
+export type NoticeboardMetric =
+  | 'GOALS'
+  | 'ASSISTS'
+  | 'RATING_7_5'
+  | 'SHARP_SESSIONS'
+  | 'CLEAN_WEEKS'
+  | 'DERBY_POINTS';
+
+export interface NoticeboardMission {
+  id: string;
+  issuer: 'GAFFER' | 'AGENT' | 'RIVAL';
+  issuerName: string;
+  title: string;
+  description: string;
+  metric: NoticeboardMetric;
+  target: number;
+  progress: number;
+  startWeek: number;
+  deadlineWeek: number;
+  rewardText: string;
+  consequenceText: string;
+  status: 'ACTIVE' | 'COMPLETED' | 'FAILED';
+}
+
+export interface CareerLadderStatus {
+  rung: 1 | 2 | 3 | 4 | 5;
+  title: string;
+  nextTitle: string | null;
+  nextRequirements: string[];
+  unlockedChant: boolean;
+}
+
+export type PagerSender =
+  | 'GAFFER'
+  | 'BUDDY'
+  | 'RIVAL'
+  | 'AGENT'
+  | 'KIT_MAN'
+  | 'TABLOID'
+  | 'SUNDAY_MATE';
+
+export type PagerReplyId = 'HUMBLE' | 'CHEEKY' | 'ICE_COLD' | 'PAY_OR_IGNORE';
+
+export interface PagerReplyOption {
+  id: PagerReplyId;
+  label: string;
+  hint: string;
+}
+
+export interface PagerMessage {
+  id: string;
+  sender: PagerSender;
+  senderName: string;
+  subject: string;
+  body: string;
+  week: number;
+  dayIndex: number;
+  read: boolean;
+  urgent?: boolean;
+  replied?: PagerReplyId;
+  replyOutcome?: string;
+  replies: PagerReplyOption[];
+}
+
+export interface ScrapbookCutting {
+  id: string;
+  season: number;
+  week: number;
+  kicker: string;
+  headline: string;
+  subhead: string;
+  scoreline: string;
+  rating: number | null;
+  tone: 'gold' | 'red' | 'ink';
+}
+
+export interface TerraceChant {
+  title: string;
+  lines: string[];
+  unlockedReason: string;
+  seasonUnlocked: number;
+  weekUnlocked: number;
+}
+
+export interface DressingRoomFine {
+  id: string;
+  reason: string;
+  amount: number;
+  week: number;
+  status: 'UNPAID' | 'PAID' | 'REFUSED';
+}
+
+export type TunnelMicTone = 'MEDIA_TRAINED' | 'CHEEKY' | 'HOODIE';
+
+export interface TunnelMicResult {
+  tone: TunnelMicTone;
+  quote: string;
+  verdictNote: string;
+  trustDelta: number;
+  fameDelta: number;
+  heatDelta: number;
+  rivalHeatDelta: number;
+  pressTone: PressTone;
+}
 
 export interface ActiveStatus {
   id: StatusId;
@@ -154,6 +333,15 @@ export interface Club {
   id: string;
   name: string;
   code: string;
+  ovr?: number;
+  tier?: string;
+  expectation?: 'TITLE_RACE' | 'TOP_4' | 'MID_TABLE' | 'SURVIVAL';
+  playstyle?: 'POSSESSION' | 'HIGH_PRESS' | 'COUNTER_ATTACK' | 'LOW_BLOCK';
+  minutesOutlook?: 'INSTANT_STARTER' | 'ROTATION' | 'PROSPECT';
+  weeklyWage?: number;
+  boardPressure?: 'LOW' | 'STEADY' | 'MODERATE' | 'HIGH' | 'EXTREME';
+  coachPatienceMod?: number;
+  scoutingNote?: string;
   attack: number;
   defense: number;
   reputation: number;
@@ -162,7 +350,9 @@ export interface Club {
   placeholder_color: string;
   stadium?: string;
   manager?: string;
+  assistantCoach?: string;
   topScorer?: string;
+  derbyRivalId?: string;
   rivalries?: ClubRivalries;
 }
 
@@ -440,6 +630,21 @@ export interface RollContext {
   isFlairCheck?: boolean;
   isLoanCheck?: boolean;
   isRallySpeech?: boolean;
+  isSubAppearance?: boolean;
+  isComebackMatch?: boolean;
+  isEarlyKickoff?: boolean;
+  isLowBlock?: boolean;
+  isTrailing?: boolean;
+  isYellowCheck?: boolean;
+  isRefCheck?: boolean;
+  isComebackInterview?: boolean;
+  isCoachInstruction?: boolean;
+  isCounter?: boolean;
+  isAerial?: boolean;
+  isPhysicalDuel?: boolean;
+  isDirectShot?: boolean;
+  isTraining?: boolean;
+  isBallisticoShot?: boolean;
   extraBonus?: number;
   extraBonusLabel?: string;
 }
@@ -505,6 +710,7 @@ export interface PlayerState {
   titles: number;
   // Economy, UK U18 rules & debt
   cash: number;
+  weeklyWage?: number;
   debt: number; // positive amount owed across active loans + emergency overdraft
   loans: LoanRecord[];
   financialDistress: boolean;
@@ -529,6 +735,49 @@ export interface PlayerState {
   squadRespect?: number; // 0..100
   heavyLegsImmuneUsedWeek?: number;
   teammates?: TeammateRecord[];
+  // Unified v1 + v2 bridge fields (all optional for backward compatibility)
+  archetypeId?: string;
+  v1OriginId?: string;
+  v1AgentId?: string;
+  v1RoleSkills?: string[];
+  v1TraitIds?: string[];
+  heightCm?: number;
+  weightKg?: number;
+  biometricTag?: string;
+  statXp?: Partial<Record<StatKey, number>>;
+  pipProgress?: Partial<Record<StatKey, number>>; // 0..4 pips; 5 pips => +1 integer stat
+  hotStreak?: number; // consecutive sharp sessions (2+ grants +1 live bonus)
+  safeRepStreak?: number; // consecutive safe reps (2+ cools sharpness)
+  matchPrepTag?: { label: string; stat: StatKey | 'all'; bonus: number; createdDay: number } | null;
+  // Master Overhaul fields (optional for seamless legacy save migration)
+  heat?: number; // -100 (ON TILT) to +100 (BALLISTICO)
+  fame?: number; // 0 (UNKNOWN) to 100 (NATIONAL CIRCUS)
+  careerTags?: CareerTagId[];
+  weekBeat?: WeekBeat;
+  matchTicketStubs?: MatchTicketStub[];
+  activeSponsor?: SponsorDeal | null;
+  activeGrudges?: RunningGrudge[];
+  scandalPending?: { headline: string; dayIndex: number; fineRisk: number } | null;
+  casinoTrips?: number;
+  sharpSessionsTotal?: number;
+  // Immersion, Pacing, Culture & Scrapbook fields
+  studSetup?: StudSetup;
+  noticeboardMission?: NoticeboardMission | null;
+  completedMissions?: number;
+  careerLadderRung?: 1 | 2 | 3 | 4 | 5;
+  pagerInbox?: PagerMessage[];
+  scrapbookCuttings?: ScrapbookCutting[];
+  terraceChant?: TerraceChant | null;
+  activeFines?: DressingRoomFine[];
+  cultHeroPoints?: number;
+  bestMatchRating?: number;
+  derbyWins?: number;
+  derbyLosses?: number;
+  cursedTrimDays?: number;
+  lastBarberWeek?: number;
+  lastPubWeek?: number;
+  lastBootRoomWeek?: number;
+  lastPodcastWeek?: number;
 }
 
 export interface LeagueRow {
@@ -570,9 +819,6 @@ export interface SaveData {
   seasonHistory: SeasonRecord[];
   lastEventIds: string[];
   eventCooldowns: Record<string, number>;
-  lastSeenWeek?: Record<string, number>;
-  lastHeadspaceIds?: string[];
-  lastPostMatchOptionIds?: string[];
   newsCooldowns: Record<string, number>;
   followUpQueue: FollowUpEntry[];
   euroCompetition: Competition | null;
@@ -589,6 +835,7 @@ export interface SaveData {
   pendingVerdict?: ContractVerdictResult | null;
   clubStates?: Record<string, ClubDynamicState>;
   fullSeasonFixtures?: Fixture[];
+  lastSundayBackPage?: SundayBackPageData | null;
   lastSavedAt?: number;
 }
 
@@ -620,6 +867,8 @@ export interface GameOptions {
   offPitchChancePct: number;
   showScheduleRules: boolean;
   sfxEnabled: boolean;
+  crtMode: CrtMode;
+  crtBloom: boolean;
 }
 
 export interface PostMatchDestination {
@@ -633,7 +882,6 @@ export interface PostMatchDestination {
   quoteTemplate?: string;
   outcomeText: string;
   log: string;
-  shortcutCasino?: boolean;
 }
 
 export type Screen =

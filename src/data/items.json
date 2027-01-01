@@ -6,7 +6,7 @@
       "kind": "gear",
       "price": 120,
       "sellPrice": 66,
-      "effectText": "+1 Technique (Passing)",
+      "effectText": "+1 Passing on Training & Match D20s",
       "tradeoffText": "Heavy studs when wet (-1 Pace on heavy mud)",
       "description": "Black calfskin with metal studs and zero neon stripes. Smells faintly of dubbin wax and damp touchlines.",
       "statKey": "passing",
@@ -18,7 +18,7 @@
       "kind": "gear",
       "price": 80,
       "sellPrice": 44,
-      "effectText": "+1 Pace on away matches",
+      "effectText": "+1 Pace on Training & Away Match D20s",
       "tradeoffText": "Drains focus during quiet hotel rests",
       "description": "A scuffed chrome tape found behind a hatchback seat. Unplayable at sensible coach volumes.",
       "statKey": "pace",
@@ -30,7 +30,7 @@
       "kind": "gear",
       "price": 60,
       "sellPrice": 33,
-      "effectText": "+1 Composure (Morale), prank-proof",
+      "effectText": "+1 Composure on Training & Match D20s, prank-proof",
       "tradeoffText": "Do not mention them in a press conference",
       "description": "Thick cotton stripes stitched like a 1994 away collar. Renders you immune to kit-room prank setbacks.",
       "statKey": "morale",
@@ -44,9 +44,11 @@
       "kind": "gear",
       "price": 150,
       "sellPrice": 82,
-      "effectText": "-30% Injury risk",
+      "effectText": "-30% Injury risk + Finishing Duel grit",
       "tradeoffText": "Zero mercy from old-school tackles in training",
-      "description": "Light enough to forget on the peg, stiff enough to deflect a reducer in the eighty-ninth minute."
+      "description": "Light enough to forget on the peg, stiff enough to deflect a reducer in the eighty-ninth minute.",
+      "statKey": "shooting",
+      "rollBonus": 1
     },
     {
       "id": "club_scarf",
@@ -54,7 +56,7 @@
       "kind": "gear",
       "price": 45,
       "sellPrice": 25,
-      "effectText": "+1 Manager Trust on pressers",
+      "effectText": "+1 Manager Trust on pressers & +3 Fame buzz",
       "tradeoffText": "Adds Media Darling glare if you slip up",
       "description": "Two yards of scratchy acrylic wool. The press officer silently approves when you wear it indoors."
     },
@@ -70,12 +72,34 @@
       "description": "Scuffed studio monitors bought near the record shop. Turns a chaotic away hotel floor into dead silence."
     },
     {
+      "id": "stealth_hoodie",
+      "name": "Blackout Disguise Hoodie",
+      "kind": "gear",
+      "price": 135,
+      "sellPrice": 74,
+      "effectText": "Shields High-Fame City & Street trips from paparazzi",
+      "tradeoffText": "Sweaty indoors; adds +2 stealth on Slip Out checks",
+      "countersTag": "PAPARAZZI",
+      "description": "Heavy matte-black fleece with a deep brim and dark frames. Essential once your face hits the back page."
+    },
+    {
+      "id": "vip_backroom_pass",
+      "name": "VIP Backroom Pass",
+      "kind": "gear",
+      "price": 220,
+      "sellPrice": 115,
+      "effectText": "Bypasses Casino Paparazzi Ambush & unlocks private tables",
+      "tradeoffText": "Club accountants quietly note the membership fee",
+      "countersTag": "CASINO_PAPARAZZI",
+      "description": "Matte foil card stamped by the Velvet Casino floor boss. Side-alley door, tinted glass, zero burner phones."
+    },
+    {
       "id": "alley_energy_drink",
       "name": "Alley Vending Energy Drink",
       "kind": "consumable",
       "price": 35,
       "sellPrice": 18,
-      "effectText": "Clears Fatigued, +3 Fitness (Stamina)",
+      "effectText": "Clears Fatigued, +3 Stamina",
       "tradeoffText": "Triggers Sugar Crash next day (-1 Composure)",
       "statusGrant": "fired_up",
       "statusDuration": 1,
@@ -88,7 +112,7 @@
       "kind": "consumable",
       "price": 90,
       "sellPrice": 50,
-      "effectText": "+2 Form, +2 Composure, In the Zone (2d)",
+      "effectText": "+2 Form, +2 Composure, In the Zone (2d), cools Tilt",
       "tradeoffText": "Record-shop owner will never knock a penny off",
       "statusGrant": "in_the_zone",
       "statusDuration": 2,
@@ -105,6 +129,41 @@
       "statusGrant": "heavy_legs",
       "statusDuration": 1,
       "description": "Bought off a guy who claims he used to tape ankles for a fourth-tier keeper. Sticks like roofing felt."
+    },
+    {
+      "id": "cryo_session",
+      "name": "Sub-Zero Cryo Pod",
+      "kind": "consumable",
+      "price": 110,
+      "sellPrice": 55,
+      "effectText": "Clears Heavy Legs, +4 Stamina, -1 Injury day, snaps [+1 FRESH LEGS]",
+      "tradeoffText": "Teeth chatter for twenty minutes afterwards",
+      "statusGrant": "well_rested",
+      "statusDuration": 2,
+      "description": "Three minutes of liquid-nitrogen mist at the private sports clinic. Resets tired hamstrings before Saturday."
+    },
+    {
+      "id": "shady_match_tonic",
+      "name": "Shady Match-Day Tonic",
+      "kind": "consumable",
+      "price": 85,
+      "sellPrice": 40,
+      "effectText": "Snaps [+2 WIRED EDGE] onto Saturday Match Ticket + Heat +15",
+      "tradeoffText": "High Sugar Crash & Tabloid Heat risk after full time",
+      "statusGrant": "fired_up",
+      "statusDuration": 1,
+      "crashStatus": "sugar_crash",
+      "description": "Unlabelled amber vial passed behind the gym lockers. Feels like lightning until the 80th minute."
+    },
+    {
+      "id": "squad_night_out",
+      "name": "Squad Night Out Tab",
+      "kind": "consumable",
+      "price": 140,
+      "sellPrice": 65,
+      "effectText": "Snaps [+1 TELEPATHY] onto Match Ticket, +6 Cohesion, +5 Buddy Trust",
+      "tradeoffText": "Slight risk of morning Heavy Legs if Fame is high",
+      "description": "Pick up the curry and karaoke tab for the starting XI. Instant chemistry on Saturday's combinations."
     }
   ]
 }

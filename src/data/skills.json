@@ -1,0 +1,23 @@
+{
+  "skills": [
+    { "id": "SK_BACKPOST_GHOST", "name": "Backpost Ghost", "pos": "ST", "pitch_effect": "+2 Tap-In Rebound & Set-Piece Header rolls", "world_effect": "+1 sneaking out of dull squad meetings unnoticed." },
+    { "id": "SK_ELBOW_PRIVILEGE", "name": "Elbow Privilege", "pos": "ST", "pitch_effect": "+2 Aerial Duel rolls vs taller defenders", "world_effect": "+2 intimidation on rival tunnel checks." },
+    { "id": "SK_POCKET_DRIFT", "name": "Pocket Drift", "pos": "ST", "pitch_effect": "+2 Build-Up Pass rolls into the final third", "world_effect": "+1 dodging media ambush questions." },
+    { "id": "SK_PRESS_HOUND", "name": "Press Hound", "pos": "ST", "pitch_effect": "+1 Defensive turnover & counter-press highlights", "world_effect": "+2 Assistant favor on brutal cardio drills." },
+    { "id": "SK_STUTTER_TAX", "name": "Stutter Tax", "pos": "ST", "pitch_effect": "+3 Penalty & composure spot-kick rolls", "world_effect": "+1 bluffing sponsor & contract talks." },
+    { "id": "SK_QB_PING", "name": "Quarterback Ping", "pos": "MID", "pitch_effect": "+2 Long diagonal & Build-Up Pass rolls", "world_effect": "+1 Assistant favor in whiteboard quizzes." },
+    { "id": "SK_THIRD_LUNG", "name": "Third Lung", "pos": "MID", "pitch_effect": "Halves stamina penalty past 70 minutes", "world_effect": "+1 recovery after late-night hangovers." },
+    { "id": "SK_TACTICAL_FOUL", "name": "Tactical Foul", "pos": "MID", "pitch_effect": "+1 Emergency stop on counter-attack breaks", "world_effect": "+1 dodging dressing-room blame." },
+    { "id": "SK_NUTMEG_TAX", "name": "Nutmeg Tax", "pos": "MID", "pitch_effect": "+2 One-vs-One flair & tight dribble checks", "world_effect": "+2 viral clout bonus in media events." },
+    { "id": "SK_SETPIECE_SCIENTIST", "name": "Set-Piece Scientist", "pos": "MID", "pitch_effect": "+2 Free-kick & corner delivery rolls", "world_effect": "+2 Head Coach favor after tactics talk." },
+    { "id": "SK_ROW_Z", "name": "Row Z Clearance", "pos": "DEF", "pitch_effect": "+2 Emergency clear under high press", "world_effect": "+1 escaping awkward squad group chats." },
+    { "id": "SK_LINE_BREAKER", "name": "Line Breaker", "pos": "DEF", "pitch_effect": "+2 Build-Up Pass through the first press", "world_effect": "+1 winning dressing-room debates." },
+    { "id": "SK_OVERLAP_TAXI", "name": "Overlap Taxi", "pos": "DEF", "pitch_effect": "+2 Pace duel & flank sprint rolls", "world_effect": "+1 discount on away-day travel events." },
+    { "id": "SK_INVISIBLE_PINCH", "name": "Invisible Pinch", "pos": "DEF", "pitch_effect": "+2 Tight marking vs rival striker checks", "world_effect": "+1 dark-arts heat spike without booking." },
+    { "id": "SK_LAST_DITCH_TIMBER", "name": "Last-Ditch Timber", "pos": "DEF", "pitch_effect": "+2 One-vs-One last-ditch recovery tackle", "world_effect": "+2 Coach favor after a gritty clean sheet." },
+    { "id": "SK_FINGERTIP_TAX", "name": "Fingertip Tax", "pos": "GK", "pitch_effect": "+2 Reflex save & top-corner shot-stop rolls", "world_effect": "+1 calm composure during press interrogations." },
+    { "id": "SK_PENALTY_HYPNOTIST", "name": "Penalty Hypnotist", "pos": "GK", "pitch_effect": "+3 Penalty save & 1v1 stare-down checks", "world_effect": "+2 mind-games edge vs rival strikers." },
+    { "id": "SK_SWEEPER_SLIDE", "name": "Sweeper Slide", "pos": "GK", "pitch_effect": "+2 Rush-out interception & aerial claim rolls", "world_effect": "+1 Coach favor for modern high-line bravery." },
+    { "id": "SK_LONG_PUNT", "name": "70-Yard Launch", "pos": "GK", "pitch_effect": "+2 Counter-attack distribution & long pass rolls", "world_effect": "+1 Assistant favor in tactical video sessions." }
+  ]
+}
